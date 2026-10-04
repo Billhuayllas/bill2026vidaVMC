@@ -32,7 +32,7 @@ const MobileSectionTesoros: React.FC<{
             </MobilePartContainer>
 
             <MobilePartContainer title={getValue('tesoros.p3.title') || 'Lectura de la Biblia (3 min.)'} iconClass="fas fa-book-reader">
-                <div style={{ display: 'grid', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: (settings.aux2 || settings.aux3) ? 'repeat(auto-fit, minmax(135px, 1fr))' : '1fr', gap: '8px' }}>
                     {settings.main && (
                         <MobileAssignmentRow label="Principal">
                             <RenderField path="tesoros.p3.main" listKey="lectores" />

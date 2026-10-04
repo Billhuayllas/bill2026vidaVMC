@@ -58,7 +58,7 @@
         
         /* Typography */
         --f-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        --f-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --f-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
         --f-serif: ui-serif, Georgia, serif;
         
         /* Misc */
@@ -66,48 +66,53 @@
         --no-corresponde-text: #8E8E93;
     }
 
-    .theme-dark {
+    .theme-dark, :root.dark, :root.theme-dark, html.dark, html.theme-dark, body.dark, body.theme-dark {
         /* Brand Colors */
-        --primary-color: #0A84FF;       
-        --primary-color-hover: #3E9BFF; 
-        --primary-light: #0A2645;       
+        --primary-color: #3b82f6;       
+        --primary-color-hover: #60a5fa; 
+        --primary-light: rgba(59, 130, 246, 0.15);       
         
-        --secondary-color: #FF9F0A;     
-        --secondary-color-hover: #FFB340;
+        --secondary-color: #f59e0b;     
+        --secondary-color-hover: #fbbf24;
         
-        --positive-color: #30D158;      
-        --positive-color-hover: #4ED971;
+        --positive-color: #10b981;      
+        --positive-color-hover: #34d399;
         
-        --destructive-color: #FF453A;   
-        --destructive-color-hover: #FF6961;
+        --destructive-color: #ef4444;   
+        --destructive-color-hover: #f87171;
 
         /* Section Colors */
-        --tesoros-color: #8E8E93;       
-        --maestros-color: #FF9F0A;      
-        --vida-cristiana-color: #FF453A;
+        --tesoros-color: #64748b;       
+        --maestros-color: #d97706;      
+        --vida-cristiana-color: #dc2626;
 
         /* Backgrounds & Surfaces */
-        --bg-color: #000000;            
-        --card-bg-color: #1C1C1E;       
-        --header-bg: rgba(28, 28, 30, 0.75); 
-        --input-bg: #2C2C2E;            
+        --bg-color: #0b0f19;            
+        --card-bg-color: #151e2e;       
+        --header-bg: rgba(15, 23, 42, 0.92); 
+        --input-bg: #1e293b;            
+        --light-gray: #1e293b;
+        --medium-gray: #334155;
+        --dark-gray: #0f172a;
         
         /* Text & Borders */
-        --text-color: #FFFFFF;          
-        --text-color-light: #A1A1A6;    
-        --border-color: #38383A;        
+        --text-color: #f8fafc;          
+        --text-color-light: #94a3b8;    
+        --border-color: #334155;        
         
         /* Shadows & Effects */
-        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.15);
-        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.25);
-        --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.35);
-        --no-corresponde-text: #636366;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+        --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+        --no-corresponde-text: #64748b;
     }
 
     html { 
         scroll-behavior: smooth; 
         -webkit-font-smoothing: antialiased;
         box-sizing: border-box;
+        overflow-x: hidden;
+        max-width: 100vw;
     }
     *, *:before, *:after { box-sizing: inherit; }
 
@@ -118,6 +123,8 @@
         background-color: var(--bg-color); 
         color: var(--text-color);
         min-height: 100vh;
+        overflow-x: hidden;
+        max-width: 100vw;
     }
 
     /* --- LAYOUT UTILITIES --- */
@@ -125,6 +132,9 @@
         display: flex;
         flex-direction: column;
         min-height: 100vh;
+        width: 100%;
+        max-width: 100vw;
+        overflow-x: hidden;
         /* Apply theme variables to the container where the class is actually toggled */
         background-color: var(--bg-color);
         color: var(--text-color);
@@ -275,13 +285,13 @@
 
     .action-button,
     .app-nav__mobile-toggle {
-        width: 36px !important;
-        height: 36px !important;
-        min-width: 36px !important;
-        min-height: 36px !important;
-        max-width: 36px !important;
-        max-height: 36px !important;
-        border-radius: var(--radius-md) !important;
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
+        min-height: 32px !important;
+        max-width: 32px !important;
+        max-height: 32px !important;
+        border-radius: 8px !important;
         border: 1px solid var(--border-color) !important;
         background: var(--card-bg-color) !important;
         color: var(--text-color) !important;
@@ -291,8 +301,23 @@
         cursor: pointer !important;
         padding: 0 !important;
         box-shadow: var(--shadow-sm) !important;
-        font-size: 1rem !important;
+        font-size: 0.9rem !important;
         line-height: 1 !important;
+        flex-shrink: 0 !important;
+        touch-action: manipulation !important;
+    }
+    @media (min-width: 640px) {
+        .action-button,
+        .app-nav__mobile-toggle {
+            width: 36px !important;
+            height: 36px !important;
+            min-width: 36px !important;
+            min-height: 36px !important;
+            max-width: 36px !important;
+            max-height: 36px !important;
+            border-radius: 10px !important;
+            font-size: 1rem !important;
+        }
     }
     .action-button:hover,
     .app-nav__mobile-toggle:hover {
@@ -319,8 +344,12 @@
     }
 
     /* --- BUTTONS & INPUTS --- */
+    input, button, select, textarea, optgroup {
+        font-family: inherit;
+    }
+
     button, .button {
-        font-family: var(--f-sans);
+        font-family: inherit;
         font-weight: 600;
         border-radius: var(--radius-md);
         cursor: pointer;
@@ -328,6 +357,8 @@
         padding: 0.7rem 1.2rem;
         border: none;
         font-size: 0.95rem;
+    }
+    .button, button.btn-default {
         background-color: var(--input-bg);
         color: var(--primary-color);
     }
@@ -344,17 +375,35 @@
     }
 
     /* Inputs */
-    input[type="text"], input[type="number"], input[type="date"], input[type="password"], select {
+    input[type="text"], input[type="number"], input[type="date"], input[type="password"], input[type="search"], select, textarea {
         background-color: var(--input-bg);
         border: 1px solid transparent;
         color: var(--text-color);
         border-radius: var(--radius-md);
         padding: 0.8rem 1rem;
-        font-family: var(--f-sans);
+        font-family: inherit;
         font-size: 1rem;
         width: 100%;
         box-sizing: border-box;
         transition: all 0.2s;
+    }
+    select.group-month-select {
+        padding: 0 28px 0 10px !important;
+        height: 32px !important;
+        min-height: 32px !important;
+        max-height: 32px !important;
+        line-height: 30px !important;
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        color: #f8fafc !important;
+        -webkit-text-fill-color: #f8fafc !important;
+        background-color: #1e293b !important;
+    }
+    .theme-dark select.group-month-select,
+    .dark select.group-month-select {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+        background-color: #1e293b !important;
     }
     input:focus, select:focus {
         outline: none;
@@ -471,47 +520,53 @@
 
     /* --- MOBILE PROGRAM TABS & FOOTER --- */
     
-    /* Tabs for Swipe View */
+    /* Tabs for Swipe View - Compact Segmented Control */
     .mobile-tabs-nav {
         display: flex;
         width: 100%;
-        border-bottom: 1px solid var(--border-color);
-        background-color: var(--card-bg-color);
-        padding-bottom: 0 !important; 
-        margin-bottom: 15px;
-        overflow-x: auto;
+        background-color: var(--input-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 3px !important; 
+        margin-bottom: 10px;
         position: sticky;
         top: 52px; /* Docks cleanly below sticky header bar */
         z-index: 25; /* Safe layer: above cards/content, below header, mobile menu, and modals */
-        box-shadow: 0 2px 4px rgba(0,0,0,0.04);
-        -webkit-overflow-scrolling: touch;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        gap: 3px;
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
     }
     
     .mobile-tabs-nav button {
         flex: 1;
-        padding: 11px 8px;
+        padding: 6px 4px;
         background: transparent;
         border: none;
-        border-bottom: 3px solid transparent;
+        border-radius: 8px;
         color: var(--text-color-light);
         font-weight: 600;
-        font-size: 0.88rem;
+        font-size: 0.78rem;
         cursor: pointer;
-        transition: all 0.2s ease;
+        transition: all 0.15s ease;
         white-space: nowrap;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
     }
     
     .mobile-tabs-nav button.active {
         color: #2563eb;
-        border-bottom-color: #2563eb;
-        background-color: rgba(37, 99, 235, 0.08);
+        background-color: var(--card-bg-color);
         font-weight: 700;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
 
     .theme-dark .mobile-tabs-nav button.active {
         color: #60a5fa;
-        border-bottom-color: #60a5fa;
-        background-color: rgba(96, 165, 250, 0.15);
+        background-color: var(--card-bg-color);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.3);
     }
 
     /* Sticky Footer on Mobile */
@@ -519,9 +574,9 @@
         background-color: var(--card-bg-color);
         border: 1px solid var(--border-color);
         border-radius: var(--radius-lg);
-        padding: 15px;
-        box-shadow: var(--shadow-md);
-        margin-top: 20px;
+        padding: 10px 14px;
+        box-shadow: var(--shadow-sm);
+        margin-top: 14px;
     }
 
     /* Program Footer Spacer */
@@ -541,48 +596,53 @@
             border-left: none;
             border-right: none;
             border-bottom: none;
-            box-shadow: 0 -4px 15px rgba(0,0,0,0.1);
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
             z-index: 45; /* Floats above content, but safely below header (1000), mobile menu (9999), and modals */
-            padding: 12px 15px;
+            padding: 8px 12px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 6px;
+            background-color: var(--card-bg-color);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
         }
         
-        /* Visible Spacer on Mobile - Adjusted to fit footer comfortably */
+        /* Visible Spacer on Mobile - Compact and comfortable */
         .program-footer-spacer {
             display: block;
-            height: 120px; 
+            height: 56px; 
             width: 100%;
             clear: both;
         }
         
         .footer-actions {
             display: flex;
-            gap: 10px;
+            gap: 8px;
         }
         .footer-actions button {
             flex: 1;
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 6px;
-            padding: 12px;
-            font-size: 1rem;
+            gap: 5px;
+            padding: 7px 12px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            border-radius: 8px;
         }
     }
 
     .footer-actions {
         display: flex;
         justify-content: center;
-        gap: 15px;
+        gap: 10px;
     }
     
     .button-print {
-        background-color: var(--secondary-color);
+        background-color: #2563eb;
         color: white;
     }
-    .button-print:hover { background-color: var(--secondary-color-hover); }
+    .button-print:hover { background-color: #1d4ed8; }
 
     /* Print Options Modal */
     .print-modal-overlay {
@@ -1042,13 +1102,19 @@
         background-color: var(--input-bg);
         border: 1px solid var(--border-color);
         border-radius: 8px;
-        padding: 10px;
+        padding: 6px 10px;
         color: var(--text-color);
         cursor: pointer;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        font-size: 0.95rem;
+        font-size: 0.85rem;
+        font-weight: 500;
+        min-height: 32px;
+        transition: all 0.15s ease;
+    }
+    .custom-select-trigger:hover {
+        border-color: var(--primary-color);
     }
     .custom-select-menu {
         position: absolute;
@@ -1080,9 +1146,6 @@
 
     </style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>

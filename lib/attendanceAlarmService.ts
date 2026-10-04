@@ -88,8 +88,8 @@ export function getMonthWeeksInfo(
         const isPast = isThisMonth ? currentDay > endDay : (year < currentYear || (year === currentYear && month < currentMonth));
         const isFuture = isThisMonth ? currentDay < startDay : (year > currentYear || (year === currentYear && month > currentMonth));
 
-        const midVal = weeksData[key]?.midweek?.trim() || '';
-        const weekVal = weeksData[key]?.weekend?.trim() || '';
+        const midVal = String(weeksData[key]?.midweek ?? '').trim();
+        const weekVal = String(weeksData[key]?.weekend ?? '').trim();
 
         const isComplete = hasDays && midVal !== '' && weekVal !== '';
         const isMidweekPending = hasDays && (isPast || isCurrent) && midVal === '';
@@ -152,8 +152,8 @@ export function checkAttendanceAlarmStatus(
     const weeksInfo = getMonthWeeksInfo(currentYearMonthStr, monthData);
     const currentWeek = weeksInfo.find(w => w.isCurrent) || weeksInfo[0];
 
-    const midRecorded = monthData[currentWeek.key]?.midweek?.trim() !== '';
-    const weekendRecorded = monthData[currentWeek.key]?.weekend?.trim() !== '';
+    const midRecorded = String(monthData[currentWeek.key]?.midweek ?? '').trim() !== '';
+    const weekendRecorded = String(monthData[currentWeek.key]?.weekend ?? '').trim() !== '';
 
     // Check Midweek Alarm condition:
     // Today is the configured midweek day (or after) and past the configured time, and midweek attendance is NOT recorded yet
@@ -188,7 +188,11 @@ export function checkAttendanceAlarmStatus(
     }
 
     // Check if any past week of this month is missing records completely
-    const pastPending = weeksInfo.find(w => w.isPast && (!monthData[w.key]?.midweek?.trim() || !monthData[w.key]?.weekend?.trim()));
+    const pastPending = weeksInfo.find(w => {
+        const m = String(monthData[w.key]?.midweek ?? '').trim();
+        const we = String(monthData[w.key]?.weekend ?? '').trim();
+        return w.isPast && (!m || !we);
+    });
     if (pastPending) {
         return {
             hasAlarm: true,

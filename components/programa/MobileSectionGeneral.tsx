@@ -24,30 +24,34 @@ const MobileSectionGeneral: React.FC<{
     return (
         <div className="mobile-section-container">
             <MobilePartContainer title="Presidencia" iconClass="fas fa-user-tie">
-                {settings.main && (
-                    <MobileAssignmentRow label="Principal">
-                        <RenderField path="presidentes.principal" listKey="presidentes" />
-                    </MobileAssignmentRow>
-                )}
-                {settings.aux2 && (
-                    <MobileAssignmentRow label="Sala 2">
-                        <RenderField path="presidentes.aux2" listKey="consejeros" />
-                    </MobileAssignmentRow>
-                )}
-                {settings.aux3 && (
-                    <MobileAssignmentRow label="Sala 3">
-                        <RenderField path="presidentes.aux3" listKey="consejeros" />
-                    </MobileAssignmentRow>
-                )}
+                <div style={{ display: 'grid', gridTemplateColumns: (settings.aux2 || settings.aux3) ? 'repeat(auto-fit, minmax(135px, 1fr))' : '1fr', gap: '8px' }}>
+                    {settings.main && (
+                        <MobileAssignmentRow label="Principal">
+                            <RenderField path="presidentes.principal" listKey="presidentes" />
+                        </MobileAssignmentRow>
+                    )}
+                    {settings.aux2 && (
+                        <MobileAssignmentRow label="Sala 2">
+                            <RenderField path="presidentes.aux2" listKey="consejeros" />
+                        </MobileAssignmentRow>
+                    )}
+                    {settings.aux3 && (
+                        <MobileAssignmentRow label="Sala 3">
+                            <RenderField path="presidentes.aux3" listKey="consejeros" />
+                        </MobileAssignmentRow>
+                    )}
+                </div>
             </MobilePartContainer>
 
             <MobilePartContainer title="Oraciones" iconClass="fas fa-praying-hands">
-                <MobileAssignmentRow label="Inicio">
-                    <RenderField path="oracion.inicio" listKey="oradores" />
-                </MobileAssignmentRow>
-                <MobileAssignmentRow label="Final">
-                    <RenderField path="oracion.final" listKey="oradores" />
-                </MobileAssignmentRow>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <MobileAssignmentRow label="Inicio">
+                        <RenderField path="oracion.inicio" listKey="oradores" />
+                    </MobileAssignmentRow>
+                    <MobileAssignmentRow label="Final">
+                        <RenderField path="oracion.final" listKey="oradores" />
+                    </MobileAssignmentRow>
+                </div>
             </MobilePartContainer>
         </div>
     );

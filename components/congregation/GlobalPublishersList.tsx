@@ -3,7 +3,7 @@ import { Group, GroupMember, Publisher } from './types';
 import { supabase } from '../../lib/supabase';
 import { fetchAllMinistryReports } from '../../lib/supabasePagination';
 import { useCongregation } from '../../lib/CongregationContext';
-import { isReportAuxiliar } from './utils';
+import { isReportAuxiliar, calculateDefaultServiceYear, getAvailableServiceYears } from './utils';
 import { BulkCardsModal } from './BulkCardsModal';
 import { DocumentPreviewModal, DocumentPreviewVariant } from './DocumentPreviewModal';
 import { printHtmlDocument, downloadHtmlAsPdf } from './printUtils';
@@ -39,8 +39,47 @@ import {
     Download,
     Eye,
     ChevronDown,
-    Loader2
+    Loader2,
+    Calendar,
+    UserPlus,
+    UserCheck,
+    Sparkles
 } from 'lucide-react';
+
+const SYSTEM_FONT_FAMILY = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif";
+
+const getRoleBadge = (role: string) => {
+    const low = (role || '').toLowerCase();
+    if (low.includes('precursor') || low.includes('misionero')) {
+        return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60';
+    }
+    if (low.includes('anciano')) {
+        return 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60';
+    }
+    if (low.includes('siervo')) {
+        return 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60';
+    }
+    if (low.includes('inactivo')) {
+        return 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60';
+    }
+    return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+};
+
+const formatMonthLabel = (mKey: string) => {
+    if (!mKey || !mKey.includes('-')) return mKey;
+    const [y, m] = mKey.split('-');
+    const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const idx = parseInt(m, 10) - 1;
+    return `${monthNames[idx] || m} ${y}`;
+};
+
+const formatShortMonthLabel = (mKey: string) => {
+    if (!mKey || !mKey.includes('-')) return mKey;
+    const [y, m] = mKey.split('-');
+    const shortNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const idx = parseInt(m, 10) - 1;
+    return `${shortNames[idx] || m} '${y.slice(2)}`;
+};
 
 interface GlobalPublishersListProps {
     groups: Group[];
@@ -56,6 +95,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
     const [searchTerm, setSearchTerm] = useState('');
     const [updating, setUpdating] = useState<string | null>(null);
     const [serviceYearReports, setServiceYearReports] = useState<any[]>([]);
+    const [serviceYear, setServiceYear] = useState<number>(() => calculateDefaultServiceYear());
     const [isEditMode, setIsEditMode] = useState<boolean>(false);
     const [filterType, setFilterType] = useState<string>('todos');
     const [showBulkCardsModal, setShowBulkCardsModal] = useState<boolean>(false);
@@ -72,6 +112,9 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         activeVariantId?: string;
     } | null>(null);
 
+    const availableServiceYears = useMemo(() => {
+        return getAvailableServiceYears(serviceYear, serviceYearReports);
+    }, [serviceYear, serviceYearReports]);
 
     // State for group management
     const [showGroupModal, setShowGroupModal] = useState<boolean>(false);
@@ -87,6 +130,95 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
     const [editingRolePubId, setEditingRolePubId] = useState<number | null>(null);
     const [editingRoleValue, setEditingRoleValue] = useState<string>('');
     const [isCustomRole, setIsCustomRole] = useState<boolean>(false);
+
+    // State for creating new publisher (Baptized or Non-baptized)
+    const [showCreatePublisherModal, setShowCreatePublisherModal] = useState<boolean>(false);
+    const [newPubName, setNewPubName] = useState<string>('');
+    const [newPubFullName, setNewPubFullName] = useState<string>('');
+    const [newPubGender, setNewPubGender] = useState<string>('Hombre');
+    const [newPubGroupId, setNewPubGroupId] = useState<string>('');
+    const [newPubCondition, setNewPubCondition] = useState<'bautizado' | 'no_bautizado'>('bautizado');
+    const [newPubFechaNacimiento, setNewPubFechaNacimiento] = useState<string>('');
+    const [newPubFechaBautismo, setNewPubFechaBautismo] = useState<string>('');
+    const [newPubTelefono, setNewPubTelefono] = useState<string>('');
+    const [newPubDireccion, setNewPubDireccion] = useState<string>('');
+    const [isCreatingPub, setIsCreatingPub] = useState<boolean>(false);
+    const [createPubError, setCreatePubError] = useState<string | null>(null);
+
+    const handleCreatePublisher = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!currentCongregation || !newPubName.trim()) return;
+
+        setIsCreatingPub(true);
+        setCreatePubError(null);
+        try {
+            const cleanName = newPubName.trim();
+            const isNoBautizado = newPubCondition === 'no_bautizado';
+
+            // Check if name already exists in congregation
+            const { data: existingPub } = await supabase
+                .from('publicadores')
+                .select('id')
+                .eq('congregation_id', currentCongregation.id)
+                .ilike('nombre', cleanName)
+                .maybeSingle();
+
+            if (existingPub) {
+                setCreatePubError('Ya existe un publicador con este nombre de registro.');
+                setIsCreatingPub(false);
+                return;
+            }
+
+            const payload: any = {
+                nombre: cleanName,
+                nombre_completo: newPubFullName.trim() || null,
+                congregation_id: currentCongregation.id,
+                genero: newPubGender,
+                clasificacion_vmt: isNoBautizado ? 'no_bautizado' : null,
+                fecha_bautismo: isNoBautizado ? null : (newPubFechaBautismo || null),
+                fecha_nacimiento: newPubFechaNacimiento || null,
+                telefono_personal: newPubTelefono.trim() || null,
+                direccion: newPubDireccion.trim() || null
+            };
+
+            const { error: insertErr } = await supabase
+                .from('publicadores')
+                .insert([payload]);
+
+            if (insertErr) throw insertErr;
+
+            if (newPubGroupId && newPubGroupId !== 'unassigned') {
+                const targetGid = parseInt(newPubGroupId, 10);
+                if (!isNaN(targetGid)) {
+                    const roleName = isNoBautizado ? 'Publicador no bautizado' : 'Publicador';
+                    await supabase.from('miembros_grupo').insert([{
+                        congregation_id: currentCongregation.id,
+                        grupo_id: targetGid,
+                        publicador_nombre: cleanName,
+                        rol: roleName
+                    }]);
+                }
+            }
+
+            setShowCreatePublisherModal(false);
+            setNewPubName('');
+            setNewPubFullName('');
+            setNewPubGender('Hombre');
+            setNewPubGroupId(groups[0] ? String(groups[0].id) : 'unassigned');
+            setNewPubCondition('bautizado');
+            setNewPubFechaBautismo('');
+            setNewPubFechaNacimiento('');
+            setNewPubTelefono('');
+            setNewPubDireccion('');
+
+            onRefresh();
+        } catch (err: any) {
+            console.error("Error creating publisher:", err);
+            setCreatePubError(err.message || 'Error al registrar el publicador.');
+        } finally {
+            setIsCreatingPub(false);
+        }
+    };
 
     const handleCreateGroupInline = async () => {
         if (!newGroupName.trim() || !currentCongregation) return;
@@ -188,6 +320,20 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         }
     };
 
+    const stripPioneerFromRole = (currentRole: string) => {
+        let parts = currentRole.split(/[,y]/).map(p => p.trim()).filter(p => p && p !== 'Ninguno');
+        parts = parts.filter(p => {
+            const low = p.toLowerCase();
+            return !low.includes('precursor') && !low.includes('misionero');
+        });
+        return parts.length > 0 ? parts.join(', ') : 'Publicador';
+    };
+
+    const isAnyPioneerRole = (currentRole: string) => {
+        const low = (currentRole || '').toLowerCase();
+        return low.includes('precursor') || low.includes('misionero');
+    };
+
     const handleToggleEditMode = () => {
         if (isEditMode) {
             setIsEditMode(false);
@@ -205,17 +351,23 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         const fetchServiceYearData = async () => {
             if (!currentCongregation) return;
             try {
-                // Calcular año de servicio actual
-                const currentDate = new Date();
-                // We use UTC date to avoid timezone issues giving wrong months, but fine for now
-                const currentMonth = currentDate.getMonth() + 1;
-                const currentYear = currentDate.getFullYear();
-                const serviceYear = currentMonth >= 9 ? currentYear + 1 : currentYear;
-
                 const startMonth = `${serviceYear - 1}-09`;
                 const endMonth = `${serviceYear}-08`;
 
-                const data = await fetchAllMinistryReports(currentCongregation.id, startMonth, endMonth);
+                let data = await fetchAllMinistryReports(currentCongregation.id, startMonth, endMonth);
+
+                if ((!data || data.length === 0) && serviceYear > 2020) {
+                    const prevYear = serviceYear - 1;
+                    const prevStart = `${prevYear - 1}-09`;
+                    const prevEnd = `${prevYear}-08`;
+                    const prevData = await fetchAllMinistryReports(currentCongregation.id, prevStart, prevEnd);
+                    if (prevData && prevData.length > 0) {
+                        data = prevData;
+                        setServiceYear(prevYear);
+                        return;
+                    }
+                }
+
                 setServiceYearReports(data || []);
             } catch (err) {
                 console.error("Error fetching service year reports:", err);
@@ -223,22 +375,20 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         };
 
         fetchServiceYearData();
-    }, [currentCongregation]);
+    }, [currentCongregation, serviceYear]);
 
     const baseData = useMemo(() => {
         return masterPublishers.map(pub => {
             const memberEntry = globalMembers.find(m => m.publicador_nombre.trim().toLowerCase() === pub.nombre.trim().toLowerCase());
             const currentGroup = memberEntry ? groups.find(g => g.id === memberEntry.grupo_id) : null;
-            let currentGroupId: any = currentGroup?.id || 'unassigned';
-            if (currentGroupId === 'unassigned' && pub.clasificacion_vmt === 'estudiante_vmt') {
-                currentGroupId = 'estudiante_vmt';
-            }
+            let currentGroupId: any = currentGroup?.id || (pub.clasificacion_vmt === 'estudiante_vmt' ? 'estudiante_vmt' : 'unassigned');
+            const role = memberEntry?.rol || pub.rol || 'Publicador';
             
             return {
                 publisher: pub,
                 memberId: memberEntry?.id,
                 currentGroupId: currentGroupId,
-                role: memberEntry?.rol || pub.rol || 'Publicador'
+                role: role
             };
         }).filter(item => {
             const searchable = (item.publisher.nombre + ' ' + (item.publisher.nombre_completo || '')).toLowerCase();
@@ -251,6 +401,83 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
           });
     }, [masterPublishers, globalMembers, groups, searchTerm]);
 
+    // Service months for serviceYear (Sept prev year to Aug service year)
+    const serviceYearMonths = useMemo(() => {
+        const months: string[] = [];
+        for (let m = 9; m <= 12; m++) months.push(`${serviceYear - 1}-${m.toString().padStart(2, '0')}`);
+        for (let m = 1; m <= 8; m++) months.push(`${serviceYear}-${m.toString().padStart(2, '0')}`);
+        // Also include any other months from reports that might be scheduled
+        serviceYearReports.forEach(r => {
+            if (r.mes && !months.includes(r.mes)) {
+                months.push(r.mes);
+            }
+        });
+        return months.sort();
+    }, [serviceYear, serviceYearReports]);
+
+    // Map: month -> Set of normalized publisher names who are auxiliary pioneers in that month
+    const auxiliaryByMonth = useMemo(() => {
+        const map: Record<string, Set<string>> = {};
+        serviceYearMonths.forEach(m => {
+            map[m] = new Set<string>();
+        });
+
+        // 1. From serviceYearReports
+        serviceYearReports.forEach(r => {
+            if (isReportAuxiliar(r) && r.publicador_nombre && r.mes) {
+                const normName = r.publicador_nombre.trim().toLowerCase();
+                if (!map[r.mes]) map[r.mes] = new Set<string>();
+                map[r.mes].add(normName);
+            }
+        });
+
+        // 2. From baseData members whose current role has 'Precursor Auxiliar'
+        const today = new Date();
+        const currentYm = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+        baseData.forEach(row => {
+            if ((row.role || '').toLowerCase().includes('auxiliar')) {
+                const normName = row.publisher.nombre.trim().toLowerCase();
+                if (!map[currentYm]) map[currentYm] = new Set<string>();
+                map[currentYm].add(normName);
+            }
+        });
+
+        return map;
+    }, [serviceYearMonths, serviceYearReports, baseData]);
+
+    // Set of all unique publisher names who are auxiliary pioneers at any time in the service year
+    const allAuxiliaryPublishers = useMemo(() => {
+        const set = new Set<string>();
+        Object.keys(auxiliaryByMonth).forEach(mKey => {
+            const monthSet = auxiliaryByMonth[mKey];
+            if (monthSet) {
+                monthSet.forEach((name: string) => set.add(name));
+            }
+        });
+        baseData.forEach(row => {
+            if ((row.role || '').toLowerCase().includes('auxiliar')) {
+                set.add(row.publisher.nombre.trim().toLowerCase());
+            }
+        });
+        return set;
+    }, [auxiliaryByMonth, baseData]);
+
+    // Map of publisher name -> array of month strings where they were auxiliary
+    const publisherAuxMonths = useMemo(() => {
+        const map: Record<string, string[]> = {};
+        Object.keys(auxiliaryByMonth).forEach(mKey => {
+            const namesSet = auxiliaryByMonth[mKey];
+            if (namesSet) {
+                namesSet.forEach((name: string) => {
+                    if (!map[name]) map[name] = [];
+                    map[name].push(mKey);
+                });
+            }
+        });
+        Object.keys(map).forEach(k => map[k].sort());
+        return map;
+    }, [auxiliaryByMonth]);
+
     // Calcular estadísticas de nombramientos
     const stats = useMemo(() => {
         let ancianos = 0;
@@ -258,6 +485,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         let precursoresRegulares = 0;
         let precursoresEspeciales = 0;
         let inactivos = 0;
+        let noBautizados = 0;
         
         baseData.forEach(row => {
             const lowerRol = (row.role || '').toLowerCase();
@@ -266,10 +494,13 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
             if (lowerRol.includes('precursor regular')) precursoresRegulares++;
             if (lowerRol.includes('precursor especial')) precursoresEspeciales++;
             if (lowerRol.includes('inactivo')) inactivos++;
+            if (row.publisher.clasificacion_vmt === 'no_bautizado' || lowerRol.includes('no bautizado')) noBautizados++;
         });
 
-        return { ancianos, siervos, precursoresRegulares, precursoresEspeciales, inactivos };
-    }, [baseData]);
+        const precursoresAuxiliares = allAuxiliaryPublishers.size;
+
+        return { ancianos, siervos, precursoresRegulares, precursoresEspeciales, precursoresAuxiliares, inactivos, noBautizados };
+    }, [baseData, allAuxiliaryPublishers]);
 
     // Contadores por grupo
     const groupCounts = useMemo(() => {
@@ -313,12 +544,6 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
 
         const monthlyGoal = isSpecialPioneer ? 130 : 50;
 
-        // Determine current service year boundaries
-        const currentDate = new Date();
-        const curM = currentDate.getMonth() + 1;
-        const curY = currentDate.getFullYear();
-        const serviceYear = curM >= 9 ? curY + 1 : curY;
-
         let startYm = '';
         if (startMonthRaw) {
             const cleanStr = startMonthRaw.trim().toLowerCase();
@@ -348,7 +573,10 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         for (let m = 9; m <= 12; m++) months.push(`${serviceYear - 1}-${m.toString().padStart(2, '0')}`);
         for (let m = 1; m <= 8; m++) months.push(`${serviceYear}-${m.toString().padStart(2, '0')}`);
 
-        // Current month marker - don't expect hours for future months
+        // Current month marker - don't expect hours for future months if current date is within the service year
+        const currentDate = new Date();
+        const curM = currentDate.getMonth() + 1;
+        const curY = currentDate.getFullYear();
         const targetCurrentMonthStr = `${curY}-${curM.toString().padStart(2, '0')}`;
         
         let countOfPioneerMonths = 0;
@@ -408,7 +636,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
             diff: diff,
             isExempt: isExempt
         };
-    }, [serviceYearReportsByPublisher]);
+    }, [serviceYear, serviceYearReportsByPublisher]);
 
     const data = useMemo(() => {
         const filtered = baseData.filter(item => {
@@ -422,13 +650,25 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                 return String(item.currentGroupId) === String(targetGid);
             }
 
-            // Filtros de Nombramiento / Rol
+            // Filtros de Nombramiento / Rol / Control Interno
+            const normName = item.publisher.nombre.trim().toLowerCase();
             const lowerRol = (item.role || '').toLowerCase();
+
+            // Filtro Precursor Auxiliar (general o por mes específico)
+            if (filterType === 'precursor auxiliar') {
+                return allAuxiliaryPublishers.has(normName) || lowerRol.includes('auxiliar');
+            }
+            if (filterType.startsWith('auxiliar:')) {
+                const targetMonth = filterType.replace('auxiliar:', '');
+                return auxiliaryByMonth[targetMonth]?.has(normName) || false;
+            }
+
             if (filterType === 'anciano') return lowerRol.includes('anciano');
             if (filterType === 'siervo') return lowerRol.includes('siervo ministerial');
             if (filterType === 'precursor regular') return lowerRol.includes('precursor regular');
             if (filterType === 'precursor especial') return lowerRol.includes('precursor especial');
             if (filterType === 'inactivo') return lowerRol.includes('inactivo');
+            if (filterType === 'no_bautizado') return item.publisher.clasificacion_vmt === 'no_bautizado' || lowerRol.includes('no bautizado');
             return true;
         }).map(item => ({
             ...item,
@@ -443,32 +683,46 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
             });
         }
         return filtered;
-    }, [baseData, filterType, getPioneerStats]);
+    }, [baseData, filterType, getPioneerStats, allAuxiliaryPublishers, auxiliaryByMonth]);
 
     const handleGroupChange = async (publisherId: number, publisherName: string, memberId: number | undefined, newGroupId: string) => {
         setUpdating(publisherName);
         try {
-            if (newGroupId === 'unassigned' || newGroupId === 'estudiante_vmt') {
-                // Remove from members
+            if (newGroupId === 'unassigned') {
                 if (memberId) {
                     await supabase.from('miembros_grupo').delete().eq('id', memberId);
                 }
-                const clasif = newGroupId === 'estudiante_vmt' ? 'estudiante_vmt' : null;
-                await supabase.from('publicadores').update({ clasificacion_vmt: clasif }).eq('id', publisherId);
+                await supabase.from('publicadores').update({ clasificacion_vmt: null }).eq('id', publisherId);
+            } else if (newGroupId === 'estudiante_vmt') {
+                if (memberId) {
+                    await supabase.from('miembros_grupo').delete().eq('id', memberId);
+                }
+                await supabase.from('publicadores').update({ 
+                    clasificacion_vmt: 'estudiante_vmt'
+                }).eq('id', publisherId);
             } else {
                 const numGroupId = parseInt(newGroupId, 10);
+                const currentPub = masterPublishers.find(p => p.id === publisherId);
+                const defaultRole = currentPub?.rol || 'Publicador';
+
                 if (memberId) {
                     // Update existing
-                    await supabase.from('miembros_grupo').update({ grupo_id: numGroupId }).eq('id', memberId);
+                    await supabase.from('miembros_grupo').update({ 
+                        grupo_id: numGroupId,
+                        rol: defaultRole 
+                    }).eq('id', memberId);
                 } else {
                     // Insert new
                     await supabase.from('miembros_grupo').insert([{
+                        congregation_id: currentCongregation?.id,
                         publicador_nombre: publisherName,
                         grupo_id: numGroupId,
-                        rol: 'Publicador'
+                        rol: defaultRole
                     }]);
                 }
-                await supabase.from('publicadores').update({ clasificacion_vmt: null }).eq('id', publisherId);
+                if (currentPub?.clasificacion_vmt === 'estudiante_vmt') {
+                    await supabase.from('publicadores').update({ clasificacion_vmt: null }).eq('id', publisherId);
+                }
             }
             onRefresh();
         } catch (err) {
@@ -498,10 +752,6 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
     };
 
     const buildListDocumentData = () => {
-        const currentDate = new Date();
-        const curM = currentDate.getMonth() + 1;
-        const curY = currentDate.getFullYear();
-        const serviceYear = curM >= 9 ? curY + 1 : curY;
         const congName = currentCongregation?.name || 'Congregación';
         
         let title = 'PADRÓN GENERAL DE PUBLICADORES';
@@ -521,6 +771,9 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         } else if (filterType === 'inactivo') {
             title = 'REGISTRO DE PUBLICADORES INACTIVOS';
             filterSlug = 'Inactivos';
+        } else if (filterType === 'no_bautizado') {
+            title = 'PADRÓN OFICIAL DE PUBLICADORES NO BAUTIZADOS';
+            filterSlug = 'No_Bautizados';
         } else if (filterType.startsWith('grupo:')) {
             const gid = filterType.replace('grupo:', '');
             const gName = gid === 'unassigned' ? 'Sin Grupo' : gid === 'estudiante_vmt' ? 'Escuela VMT' : groups.find(g => String(g.id) === gid)?.nombre || 'Grupo';
@@ -717,10 +970,6 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         setIsLoadingCardsPreview(true);
 
         try {
-            const currentDate = new Date();
-            const curM = currentDate.getMonth() + 1;
-            const curY = currentDate.getFullYear();
-            const serviceYear = curM >= 9 ? curY + 1 : curY;
             const congName = currentCongregation?.name || 'Congregación';
 
             const filteredPubs = data.map(d => d.publisher);
@@ -738,6 +987,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
             else if (filterType === 'anciano') filterSlug = 'Ancianos';
             else if (filterType === 'siervo') filterSlug = 'Siervos';
             else if (filterType === 'inactivo') filterSlug = 'Inactivos';
+            else if (filterType === 'no_bautizado') filterSlug = 'No_Bautizados';
             else if (filterType.startsWith('grupo:')) {
                 const gid = filterType.replace('grupo:', '');
                 const gName = gid === 'unassigned' ? 'Sin_Grupo' : gid === 'estudiante_vmt' ? 'Escuela_VMT' : groups.find(g => String(g.id) === gid)?.nombre?.replace(/\s+/g, '_') || 'Grupo';
@@ -794,10 +1044,6 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
             return;
         }
 
-        const currentDate = new Date();
-        const curM = currentDate.getMonth() + 1;
-        const curY = currentDate.getFullYear();
-        const serviceYear = curM >= 9 ? curY + 1 : curY;
         const congName = currentCongregation?.name || 'Congregación';
 
         const { tableHtml, fileName, title } = buildListDocumentData();
@@ -809,6 +1055,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
         else if (filterType === 'anciano') filterSlug = 'Ancianos';
         else if (filterType === 'siervo') filterSlug = 'Siervos';
         else if (filterType === 'inactivo') filterSlug = 'Inactivos';
+        else if (filterType === 'no_bautizado') filterSlug = 'No_Bautizados';
         else if (filterType.startsWith('grupo:')) {
             const gid = filterType.replace('grupo:', '');
             const gName = gid === 'unassigned' ? 'Sin_Grupo' : gid === 'estudiante_vmt' ? 'Escuela_VMT' : groups.find(g => String(g.id) === gid)?.nombre?.replace(/\s+/g, '_') || 'Grupo';
@@ -865,10 +1112,6 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
     };
 
     const handleRegenerateS21Pages = async (customConfig: S21Config): Promise<string[]> => {
-        const currentDate = new Date();
-        const curM = currentDate.getMonth() + 1;
-        const curY = currentDate.getFullYear();
-        const serviceYear = curM >= 9 ? curY + 1 : curY;
         const filteredPubs = data.map(d => d.publisher);
         const reports = await loadReportsIfNeeded(serviceYear);
         return generateCardPagesArray(filteredPubs, reports, globalMembers, '2', serviceYear, customConfig);
@@ -896,33 +1139,41 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
 
       return (
         <div 
-            className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-3xl p-4 sm:p-7 shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-200/80 dark:border-slate-800/80 max-w-[1100px] mx-auto transition-all"
-            style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}
+            className="publicadores-view bg-white dark:bg-slate-900 rounded-xl shadow-md border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-[#1e3a8a] max-w-[1150px] mx-auto p-3 sm:p-4.5 transition-all overflow-hidden"
+            style={{ fontFamily: SYSTEM_FONT_FAMILY }}
         >
-            <div className="flex flex-col gap-5 mb-6">
-                {/* Header title & Main Action Toolbar - iOS Style */}
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-200/80 dark:border-slate-800/80">
-                    <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/25 shrink-0">
-                            <Users className="w-6 h-6" strokeWidth={2.2} />
-                        </div>
-                        <div>
-                            <div className="flex items-center gap-2.5">
-                                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                                    Publicadores
-                                </h2>
-                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60 shadow-xs">
-                                    {baseData.length} Total
-                                </span>
+            <style>{`
+                .publicadores-view,
+                .publicadores-view * {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+                }
+                .publicadores-view input,
+                .publicadores-view select,
+                .publicadores-view button,
+                .publicadores-view textarea,
+                .publicadores-view optgroup {
+                    font-family: inherit !important;
+                }
+            `}</style>
+            <div className="flex flex-col gap-2 mb-2">
+                {/* Header title & Main Action Toolbar - Factullama Compact Style */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between sm:justify-start gap-2.5">
+                        <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-md bg-[#1e3a8a] flex items-center justify-center text-white shadow-xs shrink-0">
+                                <Users className="w-4 h-4" strokeWidth={2.2} />
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                                Padrón general, nombramientos y registro de actividad
-                            </p>
+                            <h2 className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 tracking-normal">
+                                Publicadores
+                            </h2>
                         </div>
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#1e3a8a] dark:text-blue-300 border border-blue-200 dark:border-blue-800 shadow-2xs">
+                            {baseData.length} Total
+                        </span>
                     </div>
                     
-                    {/* Action buttons toolbar - Clean management group */}
-                    <div className="w-full lg:w-auto flex flex-wrap items-center gap-2">
+                    {/* Action buttons toolbar - Compact 32px height (.nf-btn) */}
+                    <div className="flex items-center gap-1.5 w-full sm:w-auto flex-wrap">
                         {currentCongregation && (
                             <button
                                 onClick={() => {
@@ -934,212 +1185,315 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                         alert('Enlace: ' + shareUrl);
                                     });
                                 }}
-                                className={`w-full sm:w-auto px-3.5 py-2.5 rounded-xl font-extrabold text-xs border transition-all duration-150 flex items-center justify-center gap-2 shadow-xs active:scale-95 cursor-pointer text-center ${
-                                    copiedShare
-                                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-emerald-600/30'
-                                    : 'bg-indigo-600 text-white hover:bg-indigo-700 border-indigo-700 shadow-indigo-600/25'
-                                }`}
+                                className={`nf-btn ${copiedShare ? 'nf-btn-success' : 'nf-btn-primary'} flex-1 sm:flex-initial`}
                                 title="Compartir padrón de precursores y fichas S-21"
                             >
-                                {copiedShare ? <CheckCircle2 className="w-4 h-4 text-white shrink-0" /> : <Share2 className="w-4 h-4 text-white shrink-0" strokeWidth={2.2} />}
-                                <span className="truncate">{copiedShare ? '¡Copiado!' : 'Compartir'}</span>
+                                {copiedShare ? <CheckCircle2 className="w-3.5 h-3.5 text-white shrink-0" /> : <Share2 className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.2} />}
+                                <span>{copiedShare ? '¡Copiado!' : 'Compartir'}</span>
+                            </button>
+                        )}
+
+                        {!isReadOnly && (
+                            <button
+                                onClick={() => {
+                                    setNewPubGroupId(groups[0] ? String(groups[0].id) : 'unassigned');
+                                    setShowCreatePublisherModal(true);
+                                }}
+                                className="nf-btn nf-btn-primary flex-1 sm:flex-initial"
+                                title="Registrar un nuevo publicador (Bautizado o No Bautizado)"
+                            >
+                                <UserPlus className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
+                                <span>Nuevo Publicador</span>
                             </button>
                         )}
 
                         {!isReadOnly && (
                             <button
                                 onClick={handleToggleEditMode}
-                                className={`w-full sm:w-auto px-3.5 py-2.5 rounded-xl cursor-pointer font-extrabold text-xs border transition-all duration-150 flex items-center justify-center gap-2 shadow-xs active:scale-95 text-center ${
+                                className={`nf-btn flex-1 sm:flex-initial ${
                                     isEditMode 
-                                    ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700 shadow-emerald-600/30' 
-                                    : 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 shadow-amber-500/25'
+                                    ? 'nf-btn-success' 
+                                    : 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 font-bold'
                                 }`}
+                                title={isEditMode ? 'Desactivar modo edición' : 'Activar modo edición'}
                             >
-                                {isEditMode ? <Unlock className="w-4 h-4 shrink-0" strokeWidth={2.4} /> : <Lock className="w-4 h-4 shrink-0" strokeWidth={2.4} />}
-                                <span className="truncate">{isEditMode ? 'Edición Activa' : 'Modo Edición'}</span>
+                                {isEditMode ? <Unlock className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} /> : <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />}
+                                <span>{isEditMode ? 'Edición Activa' : 'Modo Edición'}</span>
                             </button>
                         )}
 
                         {isEditMode && (
                             <button
                                 onClick={() => setShowGroupModal(true)}
-                                className="col-span-2 sm:col-span-1 w-full sm:w-auto px-3.5 py-2.5 rounded-xl cursor-pointer font-extrabold text-xs bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 transition-all duration-150 flex items-center justify-center gap-2 shadow-sm active:scale-95 text-center border border-slate-950 dark:border-white"
+                                className="nf-btn bg-slate-800 text-white hover:bg-slate-900 border-slate-800 flex-1 sm:flex-initial"
+                                title="Gestionar Grupos de Predicación"
                             >
-                                <Layers className="w-4 h-4 shrink-0" strokeWidth={2.2} />
-                                <span className="truncate">Gestionar Grupos</span>
+                                <Layers className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                                <span>Grupos</span>
                             </button>
                         )}
                     </div>
                 </div>
 
-                {/* Single Unified Search & Filter Toolbar - iOS Input Style */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                    {/* Search Input */}
-                    <div className="relative flex-1">
-                        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" strokeWidth={2.2} />
-                        <input 
-                            type="text" 
-                            placeholder="Buscar publicador por nombre..." 
-                            value={searchTerm}
-                            onChange={e => setSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/60 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all font-medium text-slate-800 dark:text-white placeholder:text-slate-400"
-                        />
-                        {searchTerm && (
-                            <button
-                                onClick={() => setSearchTerm('')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
-                            >
-                                <X className="w-3.5 h-3.5" />
-                            </button>
-                        )}
-                    </div>
-
-                    {/* Single Unified Filter Dropdown */}
-                    <div className="relative sm:w-80 shrink-0">
-                        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-600 dark:text-blue-400 pointer-events-none flex items-center">
-                            <Filter className="w-4 h-4" strokeWidth={2.2} />
+                {/* STICKY SEARCH & FILTER TOOLBAR - Continuous blue divider #1e3a8a */}
+                <div className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 pb-2 -mx-3 sm:-mx-4.5 px-3 sm:px-4.5 border-b border-slate-200 dark:border-slate-800 border-t-2 border-t-[#1e3a8a] shadow-xs flex flex-col gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                        {/* Search Input */}
+                        <div className="sm:col-span-6">
+                            <label className="nf-label">Búsqueda de Publicador</label>
+                            <div className="relative">
+                                <input 
+                                    type="text" 
+                                    placeholder="Buscar por nombre..." 
+                                    value={searchTerm}
+                                    onChange={e => setSearchTerm(e.target.value)}
+                                    className="nf-input w-full px-2.5 pr-7"
+                                />
+                                {searchTerm && (
+                                    <button
+                                        onClick={() => setSearchTerm('')}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                        <select
-                            value={filterType}
-                            onChange={(e) => setFilterType(e.target.value)}
-                            className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/60 outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all font-bold text-slate-800 dark:text-slate-200 cursor-pointer appearance-none"
-                        >
-                            <option value="todos">Todos los Publicadores ({baseData.length})</option>
-                            
-                            <optgroup label="── NOMBRAMIENTO / ESTADO ──">
-                                <option value="anciano">Ancianos ({stats.ancianos})</option>
-                                <option value="siervo">Siervos Ministeriales ({stats.siervos})</option>
-                                <option value="precursor regular">Precursores Regulares ({stats.precursoresRegulares})</option>
-                                <option value="precursor especial">Precursores Especiales ({stats.precursoresEspeciales})</option>
-                                <option value="inactivo">Inactivos ({stats.inactivos})</option>
-                            </optgroup>
 
-                            <optgroup label="── GRUPOS DE PREDICACIÓN ──">
-                                {groups.map(g => (
-                                    <option key={g.id} value={`grupo:${g.id}`}>
-                                        {g.nombre} ({groupCounts[String(g.id)] || 0})
-                                    </option>
-                                ))}
-                                <option value="grupo:estudiante_vmt">Escuela VMT ({groupCounts['estudiante_vmt'] || 0})</option>
-                                <option value="grupo:unassigned">Sin Grupo Asignado ({groupCounts['unassigned'] || 0})</option>
-                            </optgroup>
-                        </select>
-                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                            <ChevronDown className="w-4 h-4" strokeWidth={2.2} />
+                        {/* Service Year Selector */}
+                        <div className="sm:col-span-2">
+                            <label className="nf-label">Año de Servicio</label>
+                            <div className="relative">
+                                <select
+                                    value={serviceYear}
+                                    onChange={(e) => setServiceYear(Number(e.target.value))}
+                                    className="nf-input w-full pr-6 cursor-pointer appearance-none font-bold"
+                                    title="Seleccionar Año de Servicio"
+                                >
+                                    {availableServiceYears.map(yr => (
+                                        <option key={yr} value={yr}>Año {yr}</option>
+                                    ))}
+                                </select>
+                                <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.2} />
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Single Unified Filter Dropdown */}
+                        <div className="sm:col-span-4">
+                            <label className="nf-label">Filtro Unificado</label>
+                            <div className="relative">
+                                <select
+                                    value={filterType}
+                                    onChange={(e) => setFilterType(e.target.value)}
+                                    className="nf-input w-full pr-6 cursor-pointer appearance-none font-bold"
+                                >
+                                    <option value="todos">Todos los Publicadores ({baseData.length})</option>
+                                    
+                                    <optgroup label="── NOMBRAMIENTO / ESTADO ──">
+                                        <option value="no_bautizado">Publicadores No Bautizados ({stats.noBautizados})</option>
+                                        <option value="anciano">Ancianos ({stats.ancianos})</option>
+                                        <option value="siervo">Siervos Ministeriales ({stats.siervos})</option>
+                                        <option value="precursor regular">Precursores Regulares ({stats.precursoresRegulares})</option>
+                                        <option value="precursor especial">Precursores Especiales ({stats.precursoresEspeciales})</option>
+                                        <option value="precursor auxiliar">Precursores Auxiliares (Total año: {stats.precursoresAuxiliares})</option>
+                                        <option value="inactivo">Inactivos ({stats.inactivos})</option>
+                                    </optgroup>
+
+                                    <optgroup label="── PRECURSORES AUXILIARES POR MES ──">
+                                        {serviceYearMonths.map(mKey => {
+                                            const c = auxiliaryByMonth[mKey]?.size || 0;
+                                            return (
+                                                <option key={`auxiliar:${mKey}`} value={`auxiliar:${mKey}`}>
+                                                    Precursores Auxiliares - {formatMonthLabel(mKey)} ({c})
+                                                </option>
+                                            );
+                                        })}
+                                    </optgroup>
+
+                                    <optgroup label="── GRUPOS DE PREDICACIÓN ──">
+                                        {groups.map(g => (
+                                            <option key={g.id} value={`grupo:${g.id}`}>
+                                                {g.nombre} ({groupCounts[String(g.id)] || 0})
+                                            </option>
+                                        ))}
+                                        <option value="grupo:estudiante_vmt">Escuela VMT ({groupCounts['estudiante_vmt'] || 0})</option>
+                                        <option value="grupo:unassigned">Sin Grupo Asignado ({groupCounts['unassigned'] || 0})</option>
+                                    </optgroup>
+                                </select>
+                                <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <ChevronDown className="w-3.5 h-3.5" strokeWidth={2.2} />
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Active Filter Ribbon */}
-                {(filterType !== 'todos' || searchTerm.trim() !== '') && (
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 sm:p-4 bg-gradient-to-r from-blue-50/90 to-indigo-50/90 dark:from-blue-950/50 dark:to-slate-900/70 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl shadow-xs">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            {filterType !== 'todos' && (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-600 text-white rounded-full text-xs font-bold shadow-xs">
-                                    <Filter className="w-3.5 h-3.5" />
-                                    {filterType === 'precursor regular' ? 'Precursores Regulares' :
-                                     filterType === 'precursor especial' ? 'Precursores Especiales' :
-                                     filterType === 'anciano' ? 'Ancianos' :
-                                     filterType === 'siervo' ? 'Siervos Ministeriales' :
-                                     filterType === 'inactivo' ? 'Inactivos' :
-                                     filterType === 'grupo:unassigned' ? 'Sin Grupo Asignado' :
-                                     filterType === 'grupo:estudiante_vmt' ? 'Escuela VMT' :
-                                     filterType.startsWith('grupo:') ? (groups.find(g => String(g.id) === filterType.replace('grupo:', ''))?.nombre || 'Grupo') : 'Filtro Activo'}
-                                </span>
-                            )}
+                {/* OBSERVACIONES Y TOTALES INTEGRADOS - Cuadrícula Horizontal con Divisor Azul Superior #1e3a8a */}
+                {(() => {
+                    const isFiltered = filterType !== 'todos' || (searchTerm && searchTerm.trim() !== '');
+                    return (
+                        <div className={`my-1.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-md border-t-2 border-t-[#1e3a8a] ${
+                            isFiltered ? 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5' : 'grid grid-cols-1 lg:grid-cols-12 gap-2.5'
+                        }`}>
+                            {/* Observaciones y Criterio Activo */}
+                            <div className={`${isFiltered ? 'w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2' : 'lg:col-span-5 flex flex-col justify-between'}`}>
+                                <div>
+                                    <span className="nf-label text-[#1e3a8a] dark:text-blue-400 font-bold">Observaciones & Criterio Activo</span>
+                                    <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100">
+                                            {filterType === 'todos' ? 'Todos los registros' :
+                                             filterType === 'precursor regular' ? 'Precursores Regulares' :
+                                             filterType === 'precursor especial' ? 'Precursores Especiales' :
+                                             filterType === 'precursor auxiliar' ? `Precursores Auxiliares (${stats.precursoresAuxiliares})` :
+                                             filterType.startsWith('auxiliar:') ? `Precursores Auxiliares - ${formatMonthLabel(filterType.replace('auxiliar:', ''))} (${auxiliaryByMonth[filterType.replace('auxiliar:', '')]?.size || 0})` :
+                                             filterType === 'anciano' ? 'Ancianos' :
+                                             filterType === 'siervo' ? 'Siervos Ministeriales' :
+                                             filterType === 'inactivo' ? 'Inactivos' :
+                                             filterType === 'no_bautizado' ? 'Publicadores No Bautizados' :
+                                             filterType === 'grupo:unassigned' ? 'Sin Grupo Asignado' :
+                                             filterType === 'grupo:estudiante_vmt' ? 'Escuela VMT' :
+                                             filterType.startsWith('grupo:') ? (groups.find(g => String(g.id) === filterType.replace('grupo:', ''))?.nombre || 'Grupo') : 'Filtro Activo'}
+                                        </span>
+                                        {searchTerm && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
+                                                "{searchTerm}"
+                                            </span>
+                                        )}
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                                            • Mostrando <strong className="text-slate-800 dark:text-slate-200 font-bold">{data.length}</strong> de <strong className="text-slate-800 dark:text-slate-200 font-bold">{baseData.length}</strong>
+                                        </span>
+                                    </div>
+                                </div>
 
-                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                {data.length} {data.length === 1 ? 'publicador encontrado' : 'publicadores encontrados'}
-                            </span>
-                            {searchTerm && (
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium italic">
-                                    (búsqueda: "{searchTerm}")
-                                </span>
+                                {isFiltered && (
+                                    <div className="mt-1 sm:mt-0 flex items-center gap-2">
+                                        <button
+                                            onClick={() => { setFilterType('todos'); setSearchTerm(''); }}
+                                            className="nf-btn nf-btn-sm text-slate-600 dark:text-slate-300 hover:text-rose-600 border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 shadow-2xs"
+                                            title="Quitar todos los filtros"
+                                        >
+                                            <X className="w-3 h-3 text-rose-500" />
+                                            <span>Limpiar Filtros</span>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Resumen de Totales (oculto si hay filtros activos) */}
+                            {!isFiltered && (
+                                <div className="lg:col-span-7 flex flex-col justify-between">
+                                    <span className="nf-label text-[#1e3a8a] dark:text-blue-400 font-bold">Resumen de Totales</span>
+                                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 mt-1">
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs">
+                                            <div className="text-[9px] font-bold uppercase text-slate-500 dark:text-slate-400">Total</div>
+                                            <div className="text-sm font-black text-slate-900 dark:text-white leading-tight">{baseData.length}</div>
+                                        </div>
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs cursor-pointer hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors" onClick={() => setFilterType('anciano')} title="Ver Ancianos">
+                                            <div className="text-[9px] font-bold uppercase text-blue-600 dark:text-blue-400">Ancianos</div>
+                                            <div className="text-sm font-black text-blue-700 dark:text-blue-300 leading-tight">{stats.ancianos}</div>
+                                        </div>
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs cursor-pointer hover:bg-indigo-50 dark:hover:bg-slate-700 transition-colors" onClick={() => setFilterType('siervo')} title="Ver Siervos Ministeriales">
+                                            <div className="text-[9px] font-bold uppercase text-indigo-600 dark:text-indigo-400">Siervos</div>
+                                            <div className="text-sm font-black text-indigo-700 dark:text-indigo-300 leading-tight">{stats.siervos}</div>
+                                        </div>
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs cursor-pointer hover:bg-amber-50 dark:hover:bg-slate-700 transition-colors" onClick={() => setFilterType('precursor regular')} title="Ver Precursores Regulares">
+                                            <div className="text-[9px] font-bold uppercase text-amber-600 dark:text-amber-400">P. Reg</div>
+                                            <div className="text-sm font-black text-amber-700 dark:text-amber-300 leading-tight">{stats.precursoresRegulares}</div>
+                                        </div>
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs cursor-pointer hover:bg-orange-50 dark:hover:bg-slate-700 transition-colors" onClick={() => setFilterType('precursor auxiliar')} title="Ver Precursores Auxiliares">
+                                            <div className="text-[9px] font-bold uppercase text-orange-600 dark:text-orange-400">P. Aux</div>
+                                            <div className="text-sm font-black text-orange-700 dark:text-orange-300 leading-tight">{stats.precursoresAuxiliares}</div>
+                                        </div>
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs cursor-pointer hover:bg-emerald-50 dark:hover:bg-slate-700 transition-colors" onClick={() => setFilterType('no_bautizado')} title="Ver No Bautizados">
+                                            <div className="text-[9px] font-bold uppercase text-emerald-600 dark:text-emerald-400">No Baut.</div>
+                                            <div className="text-sm font-black text-emerald-700 dark:text-emerald-300 leading-tight">{stats.noBautizados}</div>
+                                        </div>
+                                        <div className="p-1.5 rounded bg-white dark:bg-slate-700/70 border border-slate-200 dark:border-slate-600 text-center shadow-2xs cursor-pointer hover:bg-rose-50 dark:hover:bg-slate-700 transition-colors" onClick={() => setFilterType('inactivo')} title="Ver Inactivos">
+                                            <div className="text-[9px] font-bold uppercase text-rose-600 dark:text-rose-400">Inactivos</div>
+                                            <div className="text-sm font-black text-rose-700 dark:text-rose-300 leading-tight">{stats.inactivos}</div>
+                                        </div>
+                                    </div>
+                                </div>
                             )}
                         </div>
+                    );
+                })()}
 
-                        {/* Divider on mobile */}
-                        <div className="block sm:hidden w-full h-px bg-blue-200/70 dark:bg-blue-900/60 my-0.5"></div>
-
-                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-                            {/* Previsualizar Tarjetas S-21 button */}
-                            <button
-                                onClick={handlePreviewCardsPdf}
-                                disabled={isLoadingCardsPreview}
-                                className="w-full sm:w-auto text-xs font-extrabold px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white border border-blue-700 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50 text-center"
-                                title="Previsualizar tarjetas de registro S-21 de los publicadores filtrados"
-                            >
-                                {isLoadingCardsPreview ? (
-                                    <Loader2 className="w-3.5 h-3.5 text-white animate-spin shrink-0" />
-                                ) : (
-                                    <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
-                                )}
-                                <span className="truncate">
-                                    {isLoadingCardsPreview ? 'Generando...' : `Previsualizar Tarjetas S-21 (${data.length})`}
+                {/* Month Breakdown Strip for Auxiliary Pioneers */}
+                {(filterType === 'precursor auxiliar' || filterType.startsWith('auxiliar:') || stats.precursoresAuxiliares > 0) && (
+                    <div className="my-2 p-2 sm:p-2.5 bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-md flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                                <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                <span>Precursores Auxiliares por Mes (Año de Servicio {serviceYear})</span>
+                                <span className="text-[11px] font-normal text-amber-700 dark:text-amber-300">
+                                    • Total con nombramiento auxiliar: <strong>{stats.precursoresAuxiliares}</strong>
                                 </span>
-                            </button>
-
-                            {/* Previsualizar Lista button */}
+                            </div>
                             <button
-                                onClick={handlePreviewListPdf}
-                                className="w-full sm:w-auto text-xs font-extrabold px-3 py-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white border border-indigo-700 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 text-center"
-                                title="Previsualizar padrón/lista oficial antes de imprimir o descargar"
+                                type="button"
+                                onClick={() => setFilterType('precursor auxiliar')}
+                                className={`px-2.5 py-0.5 rounded text-[11px] font-bold transition-all cursor-pointer ${
+                                    filterType === 'precursor auxiliar'
+                                        ? 'bg-amber-600 text-white shadow-2xs'
+                                        : 'bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100'
+                                }`}
                             >
-                                <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
-                                <span className="truncate">Previsualizar Lista ({data.length})</span>
+                                Ver Todos ({stats.precursoresAuxiliares})
                             </button>
+                        </div>
 
-                            {/* Descargar Lista PDF button */}
-                            <button
-                                onClick={handleDownloadFilteredListPdf}
-                                disabled={isGeneratingPdf}
-                                className="w-full sm:w-auto text-xs font-extrabold px-3 py-2 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white border border-rose-700 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-center"
-                                title="Descargar listado filtrado en PDF"
-                            >
-                                {isGeneratingPdf ? (
-                                    <Loader2 className="w-3.5 h-3.5 text-white animate-spin shrink-0" />
-                                ) : (
-                                    <FileText className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={2.4} />
-                                )}
-                                <span className="truncate">{isGeneratingPdf ? 'Generando...' : `Lista PDF (${data.length})`}</span>
-                            </button>
-
-                            {/* Opciones Lote S-21 button */}
-                            <button
-                                onClick={() => setShowBulkCardsModal(true)}
-                                className="w-full sm:w-auto text-xs font-extrabold px-3 py-2 bg-slate-700 text-white rounded-xl hover:bg-slate-800 active:bg-slate-900 border border-slate-600 shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 text-center"
-                                title="Configurar opciones avanzadas de descarga en lote de tarjetas S-21"
-                            >
-                                <IdCard className="w-3.5 h-3.5 shrink-0" strokeWidth={2.4} />
-                                <span className="truncate">Opciones S-21</span>
-                            </button>
-
-                            {/* Limpiar filtros */}
-                            <button
-                                onClick={() => { setFilterType('todos'); setSearchTerm(''); }}
-                                className="col-span-2 sm:col-span-1 w-full sm:w-auto text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1 text-center"
-                                title="Quitar todos los filtros"
-                            >
-                                <X className="w-3.5 h-3.5 shrink-0" />
-                                <span>Limpiar Filtros</span>
-                            </button>
+                        {/* Horizontal Scrollable Months Bar */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
+                            {serviceYearMonths.map(mKey => {
+                                const count = auxiliaryByMonth[mKey]?.size || 0;
+                                const isSelected = filterType === `auxiliar:${mKey}`;
+                                return (
+                                    <button
+                                        key={mKey}
+                                        type="button"
+                                        onClick={() => setFilterType(`auxiliar:${mKey}`)}
+                                        className={`px-2 py-1 rounded-md text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 cursor-pointer ${
+                                            isSelected
+                                                ? 'bg-amber-600 text-white shadow-xs scale-105'
+                                                : count > 0
+                                                ? 'bg-white dark:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-slate-700'
+                                                : 'bg-white/60 dark:bg-slate-800/50 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-800 hover:bg-white'
+                                        }`}
+                                        title={`${formatMonthLabel(mKey)}: ${count} precursores auxiliares`}
+                                    >
+                                        <span>{formatShortMonthLabel(mKey)}</span>
+                                        <span className={`px-1 py-0.2 rounded-full text-[10px] font-black ${
+                                            isSelected
+                                                ? 'bg-white text-amber-700'
+                                                : count > 0
+                                                ? 'bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200'
+                                                : 'bg-slate-100 dark:bg-slate-700 text-slate-400'
+                                        }`}>
+                                            {count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 )}
             </div>
-            
-            {/* DESKTOP TABLE VIEW - iOS Style */}
-            <div className="hidden md:block w-full overflow-hidden mt-6 bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/90 dark:border-slate-800">
+
+            {/* DESKTOP TABLE VIEW - Factullama Compact Style */}
+            <div className="hidden md:block w-full overflow-hidden mt-2.5 bg-white dark:bg-slate-900 rounded-lg shadow-xs border border-slate-200 dark:border-slate-800 border-t-2 border-t-[#1e3a8a]">
                 <table className="w-full min-w-[700px] border-collapse text-sm">
                     <thead>
-                        <tr className="bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                            <th className="py-3.5 px-5 text-left w-[38%] border-r border-slate-200/60 dark:border-slate-800/60">
+                        <tr className="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                            <th className="py-2 px-3.5 text-left w-[38%] border-r border-slate-200/80 dark:border-slate-800/80">
                                 Nombre & Nombramiento
                             </th>
-                            <th className="py-3.5 px-5 text-left border-r border-slate-200/60 dark:border-slate-800/60">
+                            <th className="py-2 px-3.5 text-left border-r border-slate-200/80 dark:border-slate-800/80">
                                 Información (Precursores)
                             </th>
-                            <th className="py-3.5 px-5 text-center w-[22%]">
+                            <th className="py-2 px-3.5 text-center w-[22%]">
                                 Grupo
                             </th>
                         </tr>
@@ -1151,22 +1505,26 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                             
                             // iOS Role badge styling
                             const getRoleBadge = (r: string) => {
-                                if (r === 'Anciano') {
+                                const lower = (r || '').toLowerCase();
+                                if (lower.includes('no bautizado')) {
+                                    return 'bg-teal-50 text-teal-800 border-teal-300 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/60';
+                                }
+                                if (lower.includes('anciano')) {
                                     return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60';
                                 }
-                                if (r === 'Siervo ministerial') {
+                                if (lower.includes('siervo ministerial')) {
                                     return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60';
                                 }
-                                if (r === 'Precursor Regular') {
+                                if (lower.includes('precursor regular')) {
                                     return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60';
                                 }
-                                if (r === 'Precursor Especial') {
+                                if (lower.includes('precursor especial')) {
                                     return 'bg-purple-50 text-purple-800 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60';
                                 }
-                                if (r === 'Precursor Auxiliar') {
+                                if (lower.includes('precursor auxiliar')) {
                                     return 'bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60';
                                 }
-                                if (r === 'Inactivo') {
+                                if (lower.includes('inactivo')) {
                                     return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60';
                                 }
                                 return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
@@ -1175,7 +1533,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                             return (
                                 <tr key={idx} className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${updating === row.publisher.nombre ? 'bg-amber-50/60 dark:bg-amber-950/20' : ''}`}>
                                     <td 
-                                        className={`py-3.5 px-5 align-middle border-r border-slate-100 dark:border-slate-800/60 ${(!isEditMode && onSelectPublisher) ? 'text-blue-600 cursor-pointer' : 'text-slate-800 dark:text-slate-200 cursor-default'}`}
+                                        className={`py-2 px-3.5 align-middle border-r border-slate-100 dark:border-slate-800/60 ${(!isEditMode && onSelectPublisher) ? 'text-blue-600 cursor-pointer' : 'text-slate-800 dark:text-slate-200 cursor-default'}`}
                                         onClick={() => !isEditMode && onSelectPublisher && onSelectPublisher(row.publisher.nombre)}
                                     >
                                         <div className="flex flex-col gap-1">
@@ -1251,6 +1609,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                                                 className="px-2 py-1 text-[11px] rounded-lg border border-slate-300 outline-none focus:ring-2 focus:ring-blue-500/20 font-semibold text-slate-700 bg-white cursor-pointer"
                                                             >
                                                                 <option value="Publicador">Publicador</option>
+                                                                <option value="Publicador no bautizado">Publicador no bautizado</option>
                                                                 <option value="Anciano">Anciano</option>
                                                                 <option value="Siervo ministerial">Siervo ministerial</option>
                                                                 <option value="Precursor Regular">Precursor Regular</option>
@@ -1320,15 +1679,24 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                                     </div>
                                                 )
                                             ) : (
-                                                <div className="flex items-center gap-1.5 mt-0.5">
+                                                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                                                     <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${getRoleBadge(role)}`}>
                                                         {role}
                                                     </span>
+                                                    {(() => {
+                                                        const auxMonths = publisherAuxMonths[row.publisher.nombre.trim().toLowerCase()] || [];
+                                                        if (auxMonths.length === 0) return null;
+                                                        return (
+                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60" title={`Meses como auxiliar: ${auxMonths.map(formatShortMonthLabel).join(', ')}`}>
+                                                                <span>Aux: {auxMonths.map(formatShortMonthLabel).join(', ')}</span>
+                                                            </span>
+                                                        );
+                                                    })()}
                                                 </div>
                                             )}
                                         </div>
                                     </td>
-                                    <td className="py-3.5 px-5 text-slate-800 dark:text-slate-200 align-middle border-r border-slate-100 dark:border-slate-800/60">
+                                    <td className="py-2 px-3.5 text-slate-800 dark:text-slate-200 align-middle border-r border-slate-100 dark:border-slate-800/60">
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="flex text-xs text-slate-600 dark:text-slate-400 font-semibold gap-2 items-center shrink-0">
                                                 <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500">
@@ -1356,7 +1724,7 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                             )}
                                         </div>
                                     </td>
-                                    <td className="py-3.5 px-5 align-middle text-center">
+                                    <td className="py-2 px-3.5 align-middle text-center">
                                         <div className="flex gap-2 items-center justify-center">
                                             {isEditMode ? (
                                                 <>
@@ -1364,7 +1732,10 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                                         value={row.currentGroupId}
                                                         onChange={(e) => handleGroupChange(row.publisher.id, row.publisher.nombre, row.memberId, e.target.value)}
                                                         disabled={updating === row.publisher.nombre}
-                                                        className={`px-2.5 py-1 rounded-xl border border-slate-300 dark:border-slate-700 text-xs cursor-pointer focus:ring-2 focus:ring-blue-500/20 font-bold max-w-[130px] sm:max-w-none ${row.currentGroupId === 'unassigned' ? 'bg-rose-50 text-rose-800' : row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 text-sky-800' : 'bg-white text-slate-800'}`}
+                                                        className={`px-2.5 py-1 rounded-xl border border-slate-300 dark:border-slate-700 text-xs cursor-pointer focus:ring-2 focus:ring-blue-500/20 font-bold max-w-[145px] sm:max-w-none ${
+                                                            row.currentGroupId === 'unassigned' ? 'bg-rose-50 text-rose-800 border-rose-300' : 
+                                                            row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 text-sky-800 border-sky-300' : 'bg-white text-slate-800'
+                                                        }`}
                                                     >
                                                         <option value="unassigned">-- Sin Grupo --</option>
                                                         <option value="estudiante_vmt">-- Escuela VMT --</option>
@@ -1383,7 +1754,11 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                                     </button>
                                                 </>
                                             ) : (
-                                                <span className={`px-3 py-1 rounded-full text-xs font-bold border shadow-2xs ${row.currentGroupId === 'unassigned' ? 'bg-rose-50 border-rose-200 text-rose-700' : row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 border-sky-200 text-sky-700' : 'bg-slate-100 border-slate-200/90 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'}`}>
+                                                <span className={`px-3 py-1 rounded-full text-xs font-bold border shadow-2xs ${
+                                                    row.currentGroupId === 'unassigned' ? 'bg-rose-50 border-rose-200 text-rose-700' : 
+                                                    row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 border-sky-200 text-sky-700' : 
+                                                    'bg-slate-100 border-slate-200/90 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
+                                                }`}>
                                                     {row.currentGroupId === 'unassigned' ? 'Sin Grupo' : 
                                                      row.currentGroupId === 'estudiante_vmt' ? 'Escuela VMT' : 
                                                      groups.find(g => g.id === row.currentGroupId)?.nombre || 'Desconocido'}
@@ -1408,82 +1783,56 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                 </table>
             </div>
 
-            {/* MOBILE CARD VIEW - iOS Style */}
-            <div className="md:hidden mt-6 flex flex-col gap-3.5">
+            {/* MOBILE CARD VIEW - Factullama Compact Style */}
+            <div className="md:hidden mt-3 flex flex-col gap-2.5">
                 {data.map((row, idx) => {
                     const pStats = row.pStats;
                     const role = row.role || 'Publicador';
+                    const isPioneer = isAnyPioneerRole(role);
                     
                     return (
-                        <div key={idx} className={`bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/90 dark:border-slate-800 overflow-hidden ${updating === row.publisher.nombre ? 'ring-2 ring-amber-400 bg-amber-50/50' : ''}`}>
-                            <div 
-                                className={`p-4 border-b border-slate-100 dark:border-slate-800/80 ${(!isEditMode && onSelectPublisher) ? 'cursor-pointer' : ''}`}
-                                onClick={() => !isEditMode && onSelectPublisher && onSelectPublisher(row.publisher.nombre)}
-                            >
-                                <div className="flex justify-between items-start mb-2">
+                        <div key={idx} className={`bg-white dark:bg-slate-900 rounded-xl shadow-xs border border-slate-200 dark:border-slate-800 border-t-3 ${isPioneer ? 'border-t-amber-500' : 'border-t-[#1e3a8a]'} overflow-hidden ${updating === row.publisher.nombre ? 'ring-2 ring-amber-400 bg-amber-50/50' : ''}`}>
+                            <div className="p-3 border-b border-slate-100 dark:border-slate-800/80">
+                                <div className="flex justify-between items-start gap-2 mb-2">
                                     <div className="flex-1">
-                                        <div className="flex items-center gap-2 flex-wrap font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                                        <div 
+                                            onClick={() => onSelectPublisher && onSelectPublisher(row.publisher.nombre)}
+                                            className="flex items-center gap-1.5 flex-wrap font-bold text-sm sm:text-base text-slate-900 dark:text-white cursor-pointer hover:text-blue-600 transition-colors"
+                                        >
                                             <span>{row.publisher.nombre_completo || row.publisher.nombre}</span>
-                                            {!isEditMode && onSelectPublisher && <ExternalLink className="w-3 h-3 text-slate-400" />}
+                                            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                         </div>
-                                        <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mt-0.5">
-                                            {role}
+                                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                            <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${getRoleBadge(role)}`}>
+                                                {role}
+                                            </span>
+                                            {(() => {
+                                                const auxMonths = publisherAuxMonths[row.publisher.nombre.trim().toLowerCase()] || [];
+                                                if (auxMonths.length === 0) return null;
+                                                return (
+                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                                        <span>Aux: {auxMonths.map(formatShortMonthLabel).join(', ')}</span>
+                                                    </span>
+                                                );
+                                            })()}
                                         </div>
                                     </div>
-                                    {isEditMode && (
-                                        <div className="flex items-center gap-1.5 shrink-0 ml-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-                                            <button 
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setEditingPubId(row.publisher.id);
-                                                    setEditingPubValue(row.publisher.nombre_completo || row.publisher.nombre || '');
-                                                    const newName = window.prompt("Editar Nombre Completo:", row.publisher.nombre_completo || row.publisher.nombre || '');
-                                                    if (newName !== null && newName.trim() !== '') {
-                                                        handleSavePublisherNameCompleto(row.publisher.id, newName);
-                                                    }
-                                                }}
-                                                className="w-8 h-8 flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors cursor-pointer shadow-2xs active:scale-95"
-                                                title="Editar Nombre"
-                                            >
-                                                <Edit2 className="w-4 h-4" />
-                                            </button>
-                                            <div className="w-px h-5 bg-slate-300 dark:bg-slate-600"></div>
-                                            <button 
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    const newRole = window.prompt("Editar Nombramiento (Publicador, Anciano, Siervo ministerial, Precursor Regular...):", row.role || 'Publicador');
-                                                    if (newRole !== null && newRole.trim() !== '') {
-                                                        handleSavePublisherRole(row, newRole);
-                                                    }
-                                                }}
-                                                className="w-8 h-8 flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer shadow-2xs active:scale-95"
-                                                title="Editar Nombramiento / Rol"
-                                            >
-                                                <Award className="w-4 h-4" />
-                                            </button>
-                                            <div className="w-px h-5 bg-slate-300 dark:bg-slate-600"></div>
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleDeletePublisher(row.publisher.id, row.publisher.nombre);
-                                                }}
-                                                disabled={updating === row.publisher.nombre}
-                                                className="w-8 h-8 flex items-center justify-center bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors cursor-pointer shadow-2xs active:scale-95 disabled:opacity-50"
-                                                title="Eliminar Publicador"
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                            </button>
-                                        </div>
+
+                                    {/* Phone / Contact Link */}
+                                    {(row.publisher.telefono_personal || row.publisher.contacto_emergencia) && (
+                                        <a 
+                                            href={`tel:${(row.publisher.telefono_personal || row.publisher.contacto_emergencia || '').replace(/\s+/g, '')}`}
+                                            className="flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-1 rounded-lg border border-blue-200 dark:border-blue-900 shrink-0"
+                                            title="Llamar"
+                                        >
+                                            <Phone className="w-3 h-3" />
+                                            <span>{row.publisher.telefono_personal || row.publisher.contacto_emergencia}</span>
+                                        </a>
                                     )}
-                                </div>
-                                
-                                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 mb-2 font-medium">
-                                    <Phone className="w-3.5 h-3.5 text-slate-400" /> 
-                                    <span>{row.publisher.telefono_personal || row.publisher.contacto_emergencia || '--'}</span>
                                 </div>
 
                                 {pStats && (
-                                    <div className={`mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border ${(pStats.diff >= 0 || pStats.isExempt) ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                                    <div className={`my-2 inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border ${(pStats.diff >= 0 || pStats.isExempt) ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                                         <span className="text-[10px] text-slate-500 uppercase tracking-wide">HORAS:</span>
                                         <span className="font-mono">{pStats.actual.toFixed(1)} {pStats.isExempt ? '' : `/ ${pStats.expected.toFixed(1)}`}</span>
                                         {pStats.isExempt ? (
@@ -1495,25 +1844,107 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                         )}
                                     </div>
                                 )}
+
+                                {/* BARRA DE ACCIONES RÁPIDAS MÓVILES: VER FORMULARIO / PONER HORAS / PASAR A PUBLICADOR */}
+                                <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 flex-wrap">
+                                    {/* 1. Ver Ficha / Formulario */}
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectPublisher && onSelectPublisher(row.publisher.nombre)}
+                                        className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer"
+                                    >
+                                        <FileText className="w-3.5 h-3.5" />
+                                        <span>Ver Formulario</span>
+                                    </button>
+
+                                    {/* 2. Pasar a Publicador (si está en precursor) */}
+                                    {isPioneer ? (
+                                        <button
+                                            type="button"
+                                            disabled={updating === row.publisher.nombre}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                const targetRole = stripPioneerFromRole(role);
+                                                if (window.confirm(`¿Desea cambiar el estado de ${row.publisher.nombre} a "${targetRole}"?`)) {
+                                                    handleSavePublisherRole(row, targetRole);
+                                                }
+                                            }}
+                                            className="flex-1 min-w-[130px] flex items-center justify-center gap-1 px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950 dark:hover:bg-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-xs"
+                                            title="Pasar a Publicador regular"
+                                        >
+                                            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Pasar a Publicador</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            disabled={updating === row.publisher.nombre}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                const newRole = role === 'Publicador' ? 'Precursor Auxiliar' : `${role}, Precursor Auxiliar`;
+                                                handleSavePublisherRole(row, newRole);
+                                            }}
+                                            className="flex-1 min-w-[130px] flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-xs"
+                                            title="Asignar como Precursor Auxiliar"
+                                        >
+                                            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                            <span>+ Auxiliar</span>
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                             
-                            <div className="p-3 bg-slate-50/80 dark:bg-slate-800/50 flex items-center justify-between">
-                                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Grupo</span>
+                            {/* Footer del card con Grupo y Controles de Edición Avanzada */}
+                            <div className="p-2.5 bg-slate-50/90 dark:bg-slate-800/50 flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider shrink-0">Grupo</span>
                                 {isEditMode ? (
-                                    <select 
-                                        value={row.currentGroupId}
-                                        onChange={(e) => handleGroupChange(row.publisher.id, row.publisher.nombre, row.memberId, e.target.value)}
-                                        disabled={updating === row.publisher.nombre}
-                                        className={`px-2 py-1 rounded-xl border border-slate-300 text-xs cursor-pointer focus:ring-2 focus:ring-blue-500/20 font-bold max-w-[150px] ${row.currentGroupId === 'unassigned' ? 'bg-rose-50 text-rose-800' : row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 text-sky-800' : 'bg-white text-slate-800'}`}
-                                    >
-                                        <option value="unassigned">-- Sin Grupo --</option>
-                                        <option value="estudiante_vmt">-- Escuela --</option>
-                                        {groups.map(g => (
-                                            <option key={g.id} value={g.id}>{g.nombre}</option>
-                                        ))}
-                                    </select>
+                                    <div className="flex items-center gap-1.5 flex-1 justify-end">
+                                        <select 
+                                            value={row.currentGroupId}
+                                            onChange={(e) => handleGroupChange(row.publisher.id, row.publisher.nombre, row.memberId, e.target.value)}
+                                            disabled={updating === row.publisher.nombre}
+                                            className={`px-2 py-1 rounded-lg border border-slate-300 text-xs cursor-pointer focus:ring-2 focus:ring-blue-500/20 font-bold max-w-[130px] ${
+                                                row.currentGroupId === 'unassigned' ? 'bg-rose-50 text-rose-800 border-rose-300' : 
+                                                row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 text-sky-800 border-sky-300' : 'bg-white text-slate-800'
+                                            }`}
+                                        >
+                                            <option value="unassigned">-- Sin Grupo --</option>
+                                            <option value="estudiante_vmt">-- Escuela VMT --</option>
+                                            {groups.map(g => (
+                                                <option key={g.id} value={g.id}>{g.nombre}</option>
+                                            ))}
+                                        </select>
+                                        <button 
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                const newRole = window.prompt("Editar Nombramiento / Rol:", row.role || 'Publicador');
+                                                if (newRole !== null && newRole.trim() !== '') {
+                                                    handleSavePublisherRole(row, newRole);
+                                                }
+                                            }}
+                                            className="p-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer"
+                                            title="Editar Rol"
+                                        >
+                                            <Award className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleDeletePublisher(row.publisher.id, row.publisher.nombre);
+                                            }}
+                                            disabled={updating === row.publisher.nombre}
+                                            className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                            title="Eliminar Publicador"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
                                 ) : (
-                                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${row.currentGroupId === 'unassigned' ? 'bg-rose-50 border-rose-200 text-rose-700' : row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 border-sky-200 text-sky-700' : 'bg-white border-slate-200 text-slate-700 shadow-2xs'}`}>
+                                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                        row.currentGroupId === 'unassigned' ? 'bg-rose-50 border-rose-200 text-rose-700' : 
+                                        row.currentGroupId === 'estudiante_vmt' ? 'bg-sky-50 border-sky-200 text-sky-700' : 
+                                        'bg-white border-slate-200 text-slate-700 shadow-2xs'
+                                    }`}>
                                         {row.currentGroupId === 'unassigned' ? 'Sin Grupo' : 
                                          row.currentGroupId === 'estudiante_vmt' ? 'Escuela VMT' : 
                                          groups.find(g => g.id === row.currentGroupId)?.nombre || 'Desconocido'}
@@ -1534,10 +1965,70 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                 )}
             </div>
 
+            {/* BARRA DE ACCIÓN INFERIOR - Factullama Design System (Emisión de Documentos y Totales) */}
+            <div className="mt-2.5 pt-2 border-t-2 border-t-[#1e3a8a] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 p-2 rounded-md border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-[#1e3a8a]"></span>
+                    <span>Mostrando <strong className="text-slate-900 dark:text-white font-black">{data.length}</strong> de <strong className="text-slate-900 dark:text-white font-black">{baseData.length}</strong> publicadores</span>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {/* Previsualizar Tarjetas S-21 button */}
+                    <button
+                        onClick={handlePreviewCardsPdf}
+                        disabled={isLoadingCardsPreview}
+                        className="nf-btn nf-btn-primary"
+                        title="Previsualizar tarjetas de registro S-21"
+                    >
+                        {isLoadingCardsPreview ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                            <Eye className="w-3.5 h-3.5" strokeWidth={2.4} />
+                        )}
+                        <span>{isLoadingCardsPreview ? 'Generando...' : `Tarjetas S-21 (${data.length})`}</span>
+                    </button>
+
+                    {/* Previsualizar Lista button */}
+                    <button
+                        onClick={handlePreviewListPdf}
+                        className="nf-btn nf-btn-primary"
+                        title="Previsualizar lista oficial"
+                    >
+                        <Eye className="w-3.5 h-3.5" strokeWidth={2.4} />
+                        <span>Lista ({data.length})</span>
+                    </button>
+
+                    {/* Descargar Lista PDF button */}
+                    <button
+                        onClick={handleDownloadFilteredListPdf}
+                        disabled={isGeneratingPdf}
+                        className="nf-btn nf-btn-success"
+                        title="Descargar lista PDF"
+                    >
+                        {isGeneratingPdf ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                            <FileText className="w-3.5 h-3.5" strokeWidth={2.4} />
+                        )}
+                        <span>{isGeneratingPdf ? 'Generando...' : 'Descargar PDF'}</span>
+                    </button>
+
+                    {/* Opciones Lote S-21 button */}
+                    <button
+                        onClick={() => setShowBulkCardsModal(true)}
+                        className="nf-btn"
+                        title="Opciones avanzadas S-21"
+                    >
+                        <IdCard className="w-3.5 h-3.5" strokeWidth={2.4} />
+                        <span>Opciones S-21</span>
+                    </button>
+                </div>
+            </div>
+
             {/* INLINE GROUPS MANAGEMENT MODAL */}
             {showGroupModal && (
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md border border-slate-200 overflow-hidden flex flex-col p-6 relative">
+                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md border border-slate-200 border-t-4 border-t-[#1e3a8a] overflow-hidden flex flex-col p-5 relative">
                         <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                             <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
                                 <i className="fas fa-layer-group text-indigo-600"></i>
@@ -1664,6 +2155,237 @@ const GlobalPublishersList: React.FC<GlobalPublishersListProps> = ({ groups, glo
                                 Cerrar
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* CREATE PUBLISHER MODAL */}
+            {showCreatePublisherModal && (
+                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] flex items-center justify-center p-3 sm:p-4">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col relative max-h-[92vh]">
+                        {/* Header */}
+                        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/60 dark:bg-slate-800/40">
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                                    <UserPlus className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-bold text-slate-900 dark:text-white">Nuevo Publicador</h3>
+                                    <p className="text-xs text-slate-500">Registrar publicador en la congregación</p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => {
+                                    setShowCreatePublisherModal(false);
+                                    setCreatePubError(null);
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        {/* Form Body */}
+                        <form onSubmit={handleCreatePublisher} className="p-4 sm:p-5 overflow-y-auto space-y-4">
+                            {createPubError && (
+                                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                                    <span>{createPubError}</span>
+                                </div>
+                            )}
+
+                            {/* Internal Control: Bautizado vs No Bautizado */}
+                            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/80">
+                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                                    Control Interno: Condición de Bautismo
+                                </label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setNewPubCondition('bautizado')}
+                                        className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
+                                            newPubCondition === 'bautizado'
+                                                ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
+                                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                                        }`}
+                                    >
+                                        <UserCheck className="w-3.5 h-3.5" />
+                                        <span>Bautizado</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setNewPubCondition('no_bautizado')}
+                                        className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
+                                            newPubCondition === 'no_bautizado'
+                                                ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
+                                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                                        }`}
+                                    >
+                                        <UserPlus className="w-3.5 h-3.5" />
+                                        <span>No Bautizado</span>
+                                    </button>
+                                </div>
+                                <p className="text-[11px] text-slate-500 mt-2">
+                                    {newPubCondition === 'no_bautizado'
+                                        ? 'Se registrará con la clasificación de Publicador No Bautizado para control interno y filtrado de tarjetas S-21.'
+                                        : 'Publicador bautizado regular.'}
+                                </p>
+                            </div>
+
+                            {/* Names */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Nombre para Informes *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        placeholder="Ej: Pérez, Juan"
+                                        value={newPubName}
+                                        onChange={(e) => setNewPubName(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    />
+                                    <span className="text-[10px] text-slate-400">Identificador en informes y grupos</span>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Nombre Completo
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="Ej: Juan Carlos Pérez Gómez"
+                                        value={newPubFullName}
+                                        onChange={(e) => setNewPubFullName(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    />
+                                    <span className="text-[10px] text-slate-400">Para ficha y tarjeta S-21</span>
+                                </div>
+                            </div>
+
+                            {/* Gender and Group */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Género
+                                    </label>
+                                    <select
+                                        value={newPubGender}
+                                        onChange={(e) => setNewPubGender(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    >
+                                        <option value="Hombre">Hombre (Varón)</option>
+                                        <option value="Mujer">Mujer</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Grupo de Predicación
+                                    </label>
+                                    <select
+                                        value={newPubGroupId}
+                                        onChange={(e) => setNewPubGroupId(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    >
+                                        <option value="unassigned">-- Sin Grupo Asignado --</option>
+                                        {groups.map(g => (
+                                            <option key={g.id} value={g.id}>{g.nombre}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* Dates */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Fecha de Nacimiento
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={newPubFechaNacimiento}
+                                        onChange={(e) => setNewPubFechaNacimiento(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    />
+                                </div>
+                                {newPubCondition === 'bautizado' ? (
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                            Fecha de Bautismo
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={newPubFechaBautismo}
+                                            onChange={(e) => setNewPubFechaBautismo(e.target.value)}
+                                            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                        />
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                                        <span className="text-xs text-slate-500 italic">No requiere fecha de bautismo</span>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Contact info */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Teléfono
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        placeholder="Ej: +54 9 11 1234-5678"
+                                        value={newPubTelefono}
+                                        onChange={(e) => setNewPubTelefono(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        Dirección
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="Calle, número, ciudad"
+                                        value={newPubDireccion}
+                                        onChange={(e) => setNewPubDireccion(e.target.value)}
+                                        className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Modal Actions */}
+                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowCreatePublisherModal(false);
+                                        setCreatePubError(null);
+                                    }}
+                                    className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={isCreatingPub || !newPubName.trim()}
+                                    className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                                >
+                                    {isCreatingPub ? (
+                                        <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            <span>Guardando...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Check className="w-3.5 h-3.5" />
+                                            <span>Guardar Publicador</span>
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

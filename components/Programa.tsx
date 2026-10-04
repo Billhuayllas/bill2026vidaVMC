@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { Calendar, Lock, Unlock, Save, Eye, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 import { useProgramaLogic } from './programa/useProgramaLogic';
 import DesktopProgramView from './programa/DesktopProgramView';
 import MobileProgramView from './programa/MobileProgramView';
@@ -258,126 +259,124 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
     const filteredAndSortedPrograms = getFilteredAndGroupedPrograms();
 
     return (
-        <div className="container mx-auto px-4 py-8 programa-page relative">
-            <div className="programa-controls-box">
-                <label htmlFor="week-selector">Seleccione Semana:</label>
-                <select id="week-selector" value={selectedWeek} onChange={e => setSelectedWeek(e.target.value)}>
-                    {renderGroupedWeekOptions(filteredAndSortedPrograms)}
-                </select>
-                {isReadOnly ? (
-                    <span style={{marginLeft:'10px', fontSize:'0.8rem', color:'#666', backgroundColor:'#eee', padding:'4px 8px', borderRadius:'4px'}}>Modo Lectura</span>
-                ) : (
-                    <button
-                        onClick={() => setIsEditMode(!isEditMode)}
-                        style={{
-                            marginLeft: '10px',
-                            fontSize: '0.8rem',
-                            fontWeight: 'bold',
-                            color: isEditMode ? 'white' : '#475569',
-                            backgroundColor: isEditMode ? '#10b981' : '#f1f5f9',
-                            border: `1px solid ${isEditMode ? '#059669' : '#cbd5e1'}`,
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <i className={`fas ${isEditMode ? 'fa-unlock' : 'fa-lock'}`}></i>
-                        {isEditMode ? 'Edición Activa' : 'Modo Edición'}
-                    </button>
-                )}
+        <div className="container mx-auto px-2 sm:px-4 py-2 sm:py-3 max-w-4xl programa-page relative">
+            {/* Top Toolbar: Clean, Compact, Integrated */}
+            <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-200 dark:border-slate-800 shadow-xs mb-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    {/* Title and Category */}
+                    <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
+                            <Calendar className="w-4 h-4" />
+                        </div>
+                        <div>
+                            <h1 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100 tracking-tight leading-none">
+                                Programa Semanal
+                            </h1>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                                Vida y Ministerio Cristianos
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Week Selector & Desktop Action Buttons */}
+                    <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                        <div className="relative flex-1 sm:w-60">
+                            <select
+                                id="week-selector"
+                                value={selectedWeek}
+                                onChange={e => setSelectedWeek(e.target.value)}
+                                className="w-full text-xs font-semibold py-1.5 px-2.5 pr-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer appearance-none truncate"
+                            >
+                                {renderGroupedWeekOptions(filteredAndSortedPrograms)}
+                            </select>
+                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
+                                <svg className="fill-current h-3.5 w-3.5" viewBox="0 0 20 20">
+                                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        {/* Preview button for desktop */}
+                        <button
+                            onClick={handlePrintClick}
+                            className="hidden sm:inline-flex text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750 transition-all items-center gap-1.5 shrink-0 cursor-pointer"
+                            title="Vista previa e impresión"
+                        >
+                            <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                            <span>Vista Previa</span>
+                        </button>
+
+                        {!isReadOnly ? (
+                            <button
+                                onClick={() => setIsEditMode(!isEditMode)}
+                                className={`text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                                    isEditMode
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750'
+                                }`}
+                            >
+                                {isEditMode ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                                <span>{isEditMode ? 'Edición Activa' : 'Modo Edición'}</span>
+                            </button>
+                        ) : (
+                            <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                                Modo Lectura
+                            </span>
+                        )}
+
+                        {isEditMode && (
+                            <button
+                                onClick={onSaveClick}
+                                disabled={saveStatus?.type === 'loading'}
+                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer"
+                            >
+                                <Save className="w-3.5 h-3.5" />
+                                <span>Guardar</span>
+                            </button>
+                        )}
+                    </div>
+                </div>
             </div>
 
+            {/* Compact Warning/Status Badges */}
             {!effectiveIsReadOnly && programData && (
-                <>
+                <div className="flex flex-col gap-1.5 mb-2">
                     {/* Advertencia de Duplicación */}
                     {duplicatedParticipants.length > 0 && (
-                        <div className="bg-amber-100 border-l-4 border-amber-500 text-amber-800 p-4 mb-4 rounded shadow-sm flex items-start gap-3 animate-pulse-subtle">
-                            <i className="fas fa-exclamation-triangle mt-1 text-amber-600"></i>
-                            <div>
-                                <p className="font-bold">Advertencia de Duplicación</p>
-                                <p className="text-sm">
-                                    Los siguientes participantes tienen más de una asignación esta semana: 
-                                    <span className="font-semibold ml-1">{duplicatedParticipants.join(', ')}</span>.
-                                </p>
+                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-2xs">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <div className="leading-tight">
+                                <span className="font-bold">Duplicados: </span>
+                                <span>{duplicatedParticipants.join(', ')}</span>
                             </div>
                         </div>
                     )}
 
                     {/* Advertencia de Participantes Faltantes / Campos Vacíos */}
                     {currentWeekUnassigned.length > 0 ? (
-                        <div className="bg-amber-50 border-l-4 border-amber-500 text-amber-800 p-4 mb-4 rounded shadow-sm flex items-start gap-3">
-                            <i className="fas fa-user-plus mt-1 text-amber-600"></i>
-                            <div>
-                                <p className="font-bold">Falta asignar participante</p>
-                                <p className="text-sm">
-                                    Falta rellenar un participante en {currentWeekUnassigned.length === 1 ? 'este campo' : 'estos campos'}:{' '}
-                                    <span className="font-semibold">{currentWeekUnassigned.join(', ')}</span>.
-                                </p>
+                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-2xs">
+                            <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <div className="leading-tight truncate">
+                                <span className="font-bold">Faltan ({currentWeekUnassigned.length}): </span>
+                                <span>{currentWeekUnassigned.join(', ')}</span>
                             </div>
                         </div>
                     ) : (
-                        // If no unassigned AND no duplicates, show success
                         duplicatedParticipants.length === 0 && (
-                            <div className="bg-green-50 border-l-4 border-green-500 text-green-800 p-4 mb-4 rounded shadow-sm flex items-start gap-3">
-                                <i className="fas fa-check-circle mt-1 text-green-600"></i>
-                                <div>
-                                    <p className="font-bold">¡Todo completo!</p>
-                                    <p className="text-sm">
-                                        No hay participantes repetidos y todas las asignaciones están completas esta semana.
-                                    </p>
-                                </div>
+                            <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-2xs">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span className="font-semibold">¡Todo completo! Sin duplicados.</span>
                             </div>
                         )
                     )}
-
-                    {/* If all is assigned but duplicates exist */}
-                    {duplicatedParticipants.length > 0 && currentWeekUnassigned.length === 0 && (
-                        <div className="bg-blue-50 border-l-4 border-blue-500 text-blue-800 p-4 mb-4 rounded shadow-sm flex items-start gap-3">
-                            <i className="fas fa-check mt-1 text-blue-600"></i>
-                            <div>
-                                <p className="font-bold">Asignaciones completadas</p>
-                                <p className="text-sm">
-                                    Todas las partes de la semana tienen un participante asignado.
-                                </p>
-                            </div>
-                        </div>
-                    )}
-                </>
+                </div>
             )}
 
-            <div className="programa-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <h1 className="page-title" style={{ margin: 0 }}>Programa Semanal</h1>
-                
-                <div className="desktop-only" style={{ gap: '10px' }}>
-                     {!isReadOnly && (
-                        <button 
-                            onClick={() => setIsEditMode(!isEditMode)} 
-                            style={{ 
-                                backgroundColor: isEditMode ? '#10b981' : '#f1f5f9',
-                                color: isEditMode ? 'white' : '#475569',
-                                border: `1px solid ${isEditMode ? '#059669' : '#cbd5e1'}`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px'
-                            }}
-                        >
-                            <i className={`fas ${isEditMode ? 'fa-unlock' : 'fa-lock'}`}></i>
-                            {isEditMode ? 'Edición Activa' : 'Modo Edición'}
-                        </button>
-                    )}
-                    {isEditMode && (
-                        <button onClick={onSaveClick} className="button-save" disabled={saveStatus?.type === 'loading'}>
-                            <i className="fas fa-save"></i> Guardar
-                        </button>
-                    )}
+            {saveStatus && (
+                <div className={`text-center font-semibold p-2.5 mb-2 rounded-lg text-xs ${saveStatus.type === 'error' ? 'bg-red-100 dark:bg-red-950/50 text-red-800 dark:text-red-200 border border-red-200' : saveStatus.type === 'success' ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200' : 'bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200'}`}>
+                    {saveStatus.message}
                 </div>
-            </div>
-
-            {saveStatus && <div className={`text-center font-semibold p-4 mb-4 rounded-lg bg-${saveStatus.type === 'error' ? 'red-100 text-red-800' : saveStatus.type === 'success' ? 'green-100 text-green-800' : 'blue-100 text-blue-800'}`}>{saveStatus.message}</div>}
+            )}
             
             <div className="programa-desktop-view">
                 <DesktopProgramView 
@@ -400,29 +399,31 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
             />
             
              <div className="program-controls-footer">
-                 <div className="footer-actions" style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-                    <button onClick={handlePrintClick} className="button-print" style={{ flex: 1, justifyContent: 'center' }}>
-                        <i className="fas fa-eye"></i> Vista Previa
+                 <div className="footer-actions">
+                    <button onClick={handlePrintClick} className="button-print cursor-pointer">
+                        <Eye className="w-4 h-4" />
+                        <span>Vista Previa</span>
                     </button>
                     
                     {!isReadOnly && (
                         <button 
                             onClick={() => setIsEditMode(!isEditMode)} 
+                            className="cursor-pointer"
                             style={{ 
-                                backgroundColor: isEditMode ? 'var(--positive-color)' : 'var(--input-bg)',
+                                backgroundColor: isEditMode ? '#10b981' : 'var(--input-bg)',
                                 color: isEditMode ? 'white' : 'var(--text-color)',
-                                flex: 1,
-                                justifyContent: 'center'
+                                border: `1px solid ${isEditMode ? '#059669' : 'var(--border-color)'}`
                             }}
                         >
-                            <i className={`fas ${isEditMode ? 'fa-unlock' : 'fa-lock'}`}></i>
-                            {isEditMode ? 'Editando' : 'Editar'}
+                            {isEditMode ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                            <span>{isEditMode ? 'Editando' : 'Editar'}</span>
                         </button>
                     )}
 
                     {isEditMode && (
-                        <button onClick={onSaveClick} className="button-save" style={{ flex: 1, justifyContent: 'center' }} disabled={saveStatus?.type === 'loading'}>
-                            <i className="fas fa-save"></i> Guardar
+                        <button onClick={onSaveClick} className="button-save cursor-pointer" disabled={saveStatus?.type === 'loading'}>
+                            <Save className="w-4 h-4" />
+                            <span>Guardar</span>
                         </button>
                     )}
                 </div>

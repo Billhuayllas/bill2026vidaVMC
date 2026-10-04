@@ -61,3 +61,47 @@ export type MonthlyChange = {
     toValue?: string;
 };
 
+export type PioneerWithoutHours = {
+    publisherName: string;
+    fullName?: string;
+    role: string;
+    groupId: number;
+    groupName: string;
+    status: 'sin_informe' | 'cero_horas' | 'no_participo';
+    reportedHours: number;
+};
+
+export type InactiveMonthDetail = {
+    month: string;
+    participated: boolean;
+    reason: string;
+    hours?: number;
+    studies?: number;
+    hasReport: boolean;
+};
+
+export type InactiveCandidate = {
+    publisherName: string;
+    fullName?: string;
+    memberId?: number;
+    groupId: number;
+    groupName: string;
+    role: string;
+    consecutiveMonths: number;
+    history: InactiveMonthDetail[];
+    isAlreadyInInactiveGroup: boolean;
+};
+
+export type PublisherWithoutStudies = {
+    publisherName: string;
+    fullName?: string;
+    role: string;
+    groupId: number;
+    groupName: string;
+    status: 'cero_estudios' | 'sin_informe';
+    reportedHours?: number;
+    hours?: number;
+    hasReport?: boolean;
+    studies?: number;
+};
+

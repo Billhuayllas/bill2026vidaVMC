@@ -1,9 +1,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Group, GroupMember, Publisher, MinistryReport, VisitData, ReportsMap, VisitsMap, PublisherRole, AggregatedGroupStats, RoleStats, MonthlyChange } from './types';
+import { Group, GroupMember, Publisher, MinistryReport, VisitData, ReportsMap, VisitsMap, PublisherRole, AggregatedGroupStats, RoleStats, MonthlyChange, PioneerWithoutHours, InactiveCandidate, InactiveMonthDetail, PublisherWithoutStudies } from './types';
 import { useCongregation } from '../../lib/CongregationContext';
 import { saveCompleteBackupToSupabase } from '../../lib/backupUtils';
+import { isPioneerRole, getPioneerMissingHoursStatus, isReportAuxiliar } from './utils';
 
 export const useGroupManager = () => {
     const { currentCongregation } = useCongregation();
@@ -59,6 +60,9 @@ export const useGroupManager = () => {
     const [globalMembers, setGlobalMembers] = useState<GroupMember[]>([]);
     const [loadingGlobal, setLoadingGlobal] = useState(false);
     const [monthlyChanges, setMonthlyChanges] = useState<MonthlyChange[]>([]);
+    const [pioneersWithoutHours, setPioneersWithoutHours] = useState<PioneerWithoutHours[]>([]);
+    const [inactiveCandidates, setInactiveCandidates] = useState<InactiveCandidate[]>([]);
+    const [publishersWithoutStudies, setPublishersWithoutStudies] = useState<PublisherWithoutStudies[]>([]);
 
     // Initial Load
     useEffect(() => {
@@ -572,6 +576,164 @@ export const useGroupManager = () => {
 
             setMonthlyChanges(changesList);
 
+            // 3c. Detect Pioneers without hours (Precursor Auxiliar, Regular, Especial must report >= 1 hr)
+            const missingHoursPioneers: PioneerWithoutHours[] = [];
+            const masterMap = new Map<string, string>();
+            (masterPublishers || []).forEach((mp: any) => {
+                if (mp.nombre) {
+                    masterMap.set(mp.nombre.trim().toLowerCase(), mp.nombre_completo || mp.nombre);
+                }
+            });
+
+            resolvedMembers.forEach((m: any) => {
+                const rol = m.rol || 'Publicador';
+                // Only regular and special pioneers are tracked for missing hours; auxiliary pioneers are month-by-month and can be registered in advance without hours
+                if (!rol.includes('Precursor Regular') && !rol.includes('Precursor Especial')) return;
+
+                const rep = (allReports || []).find((r: any) => r.publicador_nombre.trim().toLowerCase() === m.publicador_nombre.trim().toLowerCase());
+                const status = getPioneerMissingHoursStatus(rol, rep);
+
+                if (status) {
+                    const grp = allGroups.find((g: any) => g.id === m.grupo_id);
+                    const groupName = grp ? grp.nombre : `Grupo ${m.grupo_id}`;
+                    let roleDisplay = 'Precursor Auxiliar';
+                    if (rol.includes('Precursor Especial')) roleDisplay = 'Precursor Especial';
+                    else if (rol.includes('Precursor Regular')) roleDisplay = 'Precursor Regular';
+
+                    let totalH = 0;
+                    if (rep) {
+                        const h = Number(rep.horas || 0);
+                        let he = Number(rep.horas_especiales || 0);
+                        if ((rep.horas_especiales === null || rep.horas_especiales === undefined) && rep.notas) {
+                            const matchHe = rep.notas.match(/\{\{he:(\d+(\.\d+)?)\}\}/);
+                            if (matchHe) he = parseFloat(matchHe[1]);
+                        }
+                        totalH = h + he;
+                    }
+
+                    missingHoursPioneers.push({
+                        publisherName: m.publicador_nombre,
+                        fullName: masterMap.get(m.publicador_nombre.trim().toLowerCase()) || m.publicador_nombre,
+                        role: roleDisplay,
+                        groupId: m.grupo_id,
+                        groupName,
+                        status,
+                        reportedHours: totalH
+                    });
+                }
+            });
+
+            setPioneersWithoutHours(missingHoursPioneers);
+
+            // 3d. Detect publishers who haven't participated for 6 consecutive months (Inactive Candidates)
+            try {
+                const [currY, currM] = currentMonth.split('-').map(Number);
+                const last6Months: string[] = [];
+                for (let i = 5; i >= 0; i--) {
+                    const d = new Date(currY, currM - 1 - i, 1);
+                    last6Months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+                }
+
+                const { data: histReports } = await supabase.from('informes_ministerio')
+                    .select('id, mes, publicador_nombre, horas, horas_especiales, estudios, notas')
+                    .eq('congregation_id', currentCongregation.id)
+                    .in('mes', last6Months)
+                    .limit(3000);
+
+                const checkParticipation = (rep: any) => {
+                    if (!rep) return false;
+                    const notes = rep.notas || '';
+                    if (notes.includes('{{participo:false}}')) return false;
+                    const h = Number(rep.horas || 0);
+                    let he = Number(rep.horas_especiales || 0);
+                    if ((rep.horas_especiales === null || rep.horas_especiales === undefined) && notes) {
+                        const matchHe = notes.match(/\{\{he:(\d+(\.\d+)?)\}\}/);
+                        if (matchHe) he = parseFloat(matchHe[1]);
+                    }
+                    const est = Number(rep.estudios || 0);
+                    if (notes.includes('{{participo:true}}') || (h + he) > 0 || est > 0) return true;
+                    return false;
+                };
+
+                const histMap = new Map<string, any>();
+                (histReports || []).forEach((r: any) => {
+                    if (r.publicador_nombre && r.mes) {
+                        histMap.set(`${r.publicador_nombre.trim().toLowerCase()}_${r.mes}`, r);
+                    }
+                });
+
+                const inactivesList: InactiveCandidate[] = [];
+
+                resolvedMembers.forEach((m: any) => {
+                    const nameKey = m.publicador_nombre.trim().toLowerCase();
+                    const grp = allGroups.find((g: any) => g.id === m.grupo_id);
+                    const groupName = grp ? grp.nombre : `Grupo ${m.grupo_id}`;
+                    const isAlreadyInInactiveGroup = /inactiv/i.test(groupName) || (m.rol || '').toLowerCase().includes('inactivo');
+
+                    // Build the 6-month history for this member
+                    const history: InactiveMonthDetail[] = [];
+                    let consecutiveCount = 0;
+
+                    for (let i = 0; i < last6Months.length; i++) {
+                        const ym = last6Months[i];
+                        const rep = histMap.get(`${nameKey}_${ym}`);
+                        const didPart = checkParticipation(rep);
+
+                        let reason = 'Sin informe';
+                        let h = 0;
+                        let est = 0;
+                        if (rep) {
+                            h = Number(rep.horas || 0) + Number(rep.horas_especiales || 0);
+                            est = Number(rep.estudios || 0);
+                            if (rep.notas?.includes('{{participo:false}}')) {
+                                const clean = rep.notas.replace(/\{\{.*?\}\}/g, '').trim();
+                                reason = clean ? `No participó (${clean})` : 'No participó';
+                            } else if (didPart) {
+                                reason = h > 0 ? `${h}h` : 'Participó';
+                            } else {
+                                reason = '0h';
+                            }
+                        }
+
+                        history.push({
+                            month: ym,
+                            participated: didPart,
+                            reason,
+                            hours: h,
+                            studies: est,
+                            hasReport: !!rep
+                        });
+                    }
+
+                    // Count consecutive non-participating months backwards from currentMonth (last item in history)
+                    for (let i = history.length - 1; i >= 0; i--) {
+                        if (!history[i].participated) {
+                            consecutiveCount++;
+                        } else {
+                            break;
+                        }
+                    }
+
+                    if (consecutiveCount >= 6) {
+                        inactivesList.push({
+                            publisherName: m.publicador_nombre,
+                            fullName: masterMap.get(nameKey) || m.publicador_nombre,
+                            memberId: m.id,
+                            groupId: m.grupo_id,
+                            groupName,
+                            role: m.rol || 'Publicador',
+                            consecutiveMonths: consecutiveCount,
+                            history,
+                            isAlreadyInInactiveGroup
+                        });
+                    }
+                });
+
+                setInactiveCandidates(inactivesList);
+            } catch (candErr) {
+                console.error("Error detecting inactive candidates:", candErr);
+            }
+
             // 4. Process data
             const statsByGroup: AggregatedGroupStats[] = allGroups.map(group => {
                 const groupMembers = resolvedMembers.filter((m: any) => m.grupo_id === group.id);
@@ -591,15 +753,15 @@ export const useGroupManager = () => {
 
                 groupMembers.forEach((m: any) => {
                     const rol = m.rol || 'Publicador';
+                    const r = (allReports || []).find((rep: any) => rep.publicador_nombre.trim().toLowerCase() === m.publicador_nombre.trim().toLowerCase());
+                    const isAux = isReportAuxiliar(r) || rol.includes('Precursor Auxiliar');
+
                     let roleKey: 'pr' | 'pa' | 'pe' | 'pub' = 'pub';
-                    
-                    if (rol.includes('Precursor Regular')) roleKey = 'pr';
-                    else if (rol.includes('Precursor Auxiliar')) roleKey = 'pa';
-                    else if (rol.includes('Precursor Especial')) roleKey = 'pe';
+                    if (rol.includes('Precursor Especial')) roleKey = 'pe';
+                    else if (rol.includes('Precursor Regular')) roleKey = 'pr';
+                    else if (isAux) roleKey = 'pa';
                     
                     roleStats[roleKey].count++;
-
-                    const r = (allReports || []).find((rep: any) => rep.publicador_nombre.trim().toLowerCase() === m.publicador_nombre.trim().toLowerCase());
                     if (r) {
                         submittedCount++;
                         let h = Number(r.horas || 0);
@@ -644,6 +806,54 @@ export const useGroupManager = () => {
                 };
             });
 
+            // Detect publishers without studies across active congregation groups
+            const withoutStudiesList: PublisherWithoutStudies[] = [];
+            resolvedMembers.forEach((m: any) => {
+                const grp = allGroups.find((g: any) => g.id === m.grupo_id);
+                const isInactiveGroup = grp && /inactiv/i.test(grp.nombre);
+                if (isInactiveGroup) return; // Skip inactives
+
+                const r = (allReports || []).find((rep: any) => rep.publicador_nombre.trim().toLowerCase() === m.publicador_nombre.trim().toLowerCase());
+                let est = 0;
+                let memberHours = 0;
+                let hasRep = false;
+
+                if (r) {
+                    hasRep = true;
+                    let h = Number(r.horas || 0);
+                    let he = Number(r.horas_especiales || 0);
+                    est = Number(r.estudios || 0);
+                    const notes = r.notas || '';
+                    if (r.estudios === null || r.estudios === undefined) {
+                        const matchEst = notes.match(/\{\{estudios:(\d+)\}\}/);
+                        if (matchEst) est = parseInt(matchEst[1], 10);
+                    }
+                    if (r.horas_especiales === null || r.horas_especiales === undefined) {
+                        const matchHe = notes.match(/\{\{he:(\d+(\.\d+)?)\}\}/);
+                        if (matchHe) he = parseFloat(matchHe[1]);
+                    }
+                    memberHours = h + he;
+                }
+
+                if (est === 0) {
+                    const groupName = grp ? grp.nombre : `Grupo ${m.grupo_id}`;
+                    withoutStudiesList.push({
+                        publisherName: m.publicador_nombre,
+                        fullName: masterMap.get(m.publicador_nombre.trim().toLowerCase()) || m.publicador_nombre,
+                        role: m.rol || 'Publicador',
+                        groupId: m.grupo_id,
+                        groupName,
+                        status: hasRep ? 'cero_estudios' : 'sin_informe',
+                        reportedHours: memberHours,
+                        hasReport: hasRep
+                    });
+                }
+            });
+
+            // Sort alphabetically by publisher name
+            withoutStudiesList.sort((a, b) => a.publisherName.localeCompare(b.publisherName));
+
+            setPublishersWithoutStudies(withoutStudiesList);
             setGlobalStats(statsByGroup);
 
         } catch (e: any) {
@@ -818,6 +1028,7 @@ export const useGroupManager = () => {
 
         // Now, persist the role change in the current month's report independently!
         if (pname && currentCongregation) {
+            const isAux = newRole.toLowerCase().includes('auxiliar');
             const { data: existingReport } = await supabase.from('informes_ministerio')
                 .select('*')
                 .eq('publicador_nombre', pname)
@@ -825,24 +1036,62 @@ export const useGroupManager = () => {
                 .eq('congregation_id', currentCongregation.id)
                 .maybeSingle();
 
+            let targetReportId = existingReport?.id;
+            let finalNotas = '';
+
             if (existingReport) {
                 let combinedNotas = existingReport.notas || '';
                 combinedNotas = combinedNotas.replace(/\{\{rol:.*?\}\}/g, '').trim();
+                combinedNotas = combinedNotas.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
                 combinedNotas = `${combinedNotas} {{rol:${newRole}}}`.trim();
+                if (isAux) {
+                    combinedNotas = `${combinedNotas} {{precursor_auxiliar:true}}`.trim();
+                }
+                finalNotas = combinedNotas;
                 
-                await supabase.from('informes_ministerio').update({ notas: combinedNotas }).eq('id', existingReport.id);
+                await supabase.from('informes_ministerio').update({ 
+                    notas: combinedNotas,
+                    ...(isAux ? { participo: true } : {})
+                }).eq('id', existingReport.id);
             } else {
                 let combinedNotas = `{{rol:${newRole}}} {{grupo_id:${member?.grupo_id || selectedGroupId}}}`;
-                await supabase.from('informes_ministerio').insert([{
+                if (isAux) {
+                    combinedNotas = `${combinedNotas} {{precursor_auxiliar:true}}`.trim();
+                }
+                finalNotas = combinedNotas;
+                const { data: inserted } = await supabase.from('informes_ministerio').insert([{
                     publicador_nombre: pname,
                     mes: currentMonth,
                     horas: 0,
                     horas_especiales: 0,
                     estudios: 0,
+                    participo: isAux ? true : undefined,
                     notas: combinedNotas,
                     congregation_id: currentCongregation.id
-                }]);
+                }]).select().maybeSingle();
+                if (inserted) targetReportId = inserted.id;
             }
+
+            // Sync local reports state immediately
+            setReports(prev => {
+                const cur = prev[pname] || {
+                    id: targetReportId || Date.now(),
+                    publicador_nombre: pname,
+                    mes: currentMonth,
+                    horas: existingReport?.horas ?? 0,
+                    horas_especiales: existingReport?.horas_especiales ?? 0,
+                    estudios: existingReport?.estudios ?? 0,
+                    notas: finalNotas,
+                    participo: isAux ? true : existingReport?.participo
+                };
+                const updated = {
+                    ...cur,
+                    notas: finalNotas,
+                    ...(isAux ? { participo: true } : {})
+                };
+                reportsRef.current[pname] = updated;
+                return { ...prev, [pname]: updated };
+            });
 
             // Also, preserve the historical old role in the previous month's report
             // so that the change is correctly attributed starting only from the currentMonth!
@@ -889,11 +1138,14 @@ export const useGroupManager = () => {
         }
     };
 
-    const updatePublisherDetails = async (publisherName: string, direccion: string, contacto_emergencia: string, telefono_personal?: string, genero?: string, fecha_nacimiento?: string, fecha_bautismo?: string, esperanza?: string, inicio_precursor_mes?: string, fecha_nombramiento?: string, nombre_completo?: string) => {
+    const updatePublisherDetails = async (publisherName: string, direccion: string, contacto_emergencia: string, telefono_personal?: string, genero?: string, fecha_nacimiento?: string, fecha_bautismo?: string, esperanza?: string, inicio_precursor_mes?: string, fecha_nombramiento?: string, nombre_completo?: string, clasificacion_vmt?: string | null) => {
         if (!currentCongregation) return;
         setStatusMessage({ text: 'Actualizando datos...', type: 'info' });
         
         let payload: any = { direccion, contacto_emergencia, telefono_personal: telefono_personal || null, genero, fecha_nacimiento, fecha_bautismo, esperanza, inicio_precursor_mes, fecha_nombramiento, nombre_completo: nombre_completo || null };
+        if (clasificacion_vmt !== undefined) {
+            payload.clasificacion_vmt = clasificacion_vmt || null;
+        }
         
         const { data: pubExists, error: checkErr } = await supabase.from('publicadores')
             .select('id')
@@ -927,7 +1179,7 @@ export const useGroupManager = () => {
             
         if (error) {
             // Check for missing columns
-            if (error.message.includes('direccion') || error.message.includes('contacto_emergencia') || error.message.includes('telefono_personal') || error.message.includes('fecha_nacimiento') || error.message.includes('esperanza') || error.message.includes('inicio_precursor_mes') || error.message.includes('fecha_nombramiento') || error.message.includes('nombre_completo')) {
+            if (error.message.includes('direccion') || error.message.includes('contacto_emergencia') || error.message.includes('telefono_personal') || error.message.includes('fecha_nacimiento') || error.message.includes('esperanza') || error.message.includes('inicio_precursor_mes') || error.message.includes('fecha_nombramiento') || error.message.includes('nombre_completo') || error.message.includes('clasificacion_vmt')) {
                 if (error.message.includes('direccion')) registerMissingColumn('direccion_publicadores');
                 if (error.message.includes('contacto_emergencia')) registerMissingColumn('contacto_emergencia_publicadores');
                 if (error.message.includes('telefono_personal')) registerMissingColumn('telefono_personal_publicadores');
@@ -937,6 +1189,7 @@ export const useGroupManager = () => {
                 if (error.message.includes('inicio_precursor_mes')) registerMissingColumn('inicio_precursor_mes_publicadores');
                 if (error.message.includes('fecha_nombramiento')) registerMissingColumn('fecha_nombramiento_publicadores');
                 if (error.message.includes('nombre_completo')) registerMissingColumn('nombre_completo_publicadores');
+                if (error.message.includes('clasificacion_vmt')) registerMissingColumn('clasificacion_vmt_publicadores');
                 
                 // Fallback: don't fail the whole save, just don't save those columns
                 setStatusMessage({ text: `La base de datos necesita actualización para guardar estos datos.`, type: 'error' });
@@ -997,6 +1250,9 @@ export const useGroupManager = () => {
 
                 if (currentRol) {
                     combinedNotas = `${combinedNotas} {{rol:${currentRol}}}`.trim();
+                }
+                if ((currentRol && currentRol.toLowerCase().includes('auxiliar')) || (reportEntry.notas && reportEntry.notas.includes('precursor_auxiliar'))) {
+                    combinedNotas = `${combinedNotas} {{precursor_auxiliar:true}}`.trim();
                 }
                 if (currentGroupId) {
                     combinedNotas = `${combinedNotas} {{grupo_id:${currentGroupId}}}`.trim();
@@ -1208,6 +1464,107 @@ export const useGroupManager = () => {
         }
     };
 
+    // Move publisher to Inactivos group and assign role Inactivo
+    const moveToInactiveGroup = async (publisherName: string, memberId?: number) => {
+        if (!currentCongregation) return;
+        try {
+            // 1. Find or create Inactivos group
+            const { data: existingGroups, error: grpErr } = await supabase
+                .from('grupos')
+                .select('*')
+                .eq('congregation_id', currentCongregation.id);
+            if (grpErr) throw grpErr;
+
+            let inactivosGroup = (existingGroups || []).find((g: any) => /inactiv/i.test(g.nombre));
+            if (!inactivosGroup) {
+                const { data: newGrp, error: newGrpErr } = await supabase
+                    .from('grupos')
+                    .insert([{ nombre: 'Inactivos', congregation_id: currentCongregation.id }])
+                    .select()
+                    .single();
+                if (newGrpErr) throw newGrpErr;
+                inactivosGroup = newGrp;
+            }
+
+            const inactivosGroupId = inactivosGroup.id;
+
+            // 2. Find memberId if not passed
+            let targetMemberId = memberId;
+            if (!targetMemberId) {
+                const { data: memData } = await supabase
+                    .from('miembros_grupo')
+                    .select('id')
+                    .eq('congregation_id', currentCongregation.id)
+                    .ilike('publicador_nombre', publisherName)
+                    .maybeSingle();
+                if (memData) targetMemberId = memData.id;
+            }
+
+            // 3. Update miembros_grupo
+            if (targetMemberId) {
+                await supabase
+                    .from('miembros_grupo')
+                    .update({ grupo_id: inactivosGroupId, rol: 'Inactivo' })
+                    .eq('id', targetMemberId);
+            } else {
+                await supabase
+                    .from('miembros_grupo')
+                    .update({ grupo_id: inactivosGroupId, rol: 'Inactivo' })
+                    .ilike('publicador_nombre', publisherName)
+                    .eq('congregation_id', currentCongregation.id);
+            }
+
+            // 4. Update publicadores table rol
+            await supabase
+                .from('publicadores')
+                .update({ rol: 'Inactivo' })
+                .ilike('nombre', publisherName)
+                .eq('congregation_id', currentCongregation.id);
+
+            // 5. Update current month report notas if present so the current month reflects the group and role change
+            const { data: currentRep } = await supabase
+                .from('informes_ministerio')
+                .select('*')
+                .eq('mes', currentMonth)
+                .ilike('publicador_nombre', publisherName)
+                .eq('congregation_id', currentCongregation.id)
+                .maybeSingle();
+
+            if (currentRep) {
+                let notas = (currentRep.notas || '')
+                    .replace(/\{\{grupo_id:\d+\}\}/g, '')
+                    .replace(/\{\{rol:[^}]*\}\}/g, '')
+                    .trim();
+                notas = `${notas} {{grupo_id:${inactivosGroupId}}} {{rol:Inactivo}}`.trim();
+                await supabase
+                    .from('informes_ministerio')
+                    .update({ notas })
+                    .eq('id', currentRep.id);
+            }
+
+            setStatusMessage({
+                text: `${publisherName} ha sido movido al grupo de Inactivos. A partir del próximo mes ya no informará.`,
+                type: 'success'
+            });
+            setTimeout(() => setStatusMessage(null), 6000);
+
+            // 6. Refresh data
+            await fetchGlobalCongregationData();
+            await fetchGroups();
+            if (selectedGroupId) fetchMembers();
+        } catch (err: any) {
+            console.error("Error moving to inactive group:", err);
+            setStatusMessage({ text: `Error al mover a inactivos: ${err.message}`, type: 'error' });
+        }
+    };
+
+    const moveAllToInactiveGroup = async (candidates: InactiveCandidate[]) => {
+        if (!candidates || candidates.length === 0) return;
+        for (const cand of candidates) {
+            await moveToInactiveGroup(cand.publisherName, cand.memberId);
+        }
+    };
+
     return {
         groups, selectedGroupId, setSelectedGroupId, createGroup, fetchGroups,
         members, masterPublishers, addMember, deleteMember,
@@ -1217,6 +1574,7 @@ export const useGroupManager = () => {
         updateMemberRole, updatePublisherDetails,
         missingColumns, toggleGroupMonthLock,
         globalStats, globalMembers, fetchGlobalCongregationData, loadingGlobal, exportBackup, // Export new global features
-        monthlyChanges
+        monthlyChanges, pioneersWithoutHours, publishersWithoutStudies,
+        inactiveCandidates, moveToInactiveGroup, moveAllToInactiveGroup
     };
 };

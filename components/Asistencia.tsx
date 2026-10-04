@@ -87,42 +87,81 @@ const Asistencia: React.FC<AsistenciaProps> = ({ isReadOnly = false, onNavigateT
         "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
     ];
 
+    // Helper to sanitize and ensure clean numeric string
+    const cleanNumericString = (val: any): string => {
+        if (val === null || val === undefined) return '';
+        const str = String(val).trim();
+        return str.replace(/[^\d]/g, '');
+    };
+
+    const parseMonthWeeks = (monthData: any) => {
+        const raw = monthData || {};
+        return {
+            week1: { midweek: cleanNumericString(raw.week1?.midweek), weekend: cleanNumericString(raw.week1?.weekend) },
+            week2: { midweek: cleanNumericString(raw.week2?.midweek), weekend: cleanNumericString(raw.week2?.weekend) },
+            week3: { midweek: cleanNumericString(raw.week3?.midweek), weekend: cleanNumericString(raw.week3?.weekend) },
+            week4: { midweek: cleanNumericString(raw.week4?.midweek), weekend: cleanNumericString(raw.week4?.weekend) },
+            week5: { midweek: cleanNumericString(raw.week5?.midweek), weekend: cleanNumericString(raw.week5?.weekend) },
+        };
+    };
+
     // Load Congregation Attendance and Alarm Settings
     useEffect(() => {
-        if (currentCongregation) {
-            loadAttendanceData(selectedMonthStr);
-            
-            const settings = currentCongregation?.settings || {};
-            if (settings.attendance_alarms) {
-                setAlarmConfig({
-                    ...DEFAULT_ALARM_CONFIG,
-                    ...settings.attendance_alarms
-                });
-            }
+        if (!currentCongregation) return;
+
+        // 1. Initial immediate load from currentCongregation state
+        const localSettings = currentCongregation.settings || {};
+        const localAttendance = localSettings.attendance || {};
+        const localMonth = localAttendance[selectedMonthStr];
+        setAttendanceData({ weeks: parseMonthWeeks(localMonth) });
+        setSaveStatus('');
+
+        if (localSettings.attendance_alarms) {
+            setAlarmConfig({
+                ...DEFAULT_ALARM_CONFIG,
+                ...localSettings.attendance_alarms
+            });
         }
-    }, [currentCongregation, selectedMonthStr]);
+
+        // 2. Fetch fresh from Supabase to guarantee we have all stored numeric data
+        let isMounted = true;
+        const fetchFreshSettings = async () => {
+            try {
+                const { data } = await supabase
+                    .from('congregations')
+                    .select('settings')
+                    .eq('id', currentCongregation.id)
+                    .single();
+
+                if (!isMounted || !data?.settings) return;
+                const freshAttendance = data.settings.attendance || {};
+                const freshMonth = freshAttendance[selectedMonthStr];
+                
+                setAttendanceData({ weeks: parseMonthWeeks(freshMonth) });
+
+                if (data.settings.attendance_alarms) {
+                    setAlarmConfig({
+                        ...DEFAULT_ALARM_CONFIG,
+                        ...data.settings.attendance_alarms
+                    });
+                }
+            } catch (err) {
+                console.error("Error fetching fresh attendance:", err);
+            }
+        };
+
+        fetchFreshSettings();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [currentCongregation?.id, selectedMonthStr]);
 
     const loadAttendanceData = (monthKey: string) => {
         const settings = currentCongregation?.settings || {};
         const allAttendance = settings.attendance || {};
-        const monthData = allAttendance[monthKey] || {
-            week1: { midweek: '', weekend: '' },
-            week2: { midweek: '', weekend: '' },
-            week3: { midweek: '', weekend: '' },
-            week4: { midweek: '', weekend: '' },
-            week5: { midweek: '', weekend: '' },
-        };
-        
-        // Ensure 5 weeks exist
-        const weeks = {
-            week1: { midweek: '', weekend: '', ...monthData.week1 },
-            week2: { midweek: '', weekend: '', ...monthData.week2 },
-            week3: { midweek: '', weekend: '', ...monthData.week3 },
-            week4: { midweek: '', weekend: '', ...monthData.week4 },
-            week5: { midweek: '', weekend: '', ...monthData.week5 },
-        };
-        
-        setAttendanceData({ weeks });
+        const monthData = allAttendance[monthKey];
+        setAttendanceData({ weeks: parseMonthWeeks(monthData) });
         setSaveStatus('');
     };
 
@@ -169,7 +208,7 @@ const Asistencia: React.FC<AsistenciaProps> = ({ isReadOnly = false, onNavigateT
     const handleInputChange = (week: keyof MonthlyAttendance['weeks'], type: 'midweek' | 'weekend', value: string) => {
         if (isReadOnly) return;
         // Allows only numbers
-        if (value !== '' && !/^\d+$/.test(value)) return;
+        const sanitized = cleanNumericString(value);
         
         setAttendanceData(prev => ({
             ...prev,
@@ -177,7 +216,7 @@ const Asistencia: React.FC<AsistenciaProps> = ({ isReadOnly = false, onNavigateT
                 ...prev.weeks,
                 [week]: {
                     ...prev.weeks[week],
-                    [type]: value,
+                    [type]: sanitized,
                 }
             }
         }));
@@ -196,56 +235,83 @@ const Asistencia: React.FC<AsistenciaProps> = ({ isReadOnly = false, onNavigateT
         setLoading(true);
         setSaveStatus('guardando');
 
-        const currentSettings = currentCongregation.settings || {};
-        const allAttendance = currentSettings.attendance || {};
-        
-        const newSettings = {
-            ...currentSettings,
-            attendance: {
-                ...allAttendance,
-                [selectedMonthStr]: attendanceData.weeks
+        try {
+            // Read freshest settings from Supabase to prevent overwriting other months or configurations
+            const { data: latestRow } = await supabase
+                .from('congregations')
+                .select('settings')
+                .eq('id', currentCongregation.id)
+                .single();
+
+            const currentSettings = latestRow?.settings || currentCongregation.settings || {};
+            const allAttendance = currentSettings.attendance || {};
+
+            const cleanedMonthWeeks = parseMonthWeeks(attendanceData.weeks);
+            
+            const newSettings = {
+                ...currentSettings,
+                attendance: {
+                    ...allAttendance,
+                    [selectedMonthStr]: cleanedMonthWeeks
+                }
+            };
+
+            const { error } = await supabase
+                .from('congregations')
+                .update({ settings: newSettings })
+                .eq('id', currentCongregation.id);
+
+            if (error) {
+                console.error(error);
+                setSaveStatus('error');
+            } else {
+                await refreshCongregations();
+                setSaveStatus('guardado');
+                setTimeout(() => setSaveStatus(''), 3000);
             }
-        };
-
-        const { error } = await supabase
-            .from('congregations')
-            .update({ settings: newSettings })
-            .eq('id', currentCongregation.id);
-
-        if (error) {
-            console.error(error);
+        } catch (e) {
+            console.error(e);
             setSaveStatus('error');
-        } else {
-            await refreshCongregations();
-            setSaveStatus('guardado');
-            setTimeout(() => setSaveStatus(''), 3000);
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     };
 
     const saveAlarmSettings = async () => {
         if (!currentCongregation || isReadOnly) return;
         setSavingAlarms(true);
-        const currentSettings = currentCongregation.settings || {};
-        const newSettings = {
-            ...currentSettings,
-            attendance_alarms: alarmConfig
-        };
 
-        const { error } = await supabase
-            .from('congregations')
-            .update({ settings: newSettings })
-            .eq('id', currentCongregation.id);
+        try {
+            const { data: latestRow } = await supabase
+                .from('congregations')
+                .select('settings')
+                .eq('id', currentCongregation.id)
+                .single();
 
-        if (!error) {
-            await refreshCongregations();
-            setAlarmSaveSuccess(true);
-            setTimeout(() => {
-                setAlarmSaveSuccess(false);
-                setShowAlarmModal(false);
-            }, 1500);
+            const currentSettings = latestRow?.settings || currentCongregation.settings || {};
+            const newSettings = {
+                ...currentSettings,
+                attendance_alarms: alarmConfig
+            };
+
+            const { error } = await supabase
+                .from('congregations')
+                .update({ settings: newSettings })
+                .eq('id', currentCongregation.id);
+
+            if (!error) {
+                await refreshCongregations();
+                setAlarmSaveSuccess(true);
+                setTimeout(() => {
+                    setAlarmSaveSuccess(false);
+                    setShowAlarmModal(false);
+                }, 1500);
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setSavingAlarms(false);
         }
-        setSavingAlarms(false);
     };
 
     const calculateStats = (type: 'midweek' | 'weekend') => {
@@ -254,10 +320,14 @@ const Asistencia: React.FC<AsistenciaProps> = ({ isReadOnly = false, onNavigateT
         const weekKeys: (keyof MonthlyAttendance['weeks'])[] = ['week1', 'week2', 'week3', 'week4', 'week5'];
         
         weekKeys.forEach(wk => {
-            const valStr = attendanceData.weeks[wk][type];
-            if (valStr.trim() !== '') {
-                total += parseInt(valStr, 10);
-                count++;
+            const rawVal = attendanceData.weeks[wk]?.[type];
+            const valStr = cleanNumericString(rawVal);
+            if (valStr !== '') {
+                const parsed = parseInt(valStr, 10);
+                if (!isNaN(parsed) && parsed > 0) {
+                    total += parsed;
+                    count++;
+                }
             }
         });
         

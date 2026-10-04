@@ -19,47 +19,49 @@ interface MobilePartContainerProps {
     iconClass?: string;
 }
 
-// Styled components for Mobile - Modern Clean Look
+// Styled components for Mobile - Compact Modern Aesthetic
 const MobilePartContainer: React.FC<MobilePartContainerProps> = ({ title, children, iconClass }) => (
     <div style={{ 
         backgroundColor: 'var(--card-bg-color)', 
-        padding: '20px', 
-        marginBottom: '16px', 
-        borderRadius: '16px',
-        boxShadow: 'var(--shadow-md)',
+        padding: '12px 14px', 
+        marginBottom: '10px', 
+        borderRadius: '12px',
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
         border: '1px solid var(--border-color)',
-        transition: 'transform 0.2s',
+        transition: 'all 0.15s ease',
     }}>
         {title && (
             <div style={{ 
-                fontSize: '1.05rem', 
+                fontSize: '0.86rem', 
                 fontWeight: '700', 
                 color: 'var(--text-color)', 
-                marginBottom: '16px',
+                marginBottom: '10px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '10px',
-                lineHeight: 1.3,
+                gap: '8px',
+                lineHeight: 1.25,
                 borderBottom: '1px solid var(--border-color)',
-                paddingBottom: '12px'
+                paddingBottom: '8px'
             }}>
                 {iconClass && (
                     <div style={{ 
                         backgroundColor: 'var(--input-bg)', 
-                        padding: '8px', 
-                        borderRadius: '8px', 
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: '6px', 
                         display: 'flex', 
                         alignItems: 'center', 
                         justifyContent: 'center',
-                        color: 'var(--primary-color)'
+                        color: 'var(--primary-color)',
+                        flexShrink: 0
                     }}>
-                        <i className={`${iconClass}`} style={{ fontSize:'1rem' }}></i>
+                        <i className={`${iconClass}`} style={{ fontSize:'0.75rem' }}></i>
                     </div>
                 )}
-                <span>{title}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
             </div>
         )}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {children}
         </div>
     </div>
@@ -67,15 +69,15 @@ const MobilePartContainer: React.FC<MobilePartContainerProps> = ({ title, childr
 
 export const ReadOnlyAssignment = ({ value, label }: { value?: string, label?: string }) => (
     <div style={{ 
-        backgroundColor: 'var(--bg-color)', 
+        backgroundColor: 'var(--input-bg)', 
         border: '1px solid var(--border-color)', 
-        borderRadius: '10px', 
-        padding: '10px 14px', 
+        borderRadius: '8px', 
+        padding: '6px 10px', 
         width: '100%', 
         boxSizing: 'border-box' 
     }}>
-        {label && <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--text-color-light)', fontWeight: '700', marginBottom: '4px', letterSpacing:'0.5px' }}>{label}</div>}
-        <div style={{ fontSize: '1rem', fontWeight: '500', color: value ? 'var(--text-color)' : 'var(--text-color-light)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {label && <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-color-light)', fontWeight: '700', marginBottom: '2px', letterSpacing:'0.4px' }}>{label}</div>}
+        <div style={{ fontSize: '0.85rem', fontWeight: '600', color: value ? 'var(--text-color)' : 'var(--text-color-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {value || '-'}
         </div>
     </div>
@@ -90,14 +92,14 @@ export const MobileAssignmentRow: React.FC<{ label?: string; subLabel?: string; 
     <div style={{ 
         display: 'flex', 
         flexDirection: 'column', 
-        gap: '6px', 
-        paddingLeft: isSubItem ? '12px' : '0',
+        gap: '3px', 
+        paddingLeft: isSubItem ? '8px' : '0',
         borderLeft: isSubItem ? '2px solid var(--border-color)' : 'none'
     }}>
         {(label || subLabel) && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                {label && <div style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-color-light)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>}
-                {subLabel && <div style={{ fontSize: '0.8rem', color: 'var(--text-color-light)', fontStyle: 'italic' }}>{subLabel}</div>}
+                {label && <div style={{ fontSize: '0.7rem', fontWeight: '700', color: 'var(--text-color-light)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</div>}
+                {subLabel && <div style={{ fontSize: '0.7rem', color: 'var(--text-color-light)', fontStyle: 'italic' }}>{subLabel}</div>}
             </div>
         )}
         <div style={{ width: '100%' }}>{children}</div>
@@ -112,20 +114,20 @@ export const MobileParticipantPair: React.FC<{
 }> = ({ enc, ayu, onEncChange, onAyuChange, lists, history, isReadOnly }) => {
     if (isReadOnly) {
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                 <ReadOnlyAssignment value={enc} label="Estudiante" />
                 <ReadOnlyAssignment value={ayu} label="Ayudante" />
             </div>
         );
     }
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', backgroundColor: 'var(--bg-color)', padding: '12px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', backgroundColor: 'var(--bg-color)', padding: '8px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
             <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-color-light)', display: 'block', marginBottom: '6px', textTransform:'uppercase' }}>Estudiante</span>
+                <span style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-color-light)', display: 'block', marginBottom: '3px', textTransform:'uppercase' }}>Estudiante</span>
                 <CustomSelect options={lists['publicadores'] || []} value={enc} onChange={onEncChange} historyProvider={history} />
             </div>
             <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-color-light)', display: 'block', marginBottom: '6px', textTransform:'uppercase' }}>Ayudante</span>
+                <span style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-color-light)', display: 'block', marginBottom: '3px', textTransform:'uppercase' }}>Ayudante</span>
                 <CustomSelect options={lists['publicadores'] || []} value={ayu} onChange={onAyuChange} historyProvider={history} />
             </div>
         </div>

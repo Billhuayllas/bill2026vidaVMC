@@ -13,6 +13,7 @@ import {
     resetS21Config 
 } from './s21CardGenerator';
 import { S21ConfigDrawer } from './S21ConfigDrawer';
+import { calculateDefaultServiceYear, getAvailableServiceYears } from './utils';
 import { Eye, Printer, Download, FileText, Loader2, X, SlidersHorizontal } from 'lucide-react';
 
 
@@ -33,7 +34,7 @@ export const BulkCardsModal: React.FC<BulkCardsModalProps> = ({
     groups,
     masterPublishers,
     globalMembers,
-    defaultServiceYear = new Date().getMonth() + 1 >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
+    defaultServiceYear = calculateDefaultServiceYear(),
     initialRoleFilter = 'todos',
     filteredPublisherNames
 }) => {
@@ -111,6 +112,7 @@ export const BulkCardsModal: React.FC<BulkCardsModalProps> = ({
                     if (selectedRoleFilter === 'precursor regular') return role.includes('precursor regular');
                     if (selectedRoleFilter === 'precursor especial') return role.includes('precursor especial');
                     if (selectedRoleFilter === 'inactivo') return role.includes('inactivo');
+                    if (selectedRoleFilter === 'no_bautizado') return p.clasificacion_vmt === 'no_bautizado' || role.includes('no bautizado');
                 }
 
                 return true;
@@ -129,6 +131,7 @@ export const BulkCardsModal: React.FC<BulkCardsModalProps> = ({
         else if (selectedRoleFilter === 'anciano') filterSlug = 'Ancianos';
         else if (selectedRoleFilter === 'siervo') filterSlug = 'Siervos';
         else if (selectedRoleFilter === 'inactivo') filterSlug = 'Inactivos';
+        else if (selectedRoleFilter === 'no_bautizado') filterSlug = 'No_Bautizados';
 
         const layoutSlug = cardsPerPage === '2' ? '2en1' : '1en1';
         const fileName = `Tarjetas_S21_${filterSlug}_${groupName}_${serviceYear}_${layoutSlug}.pdf`;
@@ -271,6 +274,11 @@ export const BulkCardsModal: React.FC<BulkCardsModalProps> = ({
         const m = globalMembers.find(gm => gm.publicador_nombre.trim().toLowerCase() === p.nombre.trim().toLowerCase());
         return (m?.rol || p.rol || '').toLowerCase().includes('inactivo');
     }).length;
+    const unbaptizedCount = nonStudents.filter(p => {
+        const m = globalMembers.find(gm => gm.publicador_nombre.trim().toLowerCase() === p.nombre.trim().toLowerCase());
+        const r = (m?.rol || p.rol || '').toLowerCase();
+        return p.clasificacion_vmt === 'no_bautizado' || r.includes('no bautizado');
+    }).length;
 
     const modalContent = (
         <div className="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -328,6 +336,7 @@ export const BulkCardsModal: React.FC<BulkCardsModalProps> = ({
                                 </option>
                             )}
                             <option value="todos">👥 Todos los Publicadores ({nonStudents.length})</option>
+                            <option value="no_bautizado">🌱 Solo No Bautizados ({unbaptizedCount})</option>
                             <option value="precursor regular">🏃 Solo Precursores Regulares ({regularCount})</option>
                             <option value="anciano">👔 Solo Ancianos ({elderCount})</option>
                             <option value="siervo">🤝 Solo Siervos Ministeriales ({msCount})</option>
@@ -386,7 +395,7 @@ export const BulkCardsModal: React.FC<BulkCardsModalProps> = ({
                             disabled={isGenerating}
                             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                         >
-                            {Array.from({ length: 5 }, (_, i) => defaultServiceYear - 2 + i).map(y => (
+                            {getAvailableServiceYears(defaultServiceYear).map(y => (
                                 <option key={y} value={y}>Año de Servicio {y} (Sep {y - 1} - Ago {y})</option>
                             ))}
                         </select>

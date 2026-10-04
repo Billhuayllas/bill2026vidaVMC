@@ -32,16 +32,17 @@ const MobileSectionMaestros: React.FC<{
         const badgeText = room === 'main' ? '#1e40af' : (room === 'aux2' ? '#166534' : '#92400e');
 
         return (
-            <div style={{ marginBottom: '16px' }}>
-                <div style={{ marginBottom: '8px' }}>
+            <div style={{ marginBottom: '8px' }}>
+                <div style={{ marginBottom: '4px' }}>
                     <span style={{ 
                         backgroundColor: badgeColor, 
                         color: badgeText, 
-                        padding: '4px 8px', 
-                        borderRadius: '6px', 
-                        fontSize: '0.75rem', 
+                        padding: '2px 6px', 
+                        borderRadius: '4px', 
+                        fontSize: '0.68rem', 
                         fontWeight: '700',
-                        textTransform: 'uppercase'
+                        textTransform: 'uppercase',
+                        display: 'inline-block'
                     }}>
                         {label}
                     </span>
@@ -71,7 +72,7 @@ const MobileSectionMaestros: React.FC<{
             {(programData.maestros || []).map((part: any, i: number) => {
                 const isDiscurso = part.title?.toLowerCase().includes('discurso');
                 return (
-                    <MobilePartContainer key={i} title={part.title} iconClass="fas fa-comments">
+                    <MobilePartContainer key={i} title={part.title} iconClass="fas fa-graduation-cap">
                         {renderRoom(i, 'main', isDiscurso)}
                         {renderRoom(i, 'aux2', isDiscurso)}
                         {renderRoom(i, 'aux3', isDiscurso)}

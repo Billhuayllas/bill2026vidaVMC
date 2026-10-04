@@ -76,6 +76,134 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
         onChangeConfig(updated);
     };
 
+    const applyPreset = (type: 'optimo' | 'compacto' | 'espacioso') => {
+        if (isTwoInOne) {
+            if (type === 'optimo') {
+                onChangeConfig({
+                    rowHeight: 21.5,
+                    thHeadHeight: 32,
+                    footerHeight: 21,
+                    titleFontSize: 11,
+                    titleMarginTop: 0,
+                    titleMarginBottom: 5,
+                    headerFontSize: 8.5,
+                    headerGridMarginBottom: 5,
+                    privFontSize: 8,
+                    tableFontSize: 8,
+                    noteFontSize: 7.5,
+                    tableCheckSize: 10,
+                    headerCheckSize: 11,
+                    cardPaddingY: 14,
+                    cardPaddingX: 20,
+                    cardMaxHeight: 545,
+                    tableScale: 100,
+                });
+            } else if (type === 'compacto') {
+                onChangeConfig({
+                    rowHeight: 18,
+                    thHeadHeight: 28,
+                    footerHeight: 18,
+                    titleFontSize: 10,
+                    titleMarginTop: 0,
+                    titleMarginBottom: 4,
+                    headerFontSize: 8,
+                    headerGridMarginBottom: 4,
+                    privFontSize: 7.5,
+                    tableFontSize: 7.5,
+                    noteFontSize: 7,
+                    tableCheckSize: 9,
+                    headerCheckSize: 10,
+                    cardPaddingY: 18,
+                    cardPaddingX: 24,
+                    cardMaxHeight: 520,
+                    tableScale: 98,
+                });
+            } else if (type === 'espacioso') {
+                onChangeConfig({
+                    rowHeight: 23,
+                    thHeadHeight: 34,
+                    footerHeight: 22,
+                    titleFontSize: 11.5,
+                    titleMarginTop: 0,
+                    titleMarginBottom: 6,
+                    headerFontSize: 9,
+                    headerGridMarginBottom: 6,
+                    privFontSize: 8.5,
+                    tableFontSize: 8.5,
+                    noteFontSize: 8,
+                    tableCheckSize: 11,
+                    headerCheckSize: 12,
+                    cardPaddingY: 12,
+                    cardPaddingX: 18,
+                    cardMaxHeight: 550,
+                    tableScale: 100,
+                });
+            }
+        } else {
+            if (type === 'optimo') {
+                onChangeConfig({
+                    rowHeight: 38,
+                    thHeadHeight: 48,
+                    footerHeight: 38,
+                    titleFontSize: 15,
+                    titleMarginTop: 0,
+                    titleMarginBottom: 12,
+                    headerFontSize: 11,
+                    headerGridMarginBottom: 12,
+                    privFontSize: 10,
+                    tableFontSize: 10.5,
+                    noteFontSize: 9.5,
+                    tableCheckSize: 13,
+                    headerCheckSize: 14,
+                    cardPaddingY: 24,
+                    cardPaddingX: 32,
+                    cardMaxHeight: 1060,
+                    tableScale: 100,
+                });
+            } else if (type === 'compacto') {
+                onChangeConfig({
+                    rowHeight: 32,
+                    thHeadHeight: 42,
+                    footerHeight: 32,
+                    titleFontSize: 13.5,
+                    titleMarginTop: 0,
+                    titleMarginBottom: 10,
+                    headerFontSize: 10,
+                    headerGridMarginBottom: 10,
+                    privFontSize: 9,
+                    tableFontSize: 9.5,
+                    noteFontSize: 9,
+                    tableCheckSize: 12,
+                    headerCheckSize: 13,
+                    cardPaddingY: 30,
+                    cardPaddingX: 36,
+                    cardMaxHeight: 1020,
+                    tableScale: 98,
+                });
+            } else if (type === 'espacioso') {
+                onChangeConfig({
+                    rowHeight: 42,
+                    thHeadHeight: 52,
+                    footerHeight: 42,
+                    titleFontSize: 16,
+                    titleMarginTop: 0,
+                    titleMarginBottom: 14,
+                    headerFontSize: 12,
+                    headerGridMarginBottom: 14,
+                    privFontSize: 10.5,
+                    tableFontSize: 11,
+                    noteFontSize: 10,
+                    tableCheckSize: 14,
+                    headerCheckSize: 15,
+                    cardPaddingY: 20,
+                    cardPaddingX: 28,
+                    cardMaxHeight: 1080,
+                    tableScale: 100,
+                });
+            }
+        }
+    };
+
     return (
         <div 
             className="fixed inset-0 z-[100000] flex justify-end bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
@@ -114,7 +242,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                 </div>
 
                 {/* Quick Action Buttons */}
-                <div className="px-4 py-2.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between gap-2 overflow-x-auto shrink-0">
+                <div className="px-4 py-2.5 bg-slate-950/70 border-b border-slate-800 flex flex-col gap-2 shrink-0">
                     <div className="flex items-center gap-1.5 w-full">
                         <button
                             type="button"
@@ -157,6 +285,36 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                             <span>Filas -</span>
                         </button>
                     </div>
+
+                    {/* Presets Bar */}
+                    <div className="flex items-center gap-1.5 pt-1">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 shrink-0">Encuadre:</span>
+                        <button
+                            type="button"
+                            onClick={() => applyPreset('optimo')}
+                            className="flex-1 py-1 px-2 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 text-amber-300 border border-amber-500/40 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer"
+                            title="Encuadre perfecto y balanceado para 2 tarjetas en 1 página"
+                        >
+                            <Sparkles className="w-3 h-3 text-amber-400" />
+                            <span>Óptimo (2 en 1)</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => applyPreset('compacto')}
+                            className="py-1 px-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 border border-slate-700 rounded-md text-[11px] font-semibold flex items-center justify-center transition-all cursor-pointer"
+                            title="Formato más compacto"
+                        >
+                            <span>Compacto</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => applyPreset('espacioso')}
+                            className="py-1 px-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-300 border border-slate-700 rounded-md text-[11px] font-semibold flex items-center justify-center transition-all cursor-pointer"
+                            title="Formato más espacioso"
+                        >
+                            <span>Espacioso</span>
+                        </button>
+                    </div>
                 </div>
 
                 {/* Main Scrollable Settings Body */}
@@ -188,7 +346,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                 <input
                                     type="range"
                                     min="9"
-                                    max="26"
+                                    max={isTwoInOne ? "28" : "46"}
                                     step="0.5"
                                     value={config.rowHeight}
                                     onChange={e => updateField('rowHeight', parseFloat(e.target.value))}
@@ -196,7 +354,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => updateField('rowHeight', Math.min(28, Math.round((config.rowHeight + 0.5) * 10) / 10))}
+                                    onClick={() => updateField('rowHeight', Math.min(isTwoInOne ? 30 : 48, Math.round((config.rowHeight + 0.5) * 10) / 10))}
                                     className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center font-bold text-xs border border-slate-700 cursor-pointer"
                                 >
                                     +
@@ -223,7 +381,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                 <input
                                     type="range"
                                     min="15"
-                                    max="45"
+                                    max="55"
                                     step="1"
                                     value={config.thHeadHeight}
                                     onChange={e => updateField('thHeadHeight', parseInt(e.target.value, 10))}
@@ -231,7 +389,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => updateField('thHeadHeight', Math.min(50, config.thHeadHeight + 1))}
+                                    onClick={() => updateField('thHeadHeight', Math.min(60, config.thHeadHeight + 1))}
                                     className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center font-bold text-xs border border-slate-700 cursor-pointer"
                                 >
                                     +
@@ -258,7 +416,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                 <input
                                     type="range"
                                     min="9"
-                                    max="30"
+                                    max={isTwoInOne ? "32" : "46"}
                                     step="1"
                                     value={config.footerHeight}
                                     onChange={e => updateField('footerHeight', parseInt(e.target.value, 10))}
@@ -266,7 +424,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => updateField('footerHeight', Math.min(35, config.footerHeight + 1))}
+                                    onClick={() => updateField('footerHeight', Math.min(isTwoInOne ? 35 : 48, config.footerHeight + 1))}
                                     className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center font-bold text-xs border border-slate-700 cursor-pointer"
                                 >
                                     +

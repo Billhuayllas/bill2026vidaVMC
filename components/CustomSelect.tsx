@@ -178,14 +178,16 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
             padding: '20px'
         }} onClick={() => setIsOpen(false)}>
             <div style={{
-                backgroundColor: 'white', borderRadius: '12px', padding: '20px',
+                backgroundColor: 'var(--card-bg-color)', borderRadius: '12px', padding: '20px',
                 width: '100%', maxWidth: '500px', maxHeight: '85vh',
                 display: 'flex', flexDirection: 'column', gap: '15px',
-                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-color)'
             }} onClick={e => { e.stopPropagation(); setContextMenu(null); }} role="dialog">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#1e293b' }}>Seleccionar Participante</h3>
-                    <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#64748b' }}>&times;</button>
+                    <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text-color)', fontWeight: '700' }}>Seleccionar Participante</h3>
+                    <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-color-light)', lineHeight: 1 }}>&times;</button>
                 </div>
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -199,7 +201,9 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                             onKeyDown={handleKeyDown}
                             style={{ 
                                 width: '100%', padding: '12px 35px 12px 12px', 
-                                borderRadius: '8px', border: '1px solid #cbd5e1', 
+                                borderRadius: '8px', border: '1px solid var(--border-color)', 
+                                backgroundColor: 'var(--input-bg)',
+                                color: 'var(--text-color)',
                                 fontSize: '1rem', outline: 'none' 
                             }}
                         />
@@ -210,7 +214,7 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                 style={{ 
                                     position: 'absolute', right: '10px', top: '50%', 
                                     transform: 'translateY(-50%)', background: 'none', 
-                                    border: 'none', fontSize: '1.2rem', color: '#94a3b8', 
+                                    border: 'none', fontSize: '1.2rem', color: 'var(--text-color-light)', 
                                     cursor: 'pointer' 
                                 }}
                             >
@@ -222,19 +226,37 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                     <div style={{ display: 'flex', gap: '10px' }}>
                         <button 
                             onClick={() => setGenderFilter('Todos')}
-                            style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: genderFilter === 'Todos' ? '#e2e8f0' : 'white', cursor: 'pointer', fontWeight: genderFilter === 'Todos' ? 'bold' : 'normal' }}
+                            style={{ 
+                                flex: 1, padding: '8px', borderRadius: '6px', 
+                                border: '1px solid var(--border-color)', 
+                                backgroundColor: genderFilter === 'Todos' ? 'var(--primary-color)' : 'var(--input-bg)', 
+                                color: genderFilter === 'Todos' ? '#ffffff' : 'var(--text-color)',
+                                cursor: 'pointer', fontWeight: genderFilter === 'Todos' ? 'bold' : '500' 
+                            }}
                         >
                             Todos
                         </button>
                         <button 
                             onClick={() => setGenderFilter('Hombre')}
-                            style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: genderFilter === 'Hombre' ? '#e2e8f0' : 'white', cursor: 'pointer', fontWeight: genderFilter === 'Hombre' ? 'bold' : 'normal' }}
+                            style={{ 
+                                flex: 1, padding: '8px', borderRadius: '6px', 
+                                border: '1px solid var(--border-color)', 
+                                backgroundColor: genderFilter === 'Hombre' ? 'var(--primary-color)' : 'var(--input-bg)', 
+                                color: genderFilter === 'Hombre' ? '#ffffff' : 'var(--text-color)',
+                                cursor: 'pointer', fontWeight: genderFilter === 'Hombre' ? 'bold' : '500' 
+                            }}
                         >
                             Hombres
                         </button>
                         <button 
                             onClick={() => setGenderFilter('Mujer')}
-                            style={{ flex: 1, padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: genderFilter === 'Mujer' ? '#e2e8f0' : 'white', cursor: 'pointer', fontWeight: genderFilter === 'Mujer' ? 'bold' : 'normal' }}
+                            style={{ 
+                                flex: 1, padding: '8px', borderRadius: '6px', 
+                                border: '1px solid var(--border-color)', 
+                                backgroundColor: genderFilter === 'Mujer' ? 'var(--primary-color)' : 'var(--input-bg)', 
+                                color: genderFilter === 'Mujer' ? '#ffffff' : 'var(--text-color)',
+                                cursor: 'pointer', fontWeight: genderFilter === 'Mujer' ? 'bold' : '500' 
+                            }}
                         >
                             Mujeres
                         </button>
@@ -243,7 +265,8 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                 
                 <ul ref={listRef} style={{ 
                     flex: 1, overflowY: 'auto', padding: 0, margin: 0, 
-                    border: '1px solid #e2e8f0', borderRadius: '8px', listStyle: 'none' 
+                    border: '1px solid var(--border-color)', borderRadius: '8px', listStyle: 'none',
+                    backgroundColor: 'var(--card-bg-color)'
                 }}>
                     {searchTerm && !filteredOptions.some(o => o.nombre.toLowerCase() === searchTerm.toLowerCase()) && (
                         <li
@@ -253,9 +276,9 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                             }}
                             style={{ 
                                 padding: '12px 16px', 
-                                borderBottom: '1px solid #f1f5f9', 
+                                borderBottom: '1px solid var(--border-color)', 
                                 cursor: 'pointer',
-                                backgroundColor: highlightedIndex === -1 ? '#f1f5f9' : 'transparent',
+                                backgroundColor: highlightedIndex === -1 ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
                                 color: 'var(--primary-color)',
                                 fontWeight: 'bold'
                             }}
@@ -311,10 +334,12 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                 onMouseEnter={() => setHighlightedIndex(index)}
                                 style={{ 
                                     padding: '12px 16px', 
-                                    borderBottom: '1px solid #f1f5f9', 
+                                    borderBottom: '1px solid var(--border-color)', 
                                     cursor: 'pointer',
-                                    backgroundColor: (isMultiSelectMode && opt.id && selectedIds.has(opt.id)) ? '#e0e7ff' : (highlightedIndex === index ? '#f1f5f9' : 'transparent'),
-                                    transition: 'background-color 0.2s'
+                                    backgroundColor: (isMultiSelectMode && opt.id && selectedIds.has(opt.id)) 
+                                        ? 'rgba(99, 102, 241, 0.25)' 
+                                        : (highlightedIndex === index ? 'rgba(59, 130, 246, 0.15)' : 'transparent'),
+                                    transition: 'background-color 0.15s'
                                 }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -322,8 +347,8 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                         <input type="checkbox" checked={opt.id ? selectedIds.has(opt.id) : false} readOnly />
                                     )}
                                     <div>
-                                        <span style={{ fontWeight: isPlaceholder ? 'bold' : '500', color: '#1e293b' }}>{opt.nombre}</span>
-                                        {historyText && <span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b', marginTop: '4px' }}>{historyText}</span>}
+                                        <span style={{ fontWeight: isPlaceholder ? 'bold' : '600', color: 'var(--text-color)' }}>{opt.nombre}</span>
+                                        {historyText && <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-color-light)', marginTop: '4px' }}>{historyText}</span>}
                                     </div>
                                 </div>
                             </li>
@@ -338,31 +363,32 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                         position: 'fixed',
                         top: `${contextMenu.y}px`,
                         left: `${contextMenu.x}px`,
-                        backgroundColor: 'white',
-                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                        backgroundColor: 'var(--card-bg-color)',
+                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.35)',
                         borderRadius: '8px',
                         padding: '8px 0',
                         zIndex: 10006,
                         minWidth: '200px',
-                        border: '1px solid #e2e8f0'
+                        border: '1px solid var(--border-color)',
+                        color: 'var(--text-color)'
                     }}>
-                        <div style={{ padding: '8px 16px', borderBottom: '1px solid #e2e8f0', fontWeight: 'bold', fontSize: '0.9rem', color: '#475569' }}>
+                        <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-color)', fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--text-color)' }}>
                             {contextMenu.option.nombre}
                         </div>
                         {tableName === 'publicadores' && (
                             <>
                                 <button 
                                     onClick={() => handleUpdateGender(contextMenu.option, 'Hombre')}
-                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f1f5f9'}
+                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-color)' }}
+                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
                                     onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                                 >
                                     <span style={{ color: contextMenu.option.genero === 'Hombre' ? '#3b82f6' : 'transparent' }}>✓</span> Cambiar a Hombre
                                 </button>
                                 <button 
                                     onClick={() => handleUpdateGender(contextMenu.option, 'Mujer')}
-                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f1f5f9'}
+                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-color)' }}
+                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
                                     onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                                 >
                                     <span style={{ color: contextMenu.option.genero === 'Mujer' ? '#ec4899' : 'transparent' }}>✓</span> Cambiar a Mujer
@@ -373,19 +399,19 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                         setSelectedIds(new Set(contextMenu.option.id ? [contextMenu.option.id] : []));
                                         setContextMenu(null);
                                     }}
-                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px' }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = '#f1f5f9'}
+                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-color)' }}
+                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
                                     onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                                 >
                                     Seleccionar varios...
                                 </button>
-                                <div style={{ height: '1px', backgroundColor: '#e2e8f0', margin: '4px 0' }}></div>
+                                <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '4px 0' }}></div>
                             </>
                         )}
                         <button 
                             onClick={() => handleDeleteParticipant(contextMenu.option)}
                             style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', color: '#ef4444' }}
-                            onMouseEnter={e => e.currentTarget.style.backgroundColor = '#fef2f2'}
+                            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)'}
                             onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
                             Dar de baja por inactividad
@@ -394,7 +420,7 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                 )}
                 
                 {isMultiSelectMode && (
-                    <div style={{ display: 'flex', gap: '10px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color)' }}>
                         <button 
                             onClick={async () => {
                                 if (selectedIds.size === 0) return;
@@ -424,7 +450,7 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                 setIsMultiSelectMode(false);
                                 setSelectedIds(new Set());
                             }}
-                            style={{ padding: '8px 16px', backgroundColor: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                            style={{ padding: '8px 16px', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
                         >
                             Cancelar
                         </button>
@@ -434,27 +460,28 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                 {confirmDelete && (
                     <div style={{
                         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex',
+                        backgroundColor: 'rgba(0,0,0,0.65)', display: 'flex',
                         justifyContent: 'center', alignItems: 'center', zIndex: 10007
                     }} onClick={(e) => { e.stopPropagation(); setConfirmDelete(null); }}>
                         <div style={{
-                            backgroundColor: 'white', padding: '20px', borderRadius: '8px',
-                            maxWidth: '300px', textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
+                            backgroundColor: 'var(--card-bg-color)', padding: '20px', borderRadius: '12px',
+                            maxWidth: '320px', textAlign: 'center', boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+                            border: '1px solid var(--border-color)', color: 'var(--text-color)'
                         }} onClick={e => e.stopPropagation()}>
-                            <h4 style={{ marginTop: 0, color: '#1e293b' }}>Confirmar Baja</h4>
-                            <p style={{ color: '#475569', fontSize: '0.9rem', marginBottom: '20px' }}>
+                            <h4 style={{ marginTop: 0, color: 'var(--text-color)' }}>Confirmar Baja</h4>
+                            <p style={{ color: 'var(--text-color-light)', fontSize: '0.9rem', marginBottom: '20px' }}>
                                 ¿Seguro que desea dar de baja por inactividad a <strong>{confirmDelete.nombre}</strong>?
                             </p>
                             <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
                                 <button 
                                     onClick={() => setConfirmDelete(null)}
-                                    style={{ padding: '8px 16px', backgroundColor: '#e2e8f0', color: '#475569', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                                    style={{ padding: '8px 16px', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' }}
                                 >
                                     Cancelar
                                 </button>
                                 <button 
                                     onClick={confirmAndDelete}
-                                    style={{ padding: '8px 16px', backgroundColor: '#ef4444', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+                                    style={{ padding: '8px 16px', backgroundColor: '#ef4444', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' }}
                                 >
                                     Dar de baja
                                 </button>

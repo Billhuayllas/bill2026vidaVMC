@@ -70,7 +70,7 @@ interface GestionarParticipantesProps {
 }
 
 const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadOnly = false }) => {
-    const { currentCongregation } = useCongregation();
+    const { currentCongregation, refreshCongregations } = useCongregation();
     const [activeManager, setActiveManager] = useState(managerConfig[0]);
     const [participants, setParticipants] = useState<{ id: number; nombre: string; nombre_completo?: string | null; genero?: string | null; direccion?: string | null; fecha_nacimiento?: string | null; fecha_bautismo?: string | null }[]>([]);
     const [newName, setNewName] = useState('');
@@ -92,6 +92,7 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
     // States for groups and VMT school enrollment
     const [groups, setGroups] = useState<{ id: number; nombre: string }[]>([]);
     const [isEnrolledVMT, setIsEnrolledVMT] = useState(false);
+    const [isNoBautizado, setIsNoBautizado] = useState(false);
     const [selectedGroupId, setSelectedGroupId] = useState<string>('');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -115,12 +116,17 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
         setLoading(true);
         setStatus('Cargando...');
         
-        let query: any = supabase.from(activeManager.tableName).select(activeManager.type === 'publicadores' ? "id, nombre, nombre_completo, genero, direccion, fecha_nacimiento, fecha_bautismo" : "id, nombre").eq('congregation_id', currentCongregation.id);
+        let query: any = supabase.from(activeManager.tableName).select(activeManager.type === 'publicadores' ? "id, nombre, nombre_completo, genero, direccion, fecha_nacimiento, fecha_bautismo, clasificacion_vmt" : "id, nombre").eq('congregation_id', currentCongregation.id);
         
         let { data, error } = await query.order("nombre", { ascending: true });
         
         if (error) {
-            if (activeManager.type === 'publicadores' && error.message.includes('nombre_completo')) {
+            if (activeManager.type === 'publicadores' && error.message.includes('clasificacion_vmt')) {
+                const fallbackQuery = supabase.from(activeManager.tableName).select("id, nombre, nombre_completo, genero, direccion, fecha_nacimiento, fecha_bautismo").eq('congregation_id', currentCongregation.id);
+                const res = await fallbackQuery.order("nombre", { ascending: true });
+                data = res.data;
+                error = res.error;
+            } else if (activeManager.type === 'publicadores' && error.message.includes('nombre_completo')) {
                 const fallbackQuery = supabase.from(activeManager.tableName).select("id, nombre, genero, direccion, fecha_nacimiento, fecha_bautismo").eq('congregation_id', currentCongregation.id);
                 const res = await fallbackQuery.order("nombre", { ascending: true });
                 data = res.data;
@@ -165,7 +171,13 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
         };
         if (activeManager.type === 'publicadores') {
             payload.genero = newGenero;
-            payload.clasificacion_vmt = isEnrolledVMT ? 'estudiante_vmt' : null;
+            if (isNoBautizado) {
+                payload.clasificacion_vmt = 'no_bautizado';
+            } else if (isEnrolledVMT) {
+                payload.clasificacion_vmt = 'estudiante_vmt';
+            } else {
+                payload.clasificacion_vmt = null;
+            }
         }
 
         const { error } = await supabase.from(activeManager.tableName).insert(payload);
@@ -175,10 +187,11 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
             if (activeManager.type === 'publicadores' && selectedGroupId) {
                 const numGroupId = parseInt(selectedGroupId, 10);
                 if (!isNaN(numGroupId)) {
+                    const roleName = isNoBautizado ? 'Publicador no bautizado' : 'Publicador';
                     const { error: groupError } = await supabase.from('miembros_grupo').insert([{
                         publicador_nombre: newName.trim(),
                         grupo_id: numGroupId,
-                        rol: 'Publicador'
+                        rol: roleName
                     }]);
                     if (groupError) {
                         console.error('Error al agregar miembro al grupo:', groupError);
@@ -187,6 +200,7 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
             }
             setNewName('');
             setIsEnrolledVMT(false);
+            setIsNoBautizado(false);
             setSelectedGroupId('');
             setIsAddModalOpen(false);
             await loadManagerData();
@@ -279,11 +293,22 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
                         
                     // Also update hidden participants if they are hidden
                     if (currentCongregation.settings?.hidden_participants?.[oldName]) {
-                        const newHidden = { ...currentCongregation.settings.hidden_participants };
+                        const { data: latestC } = await supabase.from('congregations')
+                            .select('settings')
+                            .eq('id', currentCongregation.id)
+                            .single();
+                        const baseSettings = latestC?.settings || currentCongregation.settings || {};
+                        const newHidden = { ...(baseSettings.hidden_participants || {}) };
                         newHidden[newName] = newHidden[oldName];
                         delete newHidden[oldName];
                         
-                        await supabase.from('congregations').update({ settings: { ...currentCongregation.settings, hidden_participants: newHidden } }).eq('id', currentCongregation.id);
+                        await supabase.from('congregations').update({ 
+                            settings: { 
+                                ...baseSettings, 
+                                hidden_participants: newHidden,
+                                attendance: baseSettings.attendance || currentCongregation.settings?.attendance || {}
+                            } 
+                        }).eq('id', currentCongregation.id);
                     }
                 } catch (err) {
                     console.error("Cascade update error: ", err);
@@ -319,34 +344,50 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
         if (!currentCongregation || isReadOnly) return;
         
         setStatus('Actualizando...');
-        const newSettings = { ...currentCongregation.settings, hidden_participants: { ...(currentCongregation.settings?.hidden_participants || {}) } };
-        
-        if (months === null) {
-            // Unhide
-            delete newSettings.hidden_participants[name];
-        } else {
-            // Hide for X months
-            const hideUntil = new Date();
-            hideUntil.setMonth(hideUntil.getMonth() + months);
-            newSettings.hidden_participants[name] = hideUntil.toISOString();
-        }
+        try {
+            const { data } = await supabase.from('congregations')
+                .select('settings')
+                .eq('id', currentCongregation.id)
+                .single();
 
-        const { error } = await supabase.from('congregations').update({ settings: newSettings }).eq('id', currentCongregation.id);
-        if (error) {
-            setStatus('Error al ocultar.');
-            console.error(error);
-        } else {
-            setStatus('¡Lista actualizada!');
-            // It will update in context once we reload or by itself, but we should probably reload the app's context to reflect across.
-            // Since we can't easily force-refresh from here, we can rely on next render.
-            // But wait, congregation context is fetched once unless we call refresh.
-            // We should use setStatus to clear it.
-            setHideMenuOpenName(null);
-            setTimeout(() => setStatus(''), 2000);
+            const baseSettings = data?.settings || currentCongregation.settings || {};
+            const newSettings = { 
+                ...baseSettings, 
+                hidden_participants: { ...(baseSettings.hidden_participants || {}) } 
+            };
+
+            // Ensure attendance is preserved
+            if (!newSettings.attendance && (baseSettings.attendance || currentCongregation.settings?.attendance)) {
+                newSettings.attendance = baseSettings.attendance || currentCongregation.settings?.attendance;
+            }
             
-            // To update immediately in local state we would need Context's refresh mechanism or a page reload
-            window.location.reload(); 
+            if (months === null) {
+                // Unhide
+                delete newSettings.hidden_participants[name];
+            } else {
+                // Hide for X months
+                const hideUntil = new Date();
+                hideUntil.setMonth(hideUntil.getMonth() + months);
+                newSettings.hidden_participants[name] = hideUntil.toISOString();
+            }
+
+            const { error } = await supabase.from('congregations').update({ settings: newSettings }).eq('id', currentCongregation.id);
+            if (error) {
+                setStatus('Error al ocultar.');
+                console.error(error);
+            } else {
+                setStatus('¡Lista actualizada!');
+                await refreshCongregations();
+                setHideMenuOpenName(null);
+                setTimeout(() => setStatus(''), 2000);
+            }
+        } catch (err) {
+            console.error(err);
+            setStatus('Error al ocultar.');
         }
+            
+        // To update immediately in local state we would need Context's refresh mechanism or a page reload
+        window.location.reload(); 
     };
 
     const isHidden = (name: string) => {
@@ -1095,6 +1136,39 @@ const GestionarParticipantes: React.FC<GestionarParticipantesProps> = ({ isReadO
                                             >
                                                 <i className="fas fa-venus text-pink-500"></i>
                                                 <span>Mujer</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Field: Condición Teocrática / Control Interno */}
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                            Condición / Control Interno:
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-2.5 h-[42px]">
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsNoBautizado(false)}
+                                                className={`h-full rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                                                    !isNoBautizado 
+                                                        ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-600 text-blue-700 dark:text-blue-400 shadow-xs' 
+                                                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                <i className={`fas fa-award ${!isNoBautizado ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`}></i>
+                                                <span>Bautizado</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsNoBautizado(true)}
+                                                className={`h-full rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 border transition cursor-pointer ${
+                                                    isNoBautizado 
+                                                        ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-600 text-teal-700 dark:text-teal-400 shadow-xs' 
+                                                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
+                                                }`}
+                                            >
+                                                <i className={`fas fa-user-clock ${isNoBautizado ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`}></i>
+                                                <span>No Bautizado</span>
                                             </button>
                                         </div>
                                     </div>

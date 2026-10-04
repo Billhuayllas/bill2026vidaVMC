@@ -1,18 +1,21 @@
 .filters-container h2 { margin-top: 0; color: var(--primary-color); }
-        .filter-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--medium-gray); }
-        .filter-btn { padding: 8px 15px; border: 1px solid var(--medium-gray); background-color: var(--light-gray); cursor: pointer; border-radius: 20px; font-size: .9em; }
+        .filter-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+        .filter-btn { padding: 8px 15px; border: 1px solid var(--border-color); background-color: var(--input-bg); color: var(--text-color); cursor: pointer; border-radius: 20px; font-size: .9em; }
         .filter-btn.active { background-color: var(--primary-color); color: #fff; border-color: var(--primary-color); font-weight: 700; }
         .table-wrapper { max-height: 70vh; overflow: auto; }
-        .filters-table { width: 100%; border-collapse: collapse; font-size: .9em; }
-        .filters-table th, .filters-table td { border: 1px solid var(--medium-gray); padding: 8px; text-align: center; min-width: 60px; }
-        .filters-table th { background-color: var(--light-gray); position: sticky; top: 0; z-index: 2; }
-        .filters-table td:first-child, .filters-table th:first-child { text-align: left; font-weight: 700; position: sticky; left: 0; background-color: #fdfdfd; z-index: 1; min-width: 150px; }
+        .filters-table { width: 100%; border-collapse: collapse; font-size: .9em; color: var(--text-color); }
+        .filters-table th, .filters-table td { border: 1px solid var(--border-color); padding: 8px; text-align: center; min-width: 60px; }
+        .filters-table th { background-color: var(--input-bg); color: var(--text-color); position: sticky; top: 0; z-index: 2; }
+        .filters-table td:first-child, .filters-table th:first-child { text-align: left; font-weight: 700; position: sticky; left: 0; background-color: var(--card-bg-color); color: var(--text-color); z-index: 1; min-width: 150px; }
         .filters-table th:first-child { z-index: 3; }
-        .filters-legend { padding: 10px 15px; border: 1px solid var(--medium-gray); background-color: var(--light-gray); border-radius: 5px; margin-bottom: 15px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+        .filters-legend { padding: 10px 15px; border: 1px solid var(--border-color); background-color: var(--card-bg-color); color: var(--text-color); border-radius: 5px; margin-bottom: 15px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
         .assignment-marker { display: inline-block; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: .9em; line-height: 1.2; border: 1px solid rgba(0,0,0,.1); }
         .sala-main { background-color: #cfe2ff; color: #052c65; }
         .sala-aux2 { background-color: #d1e7dd; color: #0a3622; }
         .sala-aux3 { background-color: #fff3cd; color: #664d03; }
+        .theme-dark .sala-main, .dark .sala-main { background-color: rgba(59, 130, 246, 0.25); color: #93c5fd; border-color: rgba(59, 130, 246, 0.4); }
+        .theme-dark .sala-aux2, .dark .sala-aux2 { background-color: rgba(16, 185, 129, 0.25); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+        .theme-dark .sala-aux3, .dark .sala-aux3 { background-color: rgba(245, 158, 11, 0.25); color: #fcd34d; border-color: rgba(245, 158, 11, 0.4); }
 
 /* --- Gender Report Styles --- */
 .gender-report-container {

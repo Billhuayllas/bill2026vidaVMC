@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { fetchAllRows } from '../../lib/supabasePagination';
-import { cleanNotes, isReportAuxiliar } from './utils';
+import { cleanNotes, isReportAuxiliar, calculateDefaultServiceYear } from './utils';
 
 export const sanitizeAndFormatDate = (val: string | undefined): string => {
     if (!val) return '';
@@ -70,46 +70,46 @@ export interface S21Config {
 }
 
 export const DEFAULT_S21_CONFIG_2IN1: S21Config = {
-    rowHeight: 14,
-    titleFontSize: 10.5,
+    rowHeight: 21.5,
+    titleFontSize: 11,
     titleMarginTop: 0,
     titleMarginBottom: 5,
-    headerFontSize: 8,
+    headerFontSize: 8.5,
     headerGridMarginBottom: 5,
-    privFontSize: 7.5,
-    tableFontSize: 7.2,
-    noteFontSize: 6.8,
-    tableCheckSize: 8,
-    headerCheckSize: 9,
-    thHeadHeight: 26,
-    footerHeight: 15,
-    cardPaddingY: 16,
-    cardPaddingX: 24,
-    cardMaxHeight: 535,
+    privFontSize: 8,
+    tableFontSize: 8,
+    noteFontSize: 7.5,
+    tableCheckSize: 10,
+    headerCheckSize: 11,
+    thHeadHeight: 32,
+    footerHeight: 21,
+    cardPaddingY: 14,
+    cardPaddingX: 20,
+    cardMaxHeight: 545,
     tableScale: 100,
 };
 
 export const DEFAULT_S21_CONFIG_1IN1: S21Config = {
-    rowHeight: 24,
-    titleFontSize: 14,
+    rowHeight: 38,
+    titleFontSize: 15,
     titleMarginTop: 0,
     titleMarginBottom: 12,
-    headerFontSize: 10,
-    headerGridMarginBottom: 10,
-    privFontSize: 9.5,
-    tableFontSize: 9.5,
-    noteFontSize: 9,
-    tableCheckSize: 11,
-    headerCheckSize: 12,
-    thHeadHeight: 40,
-    footerHeight: 24,
-    cardPaddingY: 28,
+    headerFontSize: 11,
+    headerGridMarginBottom: 12,
+    privFontSize: 10,
+    tableFontSize: 10.5,
+    noteFontSize: 9.5,
+    tableCheckSize: 13,
+    headerCheckSize: 14,
+    thHeadHeight: 48,
+    footerHeight: 38,
+    cardPaddingY: 24,
     cardPaddingX: 32,
     cardMaxHeight: 1060,
     tableScale: 100,
 };
 
-const STORAGE_KEY_S21_CONFIG = 'vmt_s21_custom_config_v3';
+const STORAGE_KEY_S21_CONFIG = 'vmt_s21_custom_config_v4';
 
 export const getSavedS21Config = (isTwoInOne = true): S21Config => {
     const defaults = isTwoInOne ? DEFAULT_S21_CONFIG_2IN1 : DEFAULT_S21_CONFIG_1IN1;
@@ -118,13 +118,11 @@ export const getSavedS21Config = (isTwoInOne = true): S21Config => {
         const raw = localStorage.getItem(`${STORAGE_KEY_S21_CONFIG}_${isTwoInOne ? '2' : '1'}`);
         if (!raw) return defaults;
         const parsed = JSON.parse(raw);
-        const merged = { ...defaults, ...parsed };
-        if (isTwoInOne) {
-            if (merged.rowHeight > 18) merged.rowHeight = 14;
-            if (merged.cardPaddingY > 24) merged.cardPaddingY = 14;
-            if (merged.thHeadHeight > 36) merged.thHeadHeight = 28;
+        // Ensure invalid or legacy small rowHeight doesn't break 2-in-1 layout
+        if (isTwoInOne && parsed.rowHeight && parsed.rowHeight < 16) {
+            parsed.rowHeight = DEFAULT_S21_CONFIG_2IN1.rowHeight;
         }
-        return merged;
+        return { ...defaults, ...parsed };
     } catch {
         return defaults;
     }
@@ -153,8 +151,9 @@ export const generateS21DynamicStyleBlock = (config: S21Config, isTwoInOne = tru
     const titleMarginBottom = config.titleMarginBottom ?? (isTwoInOne ? 5 : 12);
     const headerGridMarginBottom = config.headerGridMarginBottom ?? (isTwoInOne ? 5 : 10);
     const headerCheckSize = config.headerCheckSize || (isTwoInOne ? 9 : 12);
-    const headerCheckFont = Math.max(6, Math.round(headerCheckSize * 0.85 * 10) / 10);
-    const tableCheckFont = Math.max(5, Math.round(config.tableCheckSize * 0.85 * 10) / 10);
+    const headerCheckFont = Math.max(5, Math.round(headerCheckSize * 0.85 * 10) / 10);
+    const effectiveTableCheckSize = Math.min(config.tableCheckSize, Math.max(6, Math.floor(config.rowHeight - 3)));
+    const effectiveTableCheckFont = Math.max(4, Math.round(effectiveTableCheckSize * 0.8 * 10) / 10);
     const thSubFontSize = Math.max(4, Math.round(config.tableFontSize * 0.72 * 10) / 10);
     const scaleFactor = config.tableScale ? config.tableScale / 100 : 1;
 
@@ -200,50 +199,73 @@ export const generateS21DynamicStyleBlock = (config: S21Config, isTwoInOne = tru
         .s21-table {
             font-size: ${config.tableFontSize}pt !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+            border-collapse: collapse !important;
+            table-layout: fixed !important;
+            line-height: 1 !important;
         }
         .s21-th-row {
             height: ${config.thHeadHeight}px !important;
             max-height: ${config.thHeadHeight}px !important;
+            line-height: 1 !important;
         }
         .s21-th-cell {
             font-size: ${config.tableFontSize}pt !important;
             font-weight: 700 !important;
+            line-height: 1.05 !important;
+            padding: 1px 2px !important;
+            vertical-align: middle !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
         }
         .s21-th-sub {
             font-size: ${thSubFontSize}pt !important;
             font-weight: normal !important;
+            line-height: 1 !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
         }
         .s21-month-row {
             height: ${config.rowHeight}px !important;
             max-height: ${config.rowHeight}px !important;
+            line-height: 1 !important;
         }
         .s21-td-cell {
             height: ${config.rowHeight}px !important;
             max-height: ${config.rowHeight}px !important;
             font-size: ${config.tableFontSize}pt !important;
+            line-height: 1 !important;
+            padding: 0px 3px !important;
+            vertical-align: middle !important;
+            overflow: hidden !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
         }
         .s21-td-note {
             font-size: ${config.noteFontSize}pt !important;
             height: ${config.rowHeight}px !important;
             max-height: ${config.rowHeight}px !important;
+            line-height: 1 !important;
+            padding: 0px 3px !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
         }
         .s21-table-checkbox {
-            width: ${config.tableCheckSize}px !important;
-            height: ${config.tableCheckSize}px !important;
-            font-size: ${tableCheckFont}px !important;
+            width: ${effectiveTableCheckSize}px !important;
+            height: ${effectiveTableCheckSize}px !important;
+            font-size: ${effectiveTableCheckFont}px !important;
+            line-height: 1 !important;
         }
         .s21-footer-row {
             height: ${config.footerHeight}px !important;
             max-height: ${config.footerHeight}px !important;
+            line-height: 1 !important;
         }
         .s21-footer-cell {
             height: ${config.footerHeight}px !important;
             max-height: ${config.footerHeight}px !important;
             font-size: ${config.tableFontSize}pt !important;
+            line-height: 1 !important;
+            padding: 0px 3px !important;
+            vertical-align: middle !important;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
         }
     `;
@@ -254,7 +276,7 @@ export const generateSingleCardHtml = (
     allReports: any[], 
     globalMembers: any[] = [], 
     isTwoInOne = true, 
-    serviceYear = new Date().getMonth() + 1 >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
+    serviceYear = calculateDefaultServiceYear(),
     customConfig?: Partial<S21Config>
 ): string => {
     const memberRow = globalMembers.find(m => m.publicador_nombre && m.publicador_nombre.trim().toLowerCase() === (pub.nombre || pub.publicador_nombre || '').trim().toLowerCase());
@@ -292,8 +314,9 @@ export const generateSingleCardHtml = (
     const rowHeight = `${activeConfig.rowHeight}px`;
     const tdFontSize = `${activeConfig.tableFontSize}pt`;
     const noteFontSize = `${activeConfig.noteFontSize}pt`;
-    const tableCheckSize = `${activeConfig.tableCheckSize}px`;
-    const tableCheckFont = `${Math.max(5, Math.round(activeConfig.tableCheckSize * 0.85 * 10) / 10)}px`;
+    const effectiveTableCheckSize = Math.min(activeConfig.tableCheckSize, Math.max(6, Math.floor(activeConfig.rowHeight - 3)));
+    const tableCheckSize = `${effectiveTableCheckSize}px`;
+    const tableCheckFont = `${Math.max(4, Math.round(effectiveTableCheckSize * 0.8 * 10) / 10)}px`;
 
     const headerCheckSize = `${activeConfig.headerCheckSize || (isTwoInOne ? 9 : 12)}px`;
     const headerCheckFont = `${Math.max(6, (activeConfig.headerCheckSize || (isTwoInOne ? 9 : 12)) * 0.85)}px`;
@@ -515,17 +538,19 @@ export const generateCardPagesArray = (
     allReports: any[], 
     globalMembers: any[] = [], 
     layout: '2' | '1' = '2', 
-    serviceYear = new Date().getMonth() + 1 >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
+    serviceYear = calculateDefaultServiceYear(),
     customConfig?: Partial<S21Config>
 ): string[] => {
     const isTwoInOne = layout === '2';
     const config = { ...getSavedS21Config(isTwoInOne), ...(customConfig || {}) };
+    const styleBlock = `<style>${generateS21DynamicStyleBlock(config, isTwoInOne)}</style>`;
 
     if (!isTwoInOne) {
         return publishersList.map(pub => {
             const cardHtml = generateSingleCardHtml(pub, allReports, globalMembers, false, serviceYear, config);
             return `
                 <div class="s21-card-page" style="width: 794px; height: 1123px; max-height: 1123px; margin: 0 auto; background: #ffffff; color: #000000; padding: ${config.cardPaddingY}px ${config.cardPaddingX}px; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; overflow: hidden;">
+                    ${styleBlock}
                     <div class="s21-card-scale-wrapper" style="box-sizing: border-box; width: 100%; transform: scale(${config.tableScale ? config.tableScale / 100 : 1}); transform-origin: top center;">
                         ${cardHtml}
                     </div>
@@ -535,6 +560,9 @@ export const generateCardPagesArray = (
     }
 
     // 2 in 1: Two cards per page (A4 portrait)
+    const availableHeight = 1123 - (config.cardPaddingY * 2);
+    const cutLineMargin = 5;
+    const slotHeight = Math.floor((availableHeight - (cutLineMargin * 2) - 1) / 2);
     const pages: string[] = [];
     for (let i = 0; i < publishersList.length; i += 2) {
         const pub1 = publishersList[i];
@@ -547,15 +575,18 @@ export const generateCardPagesArray = (
             : generateSingleCardHtml({}, [], [], true, serviceYear, config);
 
         pages.push(`
-            <div class="s21-card-page" style="width: 794px; height: 1123px; max-height: 1123px; margin: 0 auto; background: #ffffff; color: #000000; padding: ${config.cardPaddingY}px ${config.cardPaddingX}px; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; overflow: hidden;">
-                <div class="s21-card-slot" style="box-sizing: border-box; width: 100%; height: 535px; max-height: 535px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; flex-shrink: 0;">
-                    <div class="s21-card-scale-wrapper" style="box-sizing: border-box; width: 100%; transform: scale(${config.tableScale ? config.tableScale / 100 : 1}); transform-origin: top center;">
+            <div class="s21-card-page" style="width: 794px; height: 1123px; max-height: 1123px; margin: 0 auto; background: #ffffff; color: #000000; padding: ${config.cardPaddingY}px ${config.cardPaddingX}px; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; page-break-after: always; break-after: page; page-break-inside: avoid; break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; overflow: hidden;">
+                ${styleBlock}
+                <div class="s21-card-slot" style="box-sizing: border-box; width: 100%; height: ${slotHeight}px; max-height: ${slotHeight}px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; flex-shrink: 0;">
+                    <div class="s21-card-scale-wrapper" style="box-sizing: border-box; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; transform: scale(${config.tableScale ? config.tableScale / 100 : 1}); transform-origin: top center;">
                         ${card1Html}
                     </div>
                 </div>
-                <div style="border-top: 1px dashed #888888; margin: 6px 0; width: 100%; height: 0px; box-sizing: border-box; flex-shrink: 0;"></div>
-                <div class="s21-card-slot" style="box-sizing: border-box; width: 100%; height: 535px; max-height: 535px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; flex-shrink: 0;">
-                    <div class="s21-card-scale-wrapper" style="box-sizing: border-box; width: 100%; transform: scale(${config.tableScale ? config.tableScale / 100 : 1}); transform-origin: top center;">
+                <div class="s21-cut-line" style="border-top: 1px dashed #888888; margin: ${cutLineMargin}px 0; width: 100%; height: 0px; box-sizing: border-box; flex-shrink: 0; position: relative;">
+                    <span style="position: absolute; right: 2px; top: -6px; font-size: 8px; color: #888888; background: #ffffff; padding: 0 4px; font-family: monospace; line-height: 1;">✂ corte</span>
+                </div>
+                <div class="s21-card-slot" style="box-sizing: border-box; width: 100%; height: ${slotHeight}px; max-height: ${slotHeight}px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; flex-shrink: 0;">
+                    <div class="s21-card-scale-wrapper" style="box-sizing: border-box; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-start; transform: scale(${config.tableScale ? config.tableScale / 100 : 1}); transform-origin: top center;">
                         ${card2Html}
                     </div>
                 </div>
@@ -570,14 +601,14 @@ export const generateCardsHtml = (
     allReports: any[], 
     globalMembers: any[] = [], 
     layout: '2' | '1' = '2', 
-    serviceYear = new Date().getMonth() + 1 >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
+    serviceYear = calculateDefaultServiceYear(),
     customConfig?: Partial<S21Config>
 ): string => {
     return generateCardPagesArray(publishersList, allReports, globalMembers, layout, serviceYear, customConfig).join('');
 };
 
 export const fetchReportsForServiceYear = async (
-    serviceYear = new Date().getMonth() + 1 >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear(),
+    serviceYear = calculateDefaultServiceYear(),
     congregationId?: number | string
 ): Promise<any[]> => {
     const startMonth = `${serviceYear - 1}-09`;

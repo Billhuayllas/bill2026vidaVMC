@@ -59,7 +59,7 @@ const DBStatusIndicator: React.FC = () => {
 
     return (
         <div 
-            className={`flex items-center gap-1.5 px-2 py-1 sm:px-2.5 rounded-full text-[10px] sm:text-xs font-semibold border ${statusClass} backdrop-blur-sm transition-all duration-300 shadow-sm shrink-0`}
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold border ${statusClass} backdrop-blur-sm transition-all duration-300 shadow-2xs shrink-0`}
             title={
                 !isOnline 
                 ? 'Sin conexión a Internet. Los cambios se guardarán localmente.' 
@@ -76,9 +76,12 @@ const DBStatusIndicator: React.FC = () => {
                 )}
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${dotClass}`}></span>
             </span>
-            <span className="tracking-tight hidden sm:inline">{statusText}</span>
-            <span className="tracking-tight sm:hidden leading-none font-bold">
-                {statusText === 'Modo sin conexión' ? 'Off' : statusText === 'Guardando...' ? 'Sinc.' : 'Sinc.'}
+            <span className="tracking-tight hidden 2xl:inline">{statusText}</span>
+            <span className="tracking-tight hidden sm:inline 2xl:hidden text-[10px] xl:text-[11px]">
+                {statusText === 'Sincronizado' ? 'Sinc.' : statusText === 'Modo sin conexión' ? 'Offline' : statusText}
+            </span>
+            <span className="tracking-tight hidden min-[440px]:inline sm:hidden text-[9px] leading-none font-bold">
+                {statusText === 'Modo sin conexión' ? 'Off' : 'Sinc.'}
             </span>
         </div>
     );
@@ -233,54 +236,54 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
     };
 
     const actionButtons = (
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }} className="shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {onOpenInstallModal && !isInstalled && (
                 <button 
                     onClick={onOpenInstallModal} 
-                    className="action-button hover:scale-105 active:scale-95 transition-transform group relative" 
+                    className="action-button hover:scale-105 active:scale-95 transition-transform group relative shrink-0" 
                     title="Descargar / Instalar App en tu Celular (Android & iOS)"
                     style={{
                         backgroundColor: 'var(--card-bg-color)',
                         border: '1px solid var(--border-color)',
-                        borderRadius: '10px'
+                        borderRadius: '8px'
                     }}
                 >
                     <i 
-                        className="fas fa-download" 
-                        style={{ color: '#10b981', fontSize: '15px' }}
+                        className="fas fa-download text-emerald-500" 
+                        style={{ fontSize: '13px' }}
                     ></i>
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping"></span>
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full"></span>
+                    <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span>
+                    <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-emerald-500 rounded-full"></span>
                 </button>
             )}
             <button 
                 onClick={toggleViewMode} 
-                className="action-button hover:scale-105 active:scale-95 transition-transform" 
+                className="action-button hover:scale-105 active:scale-95 transition-transform shrink-0" 
                 title={`Cambiar a vista ${viewMode === 'desktop' ? 'Móvil' : 'Escritorio'}`}
                 style={{
                     backgroundColor: 'var(--card-bg-color)',
                     border: '1px solid var(--border-color)',
-                    borderRadius: '10px'
+                    borderRadius: '8px'
                 }}
             >
                 <i 
                     className={`fas fa-${viewMode === 'desktop' ? 'mobile-alt' : 'desktop'}`} 
-                    style={{ color: '#3b82f6', fontSize: '15px' }}
+                    style={{ color: '#3b82f6', fontSize: '13px' }}
                 ></i>
             </button>
             <button 
                 onClick={toggleTheme} 
-                className="action-button hover:scale-105 active:scale-95 transition-transform" 
+                className="action-button hover:scale-105 active:scale-95 transition-transform shrink-0" 
                 title={`Cambiar a tema ${theme === 'light' ? 'Oscuro' : 'Claro'}`}
                 style={{
                     backgroundColor: 'var(--card-bg-color)',
                     border: '1px solid var(--border-color)',
-                    borderRadius: '10px'
+                    borderRadius: '8px'
                 }}
             >
                 <i 
                     className={`fas fa-${theme === 'light' ? 'moon' : 'sun'}`} 
-                    style={{ color: theme === 'light' ? '#6366f1' : '#f59e0b', fontSize: '15px' }}
+                    style={{ color: theme === 'light' ? '#6366f1' : '#f59e0b', fontSize: '13px' }}
                 ></i>
             </button>
         </div>
@@ -311,16 +314,16 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
             if (group === 'Inicio' || (items.length === 1 && items[0] === group)) {
                 const isActive = activeTab === items[0];
                 return (
-                    <li key={group} className="list-none m-0 p-0 relative">
+                    <li key={group} className="list-none m-0 p-0 relative shrink-0">
                         <button
                             onClick={() => { setActiveTab(items[0]); setOpenDropdown(null); if(isMobile) setMobileMenuOpen(false); }}
-                            className={`flex items-center gap-2 font-bold transition-all duration-200 cursor-pointer select-none ${
+                            className={`flex items-center gap-1.5 xl:gap-2 font-bold transition-all duration-200 cursor-pointer select-none ${
                                 isMobile 
-                                    ? `w-full px-4 py-3 rounded-xl text-sm ${isActive ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`
-                                    : `px-3.5 py-1.5 rounded-xl text-xs xl:text-sm ${isActive ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/30 font-extrabold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700/80 font-semibold'}`
+                                    ? `w-full px-4 py-3 rounded-xl text-sm ${isActive ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm font-extrabold' : 'bg-slate-100/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60'}`
+                                    : `px-2.5 xl:px-3.5 py-1.5 rounded-xl text-xs xl:text-sm ${isActive ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/30 font-extrabold' : 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold'}`
                             }`}
                         >
-                            <IconComp className="w-4 h-4 shrink-0" />
+                            <IconComp className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
                             <span className="whitespace-nowrap">{group}</span>
                         </button>
                     </li>
@@ -330,22 +333,36 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
             const isActiveGroup = items.includes(activeTab);
 
             return (
-                <li key={group} className={isMobile ? "list-none m-0 p-0 border-b border-slate-200 dark:border-slate-800 pb-2 mb-2" : "list-none m-0 p-0 relative"}>
+                <li key={group} className={isMobile ? "list-none m-0 p-0 border-b border-slate-200/80 dark:border-slate-800/80 pb-2 mb-2" : "list-none m-0 p-0 relative shrink-0"}>
                     <button
                         onClick={() => {
                             setOpenDropdown(openDropdown === group ? null : group);
                         }}
-                        className={`flex items-center gap-2 font-semibold transition-all duration-200 cursor-pointer select-none ${
+                        className={`flex items-center gap-1.5 xl:gap-2 font-semibold transition-all duration-200 cursor-pointer select-none ${
                             isMobile 
-                                ? `w-full px-4 py-3 rounded-xl text-sm justify-between ${isActiveGroup ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`
-                                : `px-3.5 py-1.5 rounded-xl text-xs xl:text-sm ${isActiveGroup ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/30 font-extrabold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700/80 font-semibold'}`
+                                ? `w-full px-4 py-3 rounded-xl text-sm justify-between ${isActiveGroup ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 font-bold' : 'bg-slate-100/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-slate-700/60'}`
+                                : `px-2.5 xl:px-3.5 py-1.5 rounded-xl text-xs xl:text-sm ${isActiveGroup ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/30 font-extrabold' : 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold'}`
                         }`}
                     >
-                        <div className="flex items-center gap-2">
-                            <IconComp className="w-4 h-4 shrink-0" />
-                            <span className="whitespace-nowrap">{group}</span>
+                        <div className="flex items-center gap-1.5 xl:gap-2 min-w-0">
+                            <IconComp className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
+                            {isMobile ? (
+                                <span className="whitespace-nowrap">{group}</span>
+                            ) : group === 'Vida y Ministerio Teocrático' ? (
+                                <>
+                                    <span className="hidden 2xl:inline whitespace-nowrap">Vida y Ministerio Teocrático</span>
+                                    <span className="2xl:hidden whitespace-nowrap">Vida y Ministerio</span>
+                                </>
+                            ) : group === 'Informes de Predicación' ? (
+                                <>
+                                    <span className="hidden 2xl:inline whitespace-nowrap">Informes de Predicación</span>
+                                    <span className="2xl:hidden whitespace-nowrap">Predicación</span>
+                                </>
+                            ) : (
+                                <span className="whitespace-nowrap">{group}</span>
+                            )}
                         </div>
-                        <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${openDropdown === group ? 'rotate-180' : ''}`} />
+                        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${openDropdown === group ? 'rotate-180' : ''}`} />
                     </button>
                     
                     {openDropdown === group && (
@@ -384,14 +401,16 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
                                     <button
                                         key={item}
                                         onClick={() => {
-                                            setActiveTab(item);
-                                            setOpenDropdown(null);
-                                            if (isMobile) setMobileMenuOpen(false);
+                                             setActiveTab(item);
+                                             setOpenDropdown(null);
+                                             if (isMobile) setMobileMenuOpen(false);
                                         }}
                                         className={`text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-between cursor-pointer gap-2 ${
                                             isActive 
                                                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm' 
-                                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                                : isMobile
+                                                    ? 'bg-slate-50/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/50 dark:border-slate-700/50'
+                                                    : 'bg-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                                         }`}
                                     >
                                         <div className="flex items-center gap-2.5 min-w-0">
@@ -415,27 +434,27 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
                 className={`app-header bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-b border-slate-200/90 dark:border-slate-800/90 shadow-sm sticky top-0 ${isMobileMenuOpen ? 'z-[9999]' : 'z-[1000]'} py-1.5 sm:py-2 transition-colors duration-200`} 
                 ref={headerRef}
             >
-                <div className="max-w-7xl mx-auto px-3 sm:px-6">
-                    <div className="flex items-center justify-between gap-3 min-h-[50px] sm:min-h-[58px]">
+                <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 lg:px-6">
+                    <div className="flex items-center justify-between gap-1 sm:gap-2 xl:gap-3 min-h-[46px] sm:min-h-[54px]">
                         <div 
-                            className="flex items-center gap-2.5 sm:gap-3 select-none cursor-pointer min-w-0" 
+                            className="flex items-center gap-1.5 sm:gap-2.5 select-none cursor-pointer min-w-0 shrink" 
                             onClick={handleSecretLogoClick}
                             title="Cambiar Congregación (5 toques)"
                         >
                             <div className="relative shrink-0">
-                                <VMCLogo size={38} rounded="xl" className="sm:!w-[42px] sm:!h-[42px]" />
-                                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900"></div>
+                                <VMCLogo size={32} rounded="lg" className="sm:!w-[38px] sm:!h-[38px]" />
+                                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900"></div>
                             </div>
-                            <div className="min-w-0">
-                                <div className="font-black text-slate-900 dark:text-white tracking-tight leading-tight text-sm sm:text-base truncate max-w-[130px] xs:max-w-[200px] sm:max-w-none">
+                            <div className="min-w-0 flex flex-col justify-center">
+                                <div className="font-bold text-slate-800 dark:text-slate-100 tracking-tight leading-tight text-xs sm:text-sm xl:text-base truncate max-w-[85px] min-[360px]:max-w-[110px] min-[420px]:max-w-[150px] sm:max-w-[180px] md:max-w-[220px] xl:max-w-none">
                                     {congregationName || 'Sistema VMC'}
                                 </div>
                                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                                    <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-semibold leading-none hidden xs:inline">
+                                    <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-semibold leading-none hidden sm:inline">
                                         Congregación Activa
                                     </span>
                                     {accessLabel && (
-                                        <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 border border-blue-200/80 dark:border-blue-800/60 px-2 py-0.5 rounded-full leading-tight">
+                                        <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/40 border border-blue-200/80 dark:border-blue-800/60 px-1.5 py-0.5 rounded-full leading-tight">
                                             <Shield className="w-2.5 h-2.5" />
                                             <span>{accessLabel}</span>
                                         </span>
@@ -445,17 +464,17 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
                         </div>
                         
                         {/* Desktop Segmented Navigation Bar */}
-                        <nav className="hidden lg:flex items-center justify-center flex-1 px-3">
-                            <ul className="list-none m-0 p-1 flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 shadow-inner">
+                        <nav className="hidden lg:flex items-center justify-center flex-1 px-1.5 xl:px-3 min-w-0">
+                            <ul className="list-none m-0 p-1 flex items-center gap-0.5 xl:gap-1 bg-slate-100/90 dark:bg-slate-800/80 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 shadow-inner">
                                 {renderNavItems(false)}
                             </ul>
                         </nav>
 
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 ml-auto">
                             {onOpenInstallModal && !isInstalled && (
                                 <button
                                     onClick={onOpenInstallModal}
-                                    className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white text-xs font-bold shadow-sm transition-all cursor-pointer shrink-0"
+                                    className="hidden 2xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white text-xs font-bold shadow-sm transition-all cursor-pointer shrink-0"
                                     title="Descargar / Instalar aplicación para Android y iPhone"
                                 >
                                     <Download className="w-3.5 h-3.5" />
@@ -469,15 +488,20 @@ const Header: React.FC<HeaderProps> = ({ navItems, activeTab, setActiveTab, them
                             <div className="lg:hidden shrink-0">
                                 <button
                                     type="button"
-                                    className="action-button app-nav__mobile-toggle p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 active:scale-95 transition-all text-slate-700 dark:text-slate-200 flex items-center justify-center"
-                                    aria-label="Toggle menu"
+                                    className="action-button app-nav__mobile-toggle text-slate-800 dark:text-slate-100 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 active:scale-95 transition-transform border border-slate-300 dark:border-slate-600 shadow-xs flex items-center justify-center cursor-pointer"
+                                    aria-label="Abrir menú de navegación"
                                     aria-expanded={isMobileMenuOpen}
                                     onClick={() => setMobileMenuOpen(!isMobileMenuOpen)}
+                                    style={{
+                                        backgroundColor: 'var(--card-bg-color)',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '8px'
+                                    }}
                                 >
                                     {isMobileMenuOpen ? (
-                                        <X className="w-5 h-5 text-red-500 dark:text-red-400" />
+                                        <X className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 dark:text-rose-400" />
                                     ) : (
-                                        <Menu className="w-5 h-5 text-slate-700 dark:text-slate-200" />
+                                        <Menu className="w-4 h-4 sm:w-5 sm:h-5 text-slate-800 dark:text-slate-100" />
                                     )}
                                 </button>
                             </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchAllMinistryReports } from '../lib/supabasePagination';
-import { cleanNotes, isReportAuxiliar } from './congregation/utils';
+import { cleanNotes, isReportAuxiliar, calculateDefaultServiceYear } from './congregation/utils';
 import { 
   Users, 
   Calendar, 
@@ -40,14 +40,14 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
     
     // Card Selection
     const [selectedPublisher, setSelectedPublisher] = useState<string>('');
-    const [selectedServiceYear, setSelectedServiceYear] = useState<number>(new Date().getFullYear());
+    const [selectedServiceYear, setSelectedServiceYear] = useState<number>(() => calculateDefaultServiceYear());
     const [isCardModalOpen, setIsCardModalOpen] = useState(false);
     const cardRef = useRef<HTMLDivElement>(null);
     const [serviceYears, setServiceYears] = useState<number[]>([]);
 
     useEffect(() => {
-        const currentYear = new Date().getFullYear();
-        setServiceYears([currentYear + 1, currentYear, currentYear - 1, currentYear - 2]);
+        const baseYear = calculateDefaultServiceYear();
+        setServiceYears([baseYear + 1, baseYear, baseYear - 1, baseYear - 2]);
     }, []);
 
     const fetchAllData = async () => {
@@ -93,15 +93,20 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
             setGlobalMembers(filteredMembs);
 
             // 5. Fetch Service Month Reports
-            const currentDate = new Date();
-            const curM = currentDate.getMonth() + 1;
-            const curY = currentDate.getFullYear();
-            const serviceYear = curM >= 9 ? curY + 1 : curY;
-
+            const serviceYear = calculateDefaultServiceYear();
             const startMonth = `${serviceYear - 1}-09`;
             const endMonth = `${serviceYear}-08`;
 
-            const reps = await fetchAllMinistryReports(congregationId, startMonth, endMonth);
+            let reps = await fetchAllMinistryReports(congregationId, startMonth, endMonth);
+            if ((!reps || reps.length === 0) && serviceYear > 2020) {
+                const prevYear = serviceYear - 1;
+                const prevStart = `${prevYear - 1}-09`;
+                const prevEnd = `${prevYear}-08`;
+                const prevReps = await fetchAllMinistryReports(congregationId, prevStart, prevEnd);
+                if (prevReps && prevReps.length > 0) {
+                    reps = prevReps;
+                }
+            }
             setServiceYearReports(reps || []);
 
             // Automatically select first publisher for the Card View if available
@@ -132,11 +137,11 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
 
         const monthlyGoal = isSpecialPioneer ? 130 : 50;
 
-        // Current service year boundaries
+        // Service year boundaries
         const currentDate = new Date();
         const curM = currentDate.getMonth() + 1;
         const curY = currentDate.getFullYear();
-        const serviceYear = curM >= 9 ? curY + 1 : curY;
+        const serviceYear = selectedServiceYear;
 
         let startYm = '';
         if (startMonthRaw) {

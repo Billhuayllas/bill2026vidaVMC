@@ -461,49 +461,81 @@ const ConfiguracionAcceso: React.FC<ConfiguracionAccesoProps> = ({ onSimulate, i
         if (!currentCongregation || isReadOnly) return;
         setLoadingSettings(true);
         
-        let newSettings = { ...currentCongregation.settings };
-        if (roomsMonth) {
-            newSettings.enabled_rooms_per_month = {
-                ...(newSettings.enabled_rooms_per_month || {}),
-                [roomsMonth]: enabledRooms
-            };
-        } else {
-            newSettings.enabled_rooms = enabledRooms;
-        }
+        try {
+            const { data } = await supabase.from('congregations')
+                .select('settings')
+                .eq('id', currentCongregation.id)
+                .single();
 
-        const { error } = await supabase.from('congregations')
-            .update({ settings: newSettings })
-            .eq('id', currentCongregation.id);
-        
-        if (!error) {
-            setStatusMessage({ text: 'Configuración de salas guardada', type: 'success' });
-            await refreshCongregations();
+            const baseSettings = data?.settings || currentCongregation.settings || {};
+            let newSettings = { ...baseSettings };
+            if (roomsMonth) {
+                newSettings.enabled_rooms_per_month = {
+                    ...(newSettings.enabled_rooms_per_month || {}),
+                    [roomsMonth]: enabledRooms
+                };
+            } else {
+                newSettings.enabled_rooms = enabledRooms;
+            }
+
+            // Ensure attendance is preserved
+            if (!newSettings.attendance && (baseSettings.attendance || currentCongregation.settings?.attendance)) {
+                newSettings.attendance = baseSettings.attendance || currentCongregation.settings?.attendance;
+            }
+
+            const { error } = await supabase.from('congregations')
+                .update({ settings: newSettings })
+                .eq('id', currentCongregation.id);
+            
+            if (!error) {
+                setStatusMessage({ text: 'Configuración de salas guardada', type: 'success' });
+                await refreshCongregations();
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setLoadingSettings(false);
+            setTimeout(() => setStatusMessage(null), 3000);
         }
-        setLoadingSettings(false);
-        setTimeout(() => setStatusMessage(null), 3000);
     };
 
     const saveAttendanceAlarmSettings = async () => {
         if (!currentCongregation || isReadOnly) return;
         setLoadingAlarmSettings(true);
         
-        const newSettings = {
-            ...currentCongregation.settings,
-            attendance_alarms: attendanceAlarms
-        };
+        try {
+            const { data } = await supabase.from('congregations')
+                .select('settings')
+                .eq('id', currentCongregation.id)
+                .single();
 
-        const { error } = await supabase.from('congregations')
-            .update({ settings: newSettings })
-            .eq('id', currentCongregation.id);
-        
-        if (!error) {
-            setStatusMessage({ text: 'Configuración de alarmas de asistencia guardada correctamente', type: 'success' });
-            await refreshCongregations();
-        } else {
-            setStatusMessage({ text: `Error: ${error.message}`, type: 'error' });
+            const baseSettings = data?.settings || currentCongregation.settings || {};
+            const newSettings = {
+                ...baseSettings,
+                attendance_alarms: attendanceAlarms
+            };
+
+            // Ensure attendance is preserved
+            if (!newSettings.attendance && (baseSettings.attendance || currentCongregation.settings?.attendance)) {
+                newSettings.attendance = baseSettings.attendance || currentCongregation.settings?.attendance;
+            }
+
+            const { error } = await supabase.from('congregations')
+                .update({ settings: newSettings })
+                .eq('id', currentCongregation.id);
+            
+            if (!error) {
+                setStatusMessage({ text: 'Configuración de alarmas de asistencia guardada correctamente', type: 'success' });
+                await refreshCongregations();
+            } else {
+                setStatusMessage({ text: `Error: ${error.message}`, type: 'error' });
+            }
+        } catch (e: any) {
+            setStatusMessage({ text: `Error: ${e?.message || 'Desconocido'}`, type: 'error' });
+        } finally {
+            setLoadingAlarmSettings(false);
+            setTimeout(() => setStatusMessage(null), 3500);
         }
-        setLoadingAlarmSettings(false);
-        setTimeout(() => setStatusMessage(null), 3500);
     };
 
     const handleTestClick = (config: AccessConfig) => {

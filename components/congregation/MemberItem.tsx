@@ -1,7 +1,14 @@
-
 import React from 'react';
 import { GroupMember, MinistryReport } from './types';
-import { getAvatarColor } from './utils';
+import { isPioneerRole, getAvatarColor, isReportAuxiliar } from './utils';
+import { 
+    CheckCircle2, 
+    Clock, 
+    AlertTriangle, 
+    ChevronRight, 
+    BookOpen, 
+    XCircle
+} from 'lucide-react';
 
 interface MemberItemProps {
     member: GroupMember;
@@ -12,114 +19,166 @@ interface MemberItemProps {
 const MemberItem: React.FC<MemberItemProps> = ({ member, report, onClick }) => {
     const hasReport = report !== undefined;
     const name = member.publicador_nombre || 'Desconocido';
+    const initial = name.trim().charAt(0).toUpperCase() || '?';
     
+    const isAuxiliar = isReportAuxiliar(report) || (member.rol || '').includes('Precursor Auxiliar');
+    const isRegularOrSpecialPioneer = (member.rol || '').includes('Precursor Regular') || (member.rol || '').includes('Precursor Especial');
+    const isPioneer = isPioneerRole(member.rol) || isAuxiliar;
+
     // Role Badges
-    const getRoleBadge = () => {
+    const getRoleBadges = () => {
         const badges: React.ReactNode[] = [];
         const rolStr = member.rol || '';
         
         if (rolStr.includes('Anciano')) {
-            badges.push(<span key="anciano" style={{fontSize:'0.65rem', padding:'2px 6px', borderRadius:'4px', backgroundColor:'#eff6ff', color:'#1d4ed8', border: '1px solid #bfdbfe', fontWeight:'600'}}>Anciano</span>);
+            badges.push(
+                <span key="anciano" className="px-1 py-0.2 rounded text-[9.5px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60">
+                    Anciano
+                </span>
+            );
         }
         if (rolStr.includes('Siervo ministerial')) {
-            badges.push(<span key="sm" style={{fontSize:'0.65rem', padding:'2px 6px', borderRadius:'4px', backgroundColor:'#f0fdf4', color:'#16a34a', border: '1px solid #bbf7d0', fontWeight:'600'}}>Siervo M.</span>);
+            badges.push(
+                <span key="sm" className="px-1 py-0.2 rounded text-[9.5px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                    Siervo M.
+                </span>
+            );
         }
         if (rolStr.includes('Precursor Regular')) {
-            badges.push(<span key="pr" style={{fontSize:'0.65rem', padding:'2px 6px', borderRadius:'4px', backgroundColor:'#edf2f7', color:'#4b5563', border: '1px solid #cbd5e1', fontWeight:'600'}}>PR</span>);
+            badges.push(
+                <span key="pr" className="px-1 py-0.2 rounded text-[9.5px] font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                    PR
+                </span>
+            );
         }
-        if (rolStr.includes('Precursor Auxiliar')) {
-            badges.push(<span key="pa" style={{fontSize:'0.65rem', padding:'2px 6px', borderRadius:'4px', backgroundColor:'#edf2f7', color:'#4b5563', border: '1px solid #cbd5e1', fontWeight:'600'}}>PA</span>);
+        if (isAuxiliar) {
+            badges.push(
+                <span key="pa" className="px-1 py-0.2 rounded text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60" title="Precursor Auxiliar este mes">
+                    PA
+                </span>
+            );
         }
         if (rolStr.includes('Precursor Especial')) {
-            badges.push(<span key="pe" style={{fontSize:'0.65rem', padding:'2px 6px', borderRadius:'4px', backgroundColor:'#edf2f7', color:'#4b5563', border: '1px solid #cbd5e1', fontWeight:'600'}}>PE</span>);
+            badges.push(
+                <span key="pe" className="px-1 py-0.2 rounded text-[9.5px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
+                    PE
+                </span>
+            );
         }
         
-        // Extract custom concepts to render as custom badges!
+        // Custom concepts
         const standardParts = ['Anciano', 'Siervo ministerial', 'Precursor Especial', 'Precursor Regular', 'Precursor Auxiliar', 'Misionero', 'Publicador', 'Ninguno'];
         const customParts = rolStr.split(',').map(p => p.trim()).filter(p => p && !standardParts.includes(p));
         
         customParts.forEach((part, index) => {
             badges.push(
-                <span key={`custom-${index}`} style={{fontSize:'0.65rem', padding:'2px 6px', borderRadius:'4px', backgroundColor:'#faf5ff', color:'#a855f7', border: '1px solid #e9d5ff', fontWeight:'600'}}>
+                <span key={`custom-${index}`} className="px-1 py-0.2 rounded text-[9.5px] font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60">
                     {part}
                 </span>
             );
         });
 
         if (badges.length === 0) return null;
-        return <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' }}>{badges}</div>;
+        return <div className="flex gap-1 flex-wrap items-center">{badges}</div>;
     };
 
     // Total Hours Calculation
     const totalHours = report ? (Number(report.horas || 0) + Number(report.horas_especiales || 0)) : 0;
-    const hasActivity = report && (totalHours > 0 || (report.estudios && Number(report.estudios) > 0));
+    
+    // Pioneer missing hours warning (only for regular and special pioneers; auxiliary pioneers can be enrolled in advance for future months without hours)
+    const isPioneerMissingHours = isRegularOrSpecialPioneer && (!report || report.participo === false || totalHours < 1);
 
     return (
         <div 
             onClick={onClick} 
-            className="group"
-            style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                padding: '16px 20px', 
-                borderBottom: '1px solid var(--border-color)', 
-                cursor: 'pointer', 
-                backgroundColor: 'var(--card-bg-color)', 
-                transition: 'all 0.2s',
-            }}
-            onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--light-gray)'}
-            onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'var(--card-bg-color)'}
+            className={`group px-2.5 sm:px-3.5 py-1.5 sm:py-2 border-b border-slate-100 dark:border-slate-800 hover:bg-blue-50/50 dark:hover:bg-slate-800/60 cursor-pointer transition-all duration-150 flex items-center justify-between gap-2.5 ${
+                isPioneerMissingHours ? 'bg-amber-50/30 dark:bg-amber-950/15' : ''
+            }`}
         >
-            <div style={{ 
-                width: '40px', height: '40px', borderRadius: '50%', 
-                backgroundColor: 'var(--bg-color)', 
-                color: 'var(--text-color)', 
-                display: 'flex', alignItems: 'center', justifyContent: 'center', 
-                fontWeight: '600', fontSize: '0.9rem', marginRight: '16px',
-                border: '1px solid var(--border-color)',
-                boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)'
-            }}>
-                {name.charAt(0)}
-            </div>
-            
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ fontWeight: '600', color: 'var(--text-color)', fontSize: '0.95rem', display:'flex', alignItems:'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <span>{name}</span>
-                    {getRoleBadge()}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                {/* Avatar with initial */}
+                <div 
+                    style={{ backgroundColor: getAvatarColor(name) }}
+                    className="w-7 h-7 sm:w-7.5 sm:h-7.5 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-2xs"
+                >
+                    {initial}
                 </div>
                 
-                {hasReport ? (
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', color: 'var(--text-color-light)', fontWeight: '500' }}>
-                        <i className="fas fa-check" style={{ color: '#10b981' }}></i> Entregado
-                    </span>
-                    {report.participo === false ? (
-                        <span style={{ fontSize: '0.75rem', color: '#ef4444', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#ef4444' }}></span>
-                            No participó
+                {/* Member Info & Badges */}
+                <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-800 dark:text-slate-100 text-xs sm:text-[13px] truncate">
+                            {name}
                         </span>
-                    ) : (hasActivity || (report.estudios && Number(report.estudios) > 0) || !hasActivity) && (
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-color-light)', fontWeight: '400', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: 'var(--border-color)' }}></span>
-                            {hasActivity ? `${totalHours} hrs` : 'Participó'} 
-                            {(hasActivity && report.estudios && Number(report.estudios) > 0) ? ' • ' : ''}
-                            {report.estudios && Number(report.estudios) > 0 ? `${report.estudios} curs.` : ''}
-                        </span>
-                    )}
+                        {getRoleBadges()}
+                        {isPioneerMissingHours && (
+                            <span 
+                                className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9.5px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700/60"
+                                title="Un precursor debe informar al menos 1 hora."
+                            >
+                                <AlertTriangle className="w-2.5 h-2.5 text-amber-500" />
+                                <span>Mín. 1h</span>
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Report Status Detail */}
+                    <div className="flex items-center gap-1.5 flex-wrap text-[10.5px]">
+                        {hasReport ? (
+                            <>
+                                {report.participo === false ? (
+                                    <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold">
+                                        <XCircle className="w-3 h-3 text-rose-500" />
+                                        <span>{isPioneer ? 'No participó (0 hrs)' : 'No participó'}</span>
+                                    </span>
+                                ) : isRegularOrSpecialPioneer && totalHours === 0 ? (
+                                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/30 px-1 py-0.2 rounded border border-amber-200 dark:border-amber-800/60">
+                                        <AlertTriangle className="w-2.5 h-2.5 text-amber-500" />
+                                        <span>0 hrs</span>
+                                    </span>
+                                ) : isAuxiliar && totalHours === 0 ? (
+                                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800/60">
+                                        <CheckCircle2 className="w-2.5 h-2.5 text-amber-500" />
+                                        <span>Auxiliar inscrito</span>
+                                    </span>
+                                ) : (
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-semibold">
+                                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                                            <span>Entregado</span>
+                                        </span>
+                                        <div className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
+                                            {totalHours > 0 ? (
+                                                <span className="font-bold">{totalHours}h</span>
+                                            ) : (
+                                                <span>Participó</span>
+                                            )}
+                                            {report.estudios && Number(report.estudios) > 0 && (
+                                                <>
+                                                    <span className="text-slate-300 dark:text-slate-600">•</span>
+                                                    <span className="inline-flex items-center gap-0.5 text-slate-600 dark:text-slate-300">
+                                                        <BookOpen className="w-2.5 h-2.5 text-indigo-500" />
+                                                        <span>{report.estudios} curs.</span>
+                                                    </span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        ) : (
+                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                                <Clock className="w-2.5 h-2.5 text-amber-500" />
+                                <span>Pendiente</span>
+                            </span>
+                        )}
+                    </div>
                 </div>
-                ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', color: 'var(--text-color-light)', fontWeight: '500' }}>
-                        <i className="far fa-clock" style={{ color: '#f59e0b' }}></i> Pendiente
-                    </span>
-                </div>
-                )}
             </div>
-            
-            <div style={{ 
-                color: 'var(--text-color-light)', transition: 'all 0.2s', marginLeft: '10px', opacity: 0.4
-            }} className="group-hover:opacity-100 group-hover:translate-x-1">
-                <i className="fas fa-chevron-right" style={{ fontSize: '0.9rem' }}></i>
+
+            {/* Right arrow for editing */}
+            <div className="text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all shrink-0">
+                <ChevronRight className="w-3.5 h-3.5" />
             </div>
         </div>
     );

@@ -138,9 +138,21 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
             const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
             setInicioPrecursorMes(ym);
         }
-        handleRoleUpdate(val, appointment, isMisionero, customConcepts);
+        const updatedRol = handleRoleUpdate(val, appointment, isMisionero, customConcepts);
         if (val.includes('Precursor') && didPreach) {
             setDidPreach(true);
+        }
+        if (val === 'Precursor Auxiliar') {
+            onReportChange(pName, 'participo', true);
+            setDidPreach(true);
+            const currentNotes = reportEntry?.notas || '';
+            let newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
+            newNotes = `${newNotes} {{precursor_auxiliar:true}} {{rol:${updatedRol}}}`.trim();
+            onReportChange(pName, 'notas', newNotes);
+        } else if (pioneerRole === 'Precursor Auxiliar' && val === 'Publicador') {
+            const currentNotes = reportEntry?.notas || '';
+            const newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
+            onReportChange(pName, 'notas', newNotes);
         }
     };
 
@@ -264,7 +276,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
 
     const isPrecursor = pioneerRole.includes('Precursor');
     const isPrecursorAuxiliar = pioneerRole === 'Precursor Auxiliar';
-    const isPioneerWithoutHours = isPrecursor && didPreach && totalHours < 1;
+    const isPioneerWithoutHours = isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1;
 
     const [showPioneerValidationModal, setShowPioneerValidationModal] = useState(false);
     const [showSinHorasConfirmModal, setShowSinHorasConfirmModal] = useState(false);
@@ -278,7 +290,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
         setDidPreach(true);
 
         const rawNotes = reportEntry?.notas || '';
-        let updatedNotes = rawNotes.replace(/\{\{rol:.*?\}\}/g, '').trim();
+        let updatedNotes = rawNotes.replace(/\{\{rol:.*?\}\}/g, '').replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
         updatedNotes = `${updatedNotes} {{rol:${finalRol}}}`.trim();
         onReportChange(pName, 'notas', updatedNotes);
     };
@@ -293,7 +305,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
         setDidPreach(true);
 
         const rawNotes = reportEntry?.notas || '';
-        let updatedNotes = rawNotes.replace(/\{\{rol:.*?\}\}/g, '').trim();
+        let updatedNotes = rawNotes.replace(/\{\{rol:.*?\}\}/g, '').replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
         updatedNotes = `${updatedNotes} {{rol:${finalRol}}}`.trim();
         onReportChange(pName, 'notas', updatedNotes);
 
@@ -318,7 +330,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
 
     const handleSinHorasClick = () => {
         if (isReportReadOnly) return;
-        if (isPrecursor) {
+        if (isPrecursor && !isPrecursorAuxiliar) {
             setShowSinHorasConfirmModal(true);
         } else {
             onReportChange(pName, 'horas', '');
@@ -334,10 +346,20 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
             return;
         }
 
-        // Validation: Precursor Auxiliar (and other precursors) must have at least 1 hour if participated
-        if (isPrecursor && didPreach && totalHours < 1) {
+        // Validation: Only regular or special pioneers are flagged if they have 0 hours. Precursor Auxiliar can be assigned for future/current months freely without requiring hours.
+        if (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) {
             setShowPioneerValidationModal(true);
             return;
+        }
+
+        if (isPrecursorAuxiliar) {
+            const currentNotes = reportEntry?.notas || '';
+            const finalRol = handleRoleUpdate('Precursor Auxiliar', appointment, isMisionero, customConcepts);
+            let updatedNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
+            updatedNotes = `${updatedNotes} {{precursor_auxiliar:true}} {{rol:${finalRol}}}`.trim();
+            onReportChange(pName, 'notas', updatedNotes);
+            onReportChange(pName, 'participo', true);
+            setDidPreach(true);
         }
 
         if (onUpdatePublisherDetails) {
@@ -399,7 +421,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                         </button>
                                         
                                         <button onClick={() => {
-                                            if (isPrecursor) {
+                                            if (isPrecursor && !isPrecursorAuxiliar) {
                                                 setShowSinHorasConfirmModal(true);
                                             } else {
                                                 setWizardStep('studies');
@@ -407,9 +429,11 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                         }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '15px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', textAlign: 'left', cursor: 'pointer' }}>
                                             <i className="fas fa-check-circle" style={{ fontSize: '1.4rem', color: '#10b981' }}></i>
                                             <div>
-                                                <div style={{ fontWeight: 'bold', color: 'var(--text-color)' }}>Participó (Sin horas)</div>
+                                                <div style={{ fontWeight: 'bold', color: 'var(--text-color)' }}>
+                                                    {isPrecursorAuxiliar ? 'Auxiliar (Sin horas obligatorias)' : 'Participó (Sin horas)'}
+                                                </div>
                                                 <div style={{ fontSize: '0.8rem', color: 'var(--text-color-light)' }}>
-                                                    {isPrecursor ? 'Solo publicadores (requiere cambiar estado)' : 'Informa participación y cursos bíblicos'}
+                                                    {isPrecursor && !isPrecursorAuxiliar ? 'Solo publicadores (requiere cambiar estado)' : isPrecursorAuxiliar ? 'Inscrito como auxiliar para mes actual o futuro (sin horas obligatorias)' : 'Informa participación y cursos bíblicos'}
                                                 </div>
                                             </div>
                                         </button>
@@ -484,7 +508,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                         </div>
                                         
                                         <button onClick={() => {
-                                            if (isPrecursor) {
+                                            if (isPrecursor && !isPrecursorAuxiliar) {
                                                 setShowPioneerValidationModal(true);
                                                 return;
                                             }
@@ -538,7 +562,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                         
                                         <button onClick={() => {
                                             const totalWizardHours = Number(wizardHours || 0) + (showSpecialHours ? Number(wizardSpecialHours || 0) : 0);
-                                            if (isPrecursor && totalWizardHours < 1) {
+                                            if (isPrecursor && !isPrecursorAuxiliar && totalWizardHours < 1) {
                                                 setShowPioneerValidationModal(true);
                                                 return;
                                             }
@@ -615,8 +639,8 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                 color: '#92400e',
                                 lineHeight: '1.45'
                             }}>
-                                <div style={{ fontWeight: '700', marginBottom: '3px' }}>Regla de informe:</div>
-                                Un precursor auxiliar debe si o si tener más de 0 horas (al menos 1 hr). Si no puso horas y solo participó, no se puede guardar sin antes cambiar su estado a <strong>Publicador</strong> (los publicadores sí pueden poner si predicaron sin horas).
+                                <div style={{ fontWeight: '700', marginBottom: '3px' }}>Regla de informe de precursores:</div>
+                                Los precursores regulares y especiales deben informar como mínimo 1 hora de servicio al mes. Si este mes no tuvo horas (0 hrs) o solo participó sin horas, debe cambiarse su rol a <strong>Publicador</strong> (los precursores auxiliares sí pueden programarse con anticipación para meses actuales o futuros sin horas previas obligatorias).
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '2px' }}>
@@ -802,7 +826,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                     justifyContent: 'space-between', 
                     alignItems: 'center', 
                     flexShrink: 0,
-                    fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif'
+                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif"
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                         <div style={{ 
@@ -847,6 +871,90 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                     <option value="Precursor Regular">Precursor Regular</option>
                                     <option value="Precursor Especial">Precursor Especial</option>
                                 </select>
+
+                                {!isReadOnly && pioneerRole !== 'Precursor Auxiliar' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setPioneerRole('Precursor Auxiliar');
+                                            const updatedRol = handleRoleUpdate('Precursor Auxiliar', appointment, isMisionero, customConcepts);
+                                            onReportChange(pName, 'participo', true);
+                                            setDidPreach(true);
+                                            const currentNotes = reportEntry?.notas || '';
+                                            let newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').replace(/\{\{rol:.*?\}\}/g, '').trim();
+                                            newNotes = `${newNotes} {{precursor_auxiliar:true}} {{rol:${updatedRol}}}`.trim();
+                                            onReportChange(pName, 'notas', newNotes);
+                                        }}
+                                        style={{
+                                            fontSize: '0.72rem',
+                                            padding: '3px 8px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #fde68a',
+                                            backgroundColor: '#fffbeb',
+                                            color: '#b45309',
+                                            fontWeight: '700',
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '4px',
+                                            boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
+                                        }}
+                                        title="Poner como Precursor Auxiliar para este mes o meses futuros (fácil y sin requisito de horas)"
+                                    >
+                                        <span>⭐ + Auxiliar</span>
+                                    </button>
+                                )}
+
+                                {!isReadOnly && pioneerRole !== 'Publicador' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setPioneerRole('Publicador');
+                                            const updatedRol = handleRoleUpdate('Publicador', appointment, isMisionero, customConcepts);
+                                            const currentNotes = reportEntry?.notas || '';
+                                            let newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').replace(/\{\{rol:.*?\}\}/g, '').trim();
+                                            newNotes = `${newNotes} {{rol:${updatedRol}}}`.trim();
+                                            onReportChange(pName, 'notas', newNotes);
+                                        }}
+                                        style={{
+                                            fontSize: '0.72rem',
+                                            padding: '3px 8px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #cbd5e1',
+                                            backgroundColor: '#f1f5f9',
+                                            color: '#334155',
+                                            fontWeight: '700',
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '4px',
+                                            boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
+                                        }}
+                                        title="Pasar a Publicador regular"
+                                    >
+                                        <span>🔄 Pasar a Publicador</span>
+                                    </button>
+                                )}
+
+                                {!isReadOnly && pioneerRole === 'Precursor Auxiliar' && (
+                                    <span 
+                                        style={{
+                                            fontSize: '0.72rem',
+                                            padding: '2px 8px',
+                                            borderRadius: '8px',
+                                            backgroundColor: '#fef3c7',
+                                            color: '#92400e',
+                                            fontWeight: '800',
+                                            border: '1px solid #fcd34d',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '4px'
+                                        }}
+                                        title="Precursor Auxiliar activo este mes (sin requisito previo de horas)"
+                                    >
+                                        <span>⭐ Auxiliar Activo</span>
+                                    </span>
+                                )}
 
                                 {/* Privileges Checkboxes */}
                                 <label style={{ 
@@ -977,7 +1085,7 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                     </button>
                 </div>
 
-                <div style={{ padding: '16px 20px', overflowY: 'auto', backgroundColor: 'var(--bg-color)', fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif' }}>
+                <div style={{ padding: '16px 20px', overflowY: 'auto', backgroundColor: 'var(--bg-color)', fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif" }}>
                     {/* Informe */}
                     <div style={{ backgroundColor: 'var(--card-bg-color)', padding: '18px 20px', borderRadius: '16px', marginBottom: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--border-color)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', paddingBottom:'10px', borderBottom:'1px solid var(--border-color)' }}>
@@ -1017,6 +1125,44 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                         </div>
                         {hasReport ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', animation: 'fadeIn 0.3s ease-in' }}>
+                                {isPrecursor && !isPrecursorAuxiliar && totalHours < 1 && (
+                                    <div style={{
+                                        backgroundColor: '#fffbeb',
+                                        border: '1px solid #fde68a',
+                                        borderRadius: '12px',
+                                        padding: '10px 14px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        fontSize: '0.82rem',
+                                        color: '#92400e',
+                                        lineHeight: '1.4'
+                                    }}>
+                                        <AlertTriangle size={18} color="#d97706" style={{ flexShrink: 0 }} />
+                                        <div>
+                                            <strong>Aviso de Precursor:</strong> Como {pioneerRole}, debe informar <strong>mínimo 1 hora</strong>. Si no predicó este mes o solo participó sin horas, debe cambiarse a <strong>Publicador</strong> para guardar.
+                                        </div>
+                                    </div>
+                                )}
+                                {isPrecursorAuxiliar && totalHours < 1 && (
+                                    <div style={{
+                                        backgroundColor: '#fef3c7',
+                                        border: '1px solid #fde68a',
+                                        borderRadius: '12px',
+                                        padding: '10px 14px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        fontSize: '0.82rem',
+                                        color: '#92400e',
+                                        lineHeight: '1.4'
+                                    }}>
+                                        <Sparkles size={18} color="#d97706" style={{ flexShrink: 0 }} />
+                                        <div>
+                                            <strong>Precursor Auxiliar:</strong> Registrado para este mes sin obligación de horas por adelantado (ideal para solicitudes de meses futuros). Las horas se pueden ingresar luego.
+                                        </div>
+                                    </div>
+                                )}
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-color-light)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Actividad del Mes</label>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1042,25 +1188,27 @@ const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDeta
                                             onClick={handleSinHorasClick}
                                             style={{ 
                                                 display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', 
-                                                backgroundColor: (!isPrecursor && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#dcfce7' : 'var(--bg-color)', 
-                                                border: (!isPrecursor && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '1.5px solid #10b981' : (isPrecursor && didPreach && totalHours < 1) ? '1.5px dashed #f59e0b' : '1px solid var(--border-color)', 
+                                                backgroundColor: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#dcfce7' : 'var(--bg-color)', 
+                                                border: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '1.5px solid #10b981' : (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) ? '1.5px dashed #f59e0b' : '1px solid var(--border-color)', 
                                                 borderRadius: '12px', cursor: isReportReadOnly ? 'default' : 'pointer', textAlign: 'left',
                                                 transition: 'all 0.15s',
-                                                color: (!isPrecursor && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : 'var(--text-color)'
+                                                color: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : 'var(--text-color)'
                                             }}
                                         >
-                                            <CheckCircle2 size={20} color={(!isPrecursor && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : (isPrecursor && didPreach && totalHours < 1) ? '#d97706' : '#94a3b8'} strokeWidth={2.2} />
+                                            <CheckCircle2 size={20} color={((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) ? '#d97706' : '#94a3b8'} strokeWidth={2.2} />
                                             <div style={{ flex: 1 }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                                    <div style={{ fontSize: '0.9rem', fontWeight: '700' }}>Participó (Sin horas)</div>
-                                                    {isPrecursor && (
+                                                    <div style={{ fontSize: '0.9rem', fontWeight: '700' }}>
+                                                        {isPrecursorAuxiliar ? 'Auxiliar (Sin horas aún)' : 'Participó (Sin horas)'}
+                                                    </div>
+                                                    {isPrecursor && !isPrecursorAuxiliar && (
                                                         <span style={{ fontSize: '0.68rem', backgroundColor: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: '999px', fontWeight: '700' }}>
                                                             Solo Publicadores
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div style={{ fontSize: '0.73rem', color: (!isPrecursor && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : 'var(--text-color-light)', opacity: 0.85 }}>
-                                                    {isPrecursor ? 'Precursor requiere horas. Clic para cambiar a Publicador.' : 'Informa participación y cursos bíblicos'}
+                                                <div style={{ fontSize: '0.73rem', color: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : 'var(--text-color-light)', opacity: 0.85 }}>
+                                                    {isPrecursorAuxiliar ? 'Válido para meses futuros o informes en curso.' : isPrecursor ? 'Precursor requiere horas. Clic para cambiar a Publicador.' : 'Informa participación y cursos bíblicos'}
                                                 </div>
                                             </div>
                                         </button>

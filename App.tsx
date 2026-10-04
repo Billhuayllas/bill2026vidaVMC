@@ -18,7 +18,7 @@ import Recordatorios from './components/Recordatorios';
 import SharedPublisherReport from './components/SharedPublisherReport';
 import ConfiguracionAcceso, { ALL_TABS } from './components/ConfiguracionAcceso'; 
 import { supabase } from './lib/supabase';
-import { CongregationProvider, useCongregation } from './lib/CongregationContext';
+import { CongregationProvider, useCongregation, Congregation } from './lib/CongregationContext';
 import { usePWAInstall } from './lib/usePWAInstall';
 import InstallAppModal from './components/InstallAppModal';
 import { VMCLogo } from './components/VMCLogo';
@@ -38,7 +38,7 @@ const CongregationSelector: React.FC<CongregationSelectorProps> = ({ onTokenSucc
     const [view, setView] = useState<'login' | 'admin_login' | 'admin_dashboard'>('login');
     
     // Data States
-    const [creatorCongregations, setCreatorCongregations] = useState<{id: number, name: string}[]>([]);
+    const [creatorCongregations, setCreatorCongregations] = useState<Congregation[]>([]);
     
     // Form States
     const [accessKeyInput, setAccessKeyInput] = useState('');
@@ -91,7 +91,7 @@ const CongregationSelector: React.FC<CongregationSelectorProps> = ({ onTokenSucc
     };
 
     const fetchCreatorList = async () => {
-        const { data, error } = await supabase.from('congregations').select('id, name').order('name');
+        const { data, error } = await supabase.from('congregations').select('id, name, settings').order('name');
         if (error) {
             alert('Error al cargar lista: ' + error.message);
         } else {
@@ -99,7 +99,7 @@ const CongregationSelector: React.FC<CongregationSelectorProps> = ({ onTokenSucc
         }
     };
 
-    const handleSelectCongregation = (c: {id: number, name: string}) => {
+    const handleSelectCongregation = (c: Congregation) => {
         // IMPORTANT: Clear any user token so next reload doesn't force user mode
         localStorage.removeItem('vmt_auto_token'); 
         onSetSuperAdmin(true); // User logged in via admin dashboard, IS super admin
@@ -331,7 +331,25 @@ const AppContent: React.FC = () => {
     }, [navItems]);
     // -------------------------------------
 
-    const [theme, setTheme] = useState<'light' | 'dark'>('light');
+    const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('vmt_theme');
+            if (saved === 'light' || saved === 'dark') return saved;
+            return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        return 'light';
+    });
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('vmt_theme', theme);
+            const isDark = theme === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            document.documentElement.classList.toggle('theme-dark', isDark);
+            document.body.classList.toggle('dark', isDark);
+            document.body.classList.toggle('theme-dark', isDark);
+        }
+    }, [theme]);
     const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>(() => {
         if (typeof window !== 'undefined') {
             const manual = sessionStorage.getItem('vmt_manual_view');
@@ -540,8 +558,13 @@ const AppContent: React.FC = () => {
             }
 
             // Theme and View Mode logic
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            setTheme(prefersDark ? 'dark' : 'light');
+            const savedTheme = typeof window !== 'undefined' ? localStorage.getItem('vmt_theme') : null;
+            if (savedTheme === 'light' || savedTheme === 'dark') {
+                setTheme(savedTheme);
+            } else {
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                setTheme(prefersDark ? 'dark' : 'light');
+            }
             
             // View Mode logic: respect manual session preference or current screen width
             const manualView = typeof window !== 'undefined' ? sessionStorage.getItem('vmt_manual_view') : null;
