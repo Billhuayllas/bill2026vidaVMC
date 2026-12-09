@@ -54,6 +54,21 @@ async function initTursoSchema(): Promise<boolean> {
                 updated_at TEXT
             );
         `);
+        await turso.execute(`
+            CREATE TABLE IF NOT EXISTS archivos_importantes (
+                id TEXT PRIMARY KEY,
+                congregation_id TEXT,
+                titulo TEXT,
+                categoria TEXT,
+                descripcion TEXT,
+                file_name TEXT,
+                mime_type TEXT,
+                file_size INTEGER,
+                file_data TEXT,
+                created_at TEXT,
+                updated_at TEXT
+            );
+        `);
         return true;
     } catch (err) {
         console.error("Error initializing Turso schema on server:", err);
@@ -196,6 +211,131 @@ app.post("/api/rol-grupos", async (req, res) => {
     } catch (error: any) {
         console.error("Server API save rol-grupos error:", error);
         res.status(500).json({ error: error.message || "Fallo en el servidor al guardar Rol de Grupos en Turso" });
+    }
+});
+
+// 6. Obtener lista de documentos (metadata sin el blob para carga rápida)
+app.get("/api/archivos/:congregationId", async (req, res) => {
+    try {
+        const { congregationId } = req.params;
+        const dbRes = await turso.execute({
+            sql: `SELECT id, congregation_id, titulo, categoria, descripcion, file_name, mime_type, file_size, created_at, updated_at
+                  FROM archivos_importantes
+                  WHERE congregation_id = ?
+                  ORDER BY created_at DESC`,
+            args: [String(congregationId)]
+        });
+        const mapped = dbRes.rows.map((row) => ({
+            id: String(row.id),
+            congregation_id: String(row.congregation_id),
+            titulo: String(row.titulo || ""),
+            categoria: String(row.categoria || "Otro"),
+            descripcion: String(row.descripcion || ""),
+            file_name: String(row.file_name || "archivo"),
+            mime_type: String(row.mime_type || "application/octet-stream"),
+            file_size: Number(row.file_size || 0),
+            created_at: String(row.created_at || ""),
+            updated_at: String(row.updated_at || ""),
+        }));
+        res.json(mapped);
+    } catch (error: any) {
+        console.error("Server API get archivos error:", error);
+        res.status(500).json({ error: error.message || "Error al obtener archivos de Turso" });
+    }
+});
+
+// 7. Obtener el contenido binario/base64 de un documento específico
+app.get("/api/archivos/file/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const dbRes = await turso.execute({
+            sql: `SELECT id, file_name, mime_type, file_data FROM archivos_importantes WHERE id = ?`,
+            args: [String(id)]
+        });
+        if (dbRes.rows.length === 0) {
+            res.status(404).json({ error: "Archivo no encontrado" });
+            return;
+        }
+        const row = dbRes.rows[0];
+        res.json({
+            id: String(row.id),
+            file_name: String(row.file_name || "archivo"),
+            mime_type: String(row.mime_type || "application/octet-stream"),
+            file_data: String(row.file_data || ""),
+        });
+    } catch (error: any) {
+        console.error("Server API get archivo content error:", error);
+        res.status(500).json({ error: error.message || "Error al descargar contenido del archivo" });
+    }
+});
+
+// 8. Subir / guardar documento importante
+app.post("/api/archivos", async (req, res) => {
+    try {
+        const { id, congregationId, titulo, categoria, descripcion, fileName, mimeType, fileSize, fileData, createdAt, updatedAt } = req.body;
+        if (!id || !congregationId || !titulo || !fileName || !fileData) {
+            res.status(400).json({ error: "Faltan campos obligatorios del documento" });
+            return;
+        }
+        const now = new Date().toISOString();
+        await turso.execute({
+            sql: `INSERT OR REPLACE INTO archivos_importantes
+                  (id, congregation_id, titulo, categoria, descripcion, file_name, mime_type, file_size, file_data, created_at, updated_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            args: [
+                String(id),
+                String(congregationId),
+                String(titulo),
+                String(categoria || "Otro"),
+                String(descripcion || ""),
+                String(fileName),
+                String(mimeType || "application/octet-stream"),
+                Number(fileSize || 0),
+                String(fileData),
+                String(createdAt || now),
+                String(updatedAt || now),
+            ]
+        });
+        res.json({ success: true });
+    } catch (error: any) {
+        console.error("Server API save archivo error:", error);
+        res.status(500).json({ error: error.message || "Error al guardar el documento en Turso" });
+    }
+});
+
+// 9. Actualizar metadata de un documento
+app.patch("/api/archivos/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { titulo, categoria, descripcion } = req.body;
+        if (!titulo) {
+            res.status(400).json({ error: "El título es obligatorio" });
+            return;
+        }
+        const updatedAt = new Date().toISOString();
+        await turso.execute({
+            sql: `UPDATE archivos_importantes SET titulo = ?, categoria = ?, descripcion = ?, updated_at = ? WHERE id = ?`,
+            args: [String(titulo), String(categoria || "Otro"), String(descripcion || ""), updatedAt, String(id)]
+        });
+        res.json({ success: true, updated_at: updatedAt });
+    } catch (error: any) {
+        console.error("Server API update archivo metadata error:", error);
+        res.status(500).json({ error: error.message || "Error al actualizar documento" });
+    }
+});
+
+// 10. Eliminar documento
+app.delete("/api/archivos/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        await turso.execute({
+            sql: `DELETE FROM archivos_importantes WHERE id = ?`,
+            args: [String(id)]
+        });
+        res.json({ success: true });
+    } catch (error: any) {
+        console.error("Server API delete archivo error:", error);
+        res.status(500).json({ error: error.message || "Error al eliminar el documento" });
     }
 });
 

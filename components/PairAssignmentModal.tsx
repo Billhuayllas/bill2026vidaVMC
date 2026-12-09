@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import CustomSelect from './CustomSelect';
+import { Users, X, ArrowUpDown, RotateCcw } from 'lucide-react';
 
 interface PairAssignmentModalProps {
     isOpen: boolean;
@@ -29,26 +30,47 @@ const PairAssignmentModal: React.FC<PairAssignmentModalProps> = ({
 
     if (!isOpen) return null;
 
+    const handleSwap = () => {
+        const temp = encargado;
+        setEncargado(ayudante);
+        setAyudante(temp);
+    };
+
+    const handleClear = () => {
+        setEncargado('');
+        setAyudante('');
+    };
+
     return (
-        <div style={{
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex',
-            justifyContent: 'center', alignItems: 'center', zIndex: 10000,
-            padding: '20px'
-        }} onClick={onClose}>
-            <div style={{
-                backgroundColor: 'white', borderRadius: '12px', padding: '24px',
-                width: '100%', maxWidth: '400px', boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-                display: 'flex', flexDirection: 'column', gap: '20px'
-            }} onClick={e => e.stopPropagation()}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#1e293b' }}>{title}</h3>
-                    <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#64748b' }}>&times;</button>
+        <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            onClick={onClose}
+        >
+            <div
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
+                onClick={e => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+            >
+                <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <Users className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <h3 className="m-0 text-base font-bold text-slate-900 dark:text-white truncate">{title}</h3>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        aria-label="Cerrar"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
                 </div>
                 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                <div className="p-5 space-y-4">
                     <div>
-                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: '#475569', fontSize: '0.9rem' }}>Encargado:</label>
+                        <label className="ds-label">Encargado</label>
                         <CustomSelect 
                             options={options} 
                             value={encargado} 
@@ -58,8 +80,32 @@ const PairAssignmentModal: React.FC<PairAssignmentModalProps> = ({
                             onParticipantUpdated={onParticipantUpdated}
                         />
                     </div>
+
+                    <div className="flex items-center justify-end gap-2">
+                        {(encargado || ayudante) && (
+                            <button
+                                type="button"
+                                onClick={handleSwap}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors cursor-pointer"
+                            >
+                                <ArrowUpDown className="w-3.5 h-3.5" />
+                                <span>Intercambiar roles</span>
+                            </button>
+                        )}
+                        {(encargado || ayudante) && (
+                            <button
+                                type="button"
+                                onClick={handleClear}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Limpiar</span>
+                            </button>
+                        )}
+                    </div>
+
                     <div>
-                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: 'bold', color: '#475569', fontSize: '0.9rem' }}>Ayudante:</label>
+                        <label className="ds-label">Ayudante</label>
                         <CustomSelect 
                             options={options} 
                             value={ayudante} 
@@ -71,19 +117,21 @@ const PairAssignmentModal: React.FC<PairAssignmentModalProps> = ({
                     </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
+                <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex gap-2.5">
                     <button 
+                        type="button"
                         onClick={onClose}
-                        style={{ flex: 1, padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', color: '#475569', fontWeight: 'bold', cursor: 'pointer' }}
+                        className="ds-btn-secondary flex-1 py-2.5 text-sm"
                     >
                         Cancelar
                     </button>
                     <button 
+                        type="button"
                         onClick={() => {
                             onSave(encargado, ayudante);
                             onClose();
                         }}
-                        style={{ flex: 1, padding: '10px', borderRadius: '8px', border: 'none', backgroundColor: '#3b82f6', color: 'white', fontWeight: 'bold', cursor: 'pointer' }}
+                        className="ds-btn-primary flex-1 py-2.5 text-sm"
                     >
                         Guardar
                     </button>

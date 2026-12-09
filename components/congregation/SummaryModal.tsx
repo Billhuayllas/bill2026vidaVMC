@@ -1,7 +1,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { GroupMember, ReportsMap, Publisher } from './types';
-import { BookOpen, Search, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Download, Loader2 } from 'lucide-react';
+import { BookOpen, Search, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Download, Loader2, X } from 'lucide-react';
 import { exportNoStudiesToPng } from './NoStudiesExport';
 import { isReportAuxiliar } from './utils';
 
@@ -193,94 +193,101 @@ const SummaryModal: React.FC<SummaryModalProps> = ({
 
     return (
         <div 
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[99999] flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
             onClick={onClose}
         >
             <div 
                 onClick={e => e.stopPropagation()} 
-                className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-2xl w-full max-w-[520px] max-h-[92vh] overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col"
+                className="ds-modal-card w-full max-w-[560px] max-h-[92vh] flex flex-col"
             >
                 {/* Header */}
-                <div className="bg-[#1e3a8a] dark:bg-slate-800/95 p-3.5 sm:p-4 text-white flex justify-between items-start border-b border-blue-900/30 dark:border-slate-700 shrink-0">
+                <div className="bg-slate-900 dark:bg-slate-950 px-4 py-3.5 text-white flex justify-between items-start border-b border-slate-800 shrink-0">
                     <div className="min-w-0 pr-2">
-                        <h2 className="m-0 text-base sm:text-lg font-extrabold truncate flex items-center gap-2">
-                            <span>Resumen Total</span>
+                        <h2 className="m-0 text-base sm:text-lg font-extrabold truncate">
+                            Resumen Total
                         </h2>
-                        <p className="m-0 text-xs sm:text-sm opacity-90 truncate mt-0.5">{groupName} • {month}</p>
+                        <p className="m-0 text-xs text-slate-300 truncate mt-0.5">{groupName} · {month}</p>
                     </div>
                     <button 
+                        type="button"
                         onClick={onClose} 
-                        className="bg-white/20 hover:bg-white/30 text-white w-7 h-7 rounded-full cursor-pointer flex items-center justify-center text-lg leading-none shrink-0 transition-colors"
+                        className="bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white w-8 h-8 rounded-lg cursor-pointer flex items-center justify-center shrink-0 transition-colors"
                         aria-label="Cerrar"
                     >
-                        &times;
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
 
                 {/* Body */}
-                <div className="p-3 sm:p-4 overflow-y-auto space-y-3.5 flex-1">
-                    {/* Category Activity Table */}
-                    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-slate-50/50 dark:bg-slate-800/30">
-                        <table className="w-full border-collapse text-xs sm:text-sm">
+                <div className="p-4 overflow-y-auto space-y-4 flex-1">
+                    {/* Fixed 4-Column Activity Table */}
+                    <div className="ds-table-wrap">
+                        <table className="ds-table-fixed text-xs sm:text-sm">
+                            <colgroup>
+                                <col style={{ width: '46%' }} />
+                                <col style={{ width: '18%' }} />
+                                <col style={{ width: '18%' }} />
+                                <col style={{ width: '18%' }} />
+                            </colgroup>
                             <thead>
-                                <tr className="bg-slate-100/80 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700">
-                                    <th className="text-left px-3 py-2 text-slate-600 dark:text-slate-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Categoría</th>
-                                    <th className="text-center px-2 py-2 text-slate-600 dark:text-slate-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Cant.</th>
-                                    <th className="text-center px-2 py-2 text-slate-600 dark:text-slate-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Horas</th>
-                                    <th className="text-center px-2 py-2 text-slate-600 dark:text-slate-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider">Est.</th>
+                                <tr>
+                                    <th className="ds-th text-left">Categoría</th>
+                                    <th className="ds-th text-right">Cant.</th>
+                                    <th className="ds-th text-right">Horas</th>
+                                    <th className="ds-th text-right">Est.</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
                                 {summary.rows.map(([role, stats]) => (
                                     <tr key={role} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                        <td className="px-3 py-2 font-semibold" style={{ color: stats.color }}>{role}</td>
-                                        <td className="text-center px-2 py-2 font-bold text-slate-900 dark:text-white">{stats.count}</td>
-                                        <td className="text-center px-2 py-2 font-bold text-slate-900 dark:text-white">{stats.hours.toLocaleString()}</td>
-                                        <td className="text-center px-2 py-2 font-bold text-slate-900 dark:text-white">{stats.studies}</td>
+                                        <td className="ds-td font-bold truncate" style={{ color: stats.color }}>{role}</td>
+                                        <td className="ds-td text-right font-bold font-mono tabular-nums text-slate-900 dark:text-white">{stats.count}</td>
+                                        <td className="ds-td text-right font-bold font-mono tabular-nums text-slate-900 dark:text-white">{stats.hours.toLocaleString()}</td>
+                                        <td className="ds-td text-right font-bold font-mono tabular-nums text-blue-700 dark:text-blue-300">{stats.studies}</td>
                                     </tr>
                                 ))}
                                 
                                 {/* Totals Row */}
-                                <tr className="border-t-2 border-slate-300 dark:border-slate-700 bg-blue-50/80 dark:bg-blue-950/50 font-black">
-                                    <td className="px-3 py-2.5 font-black text-xs sm:text-sm text-slate-900 dark:text-white">TOTALES</td>
-                                    <td className="text-center px-2 py-2.5 font-black text-xs sm:text-sm text-slate-900 dark:text-white">{summary.totals.count}</td>
-                                    <td className="text-center px-2 py-2.5 font-black text-xs sm:text-sm text-blue-600 dark:text-blue-400">{summary.totals.hours.toLocaleString()}</td>
-                                    <td className="text-center px-2 py-2.5 font-black text-xs sm:text-sm text-purple-600 dark:text-purple-400">{summary.totals.studies}</td>
+                                <tr className="bg-slate-900 dark:bg-slate-950 text-white font-extrabold border-t-2 border-slate-700">
+                                    <td className="ds-td font-extrabold text-xs sm:text-sm text-white border-slate-800">TOTALES</td>
+                                    <td className="ds-td text-right font-extrabold font-mono tabular-nums text-xs sm:text-sm text-white border-slate-800">{summary.totals.count}</td>
+                                    <td className="ds-td text-right font-extrabold font-mono tabular-nums text-xs sm:text-sm text-amber-300 border-slate-800">{summary.totals.hours.toLocaleString()}</td>
+                                    <td className="ds-td text-right font-extrabold font-mono tabular-nums text-xs sm:text-sm text-blue-300 border-slate-800">{summary.totals.studies}</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
 
                     {/* Section: Publishers without Bible Studies */}
-                    <div className="rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/40 dark:bg-purple-950/20 overflow-hidden shadow-xs">
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 overflow-hidden">
                         {/* Header & Toggle */}
                         <div 
                             onClick={() => setShowNoStudiesList(prev => !prev)}
-                            className="p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-purple-100/40 dark:hover:bg-purple-900/30 transition-colors select-none"
+                            className="p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors select-none"
                         >
-                            <div className="flex items-center gap-2 min-w-0">
-                                <div className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-900/70 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-blue-300 flex items-center justify-center shrink-0">
                                     <BookOpen className="w-4 h-4" />
                                 </div>
                                 <div className="min-w-0">
-                                    <div className="text-xs sm:text-sm font-extrabold text-purple-950 dark:text-purple-200 flex items-center gap-1.5 flex-wrap">
+                                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                                         <span>Sin Estudios Bíblicos</span>
-                                        <span className="bg-purple-200/80 dark:bg-purple-900/80 text-purple-800 dark:text-purple-200 text-[11px] font-black px-2 py-0.2 rounded-full">
-                                            {publishersWithoutStudies.length} de {members.length}
+                                        <span className="font-mono tabular-nums text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                                            ({publishersWithoutStudies.length}/{members.length})
                                         </span>
                                     </div>
-                                    <div className="text-[11px] text-purple-700 dark:text-purple-300/80 mt-0.5">
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                                         {Math.round((publishersWithoutStudies.length / (members.length || 1)) * 100)}% de los publicadores de este grupo
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300 shrink-0">
+                            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 shrink-0">
                                 {publishersWithoutStudies.length > 0 && (
                                     <button
                                         type="button"
                                         disabled={isExportingPng}
                                         onClick={handleExportPng}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+                                        className="ds-btn-primary py-1.5 px-2.5 text-xs cursor-pointer disabled:opacity-50"
                                         title="Descargar lista de este grupo en imagen PNG"
                                     >
                                         {isExportingPng ? (
@@ -288,27 +295,26 @@ const SummaryModal: React.FC<SummaryModalProps> = ({
                                         ) : (
                                             <Download className="w-3.5 h-3.5" />
                                         )}
-                                        <span>Descargar PNG</span>
+                                        <span>PNG</span>
                                     </button>
                                 )}
-                                <span className="text-xs font-bold hidden sm:inline">{showNoStudiesList ? 'Ocultar' : 'Ver detalle'}</span>
                                 {showNoStudiesList ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                             </div>
                         </div>
 
                         {/* Collapsible Detail Content */}
                         {showNoStudiesList && (
-                            <div className="border-t border-purple-200/70 dark:border-purple-900/50 p-3 bg-white dark:bg-slate-900 space-y-2.5">
+                            <div className="border-t border-slate-200 dark:border-slate-800 p-3 bg-white dark:bg-slate-900 space-y-2.5">
                                 {/* Search and Filter Tabs */}
-                                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
+                                <div className="ds-form-grid items-center">
                                     {/* Role Filters */}
                                     <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-[11px] font-bold">
                                         <button
                                             type="button"
                                             onClick={() => setFilterRole('all')}
-                                            className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                                            className={`flex-1 px-2 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap ${
                                                 filterRole === 'all'
-                                                    ? 'bg-white dark:bg-slate-700 text-purple-700 dark:text-purple-300 shadow-2xs font-extrabold'
+                                                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-extrabold'
                                                     : 'text-slate-600 dark:text-slate-400'
                                             }`}
                                         >
@@ -318,21 +324,21 @@ const SummaryModal: React.FC<SummaryModalProps> = ({
                                             <button
                                                 type="button"
                                                 onClick={() => setFilterRole('pioneers')}
-                                                className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                                                className={`flex-1 px-2 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap ${
                                                     filterRole === 'pioneers'
-                                                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-2xs font-extrabold'
+                                                        ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm font-extrabold'
                                                         : 'text-slate-600 dark:text-slate-400'
                                                 }`}
                                             >
-                                                Precursores ({pioneersWithoutCount})
+                                                Prec. ({pioneersWithoutCount})
                                             </button>
                                         )}
                                         <button
                                             type="button"
                                             onClick={() => setFilterRole('publishers')}
-                                            className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                                            className={`flex-1 px-2 py-1 rounded-md transition-all cursor-pointer whitespace-nowrap ${
                                                 filterRole === 'publishers'
-                                                    ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 shadow-2xs font-extrabold'
+                                                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-extrabold'
                                                     : 'text-slate-600 dark:text-slate-400'
                                             }`}
                                         >
@@ -342,54 +348,54 @@ const SummaryModal: React.FC<SummaryModalProps> = ({
 
                                     {/* Quick Search */}
                                     {publishersWithoutStudies.length > 4 && (
-                                        <div className="relative min-w-[140px]">
-                                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                                        <div className="relative">
+                                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                                             <input
                                                 type="text"
                                                 value={searchNoStudies}
                                                 onChange={(e) => setSearchNoStudies(e.target.value)}
                                                 placeholder="Buscar publicador..."
-                                                className="w-full pl-8 pr-2.5 py-1 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-purple-500"
+                                                className="ds-input h-8 min-h-8 w-full pl-8 pr-2.5 py-1 text-xs"
                                             />
                                         </div>
                                     )}
                                 </div>
 
-                                {/* List of Publishers */}
-                                <div className="max-h-[220px] overflow-y-auto space-y-1.5 pr-0.5 divide-y divide-slate-100 dark:divide-slate-800">
+                                {/* Structured 2-block List */}
+                                <div className="max-h-[220px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 pr-0.5">
                                     {filteredNoStudies.length > 0 ? (
                                         filteredNoStudies.map((pub) => {
-                                            const roleColor = pub.role.includes('Precursor Regular') 
-                                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200'
-                                                : pub.role.includes('Precursor Auxiliar')
-                                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200'
-                                                : pub.role.includes('Precursor Especial')
-                                                ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200'
-                                                : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                                            const roleLabel = pub.role.includes('Regular')
+                                                ? 'Precursor Regular'
+                                                : pub.role.includes('Auxiliar')
+                                                ? 'Precursor Auxiliar'
+                                                : pub.role.includes('Especial')
+                                                ? 'Precursor Especial'
+                                                : 'Publicador';
 
                                             return (
                                                 <div 
                                                     key={pub.id}
-                                                    className="pt-1.5 first:pt-0 flex items-center justify-between gap-2 text-xs"
+                                                    className="py-2 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2.5 text-xs min-w-0"
                                                 >
-                                                    <div className="min-w-0 flex items-center gap-1.5">
-                                                        <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
-                                                            {pub.name}
-                                                        </span>
-                                                        <span className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-md shrink-0 ${roleColor}`}>
-                                                            {pub.role.includes('Regular') ? 'PR' : pub.role.includes('Auxiliar') ? 'PA' : pub.role.includes('Especial') ? 'PE' : 'Pub'}
-                                                        </span>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                                            {pub.fullName}
+                                                        </div>
+                                                        <div className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                                            {roleLabel}
+                                                        </div>
                                                     </div>
 
-                                                    <div className="flex items-center gap-1.5 shrink-0 text-[11px]">
+                                                    <div className="shrink-0 text-[11px] whitespace-nowrap">
                                                         {pub.hasReport ? (
-                                                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                                                                <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                                            <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md tabular-nums">
+                                                                <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                                                 <span>0 estudios</span>
                                                             </span>
                                                         ) : (
-                                                            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-900 px-2 py-0.5 rounded-md">
-                                                                <AlertCircle className="w-3 h-3 text-amber-500" />
+                                                            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-bold bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 px-2 py-0.5 rounded-md">
+                                                                <AlertCircle className="w-3 h-3 text-amber-500 shrink-0" />
                                                                 <span>Sin informe</span>
                                                             </span>
                                                         )}
@@ -412,13 +418,14 @@ const SummaryModal: React.FC<SummaryModalProps> = ({
                 </div>
 
                 {/* Footer Actions */}
-                <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between shrink-0">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 flex items-center justify-between shrink-0">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                         Total {summary.totals.count} integrantes en {groupName}
                     </span>
                     <button 
+                        type="button"
                         onClick={onClose} 
-                        className="px-5 py-1.5 bg-[#1e3a8a] hover:bg-blue-900 text-white rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors shadow-xs active:scale-95"
+                        className="ds-btn-primary px-5 py-1.5 text-xs sm:text-sm font-bold"
                     >
                         Cerrar
                     </button>

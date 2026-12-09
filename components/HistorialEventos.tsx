@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { CheckCircle2, XCircle, Info, Loader2, History } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getFridayFromWeekId } from '../lib/utils';
 
@@ -20,11 +21,11 @@ const getDeepValue = (obj: any, path: string) => {
 const EventIcon: React.FC<{ type: SyntheticEvent['event_type'] }> = ({ type }) => {
     switch (type) {
         case 'assignment_accepted':
-            return <i className="fas fa-check-circle event-icon accepted"></i>;
+            return <CheckCircle2 className="w-5 h-5 text-emerald-500" />;
         case 'assignment_rejected':
-            return <i className="fas fa-times-circle event-icon rejected"></i>;
+            return <XCircle className="w-5 h-5 text-rose-500" />;
         default:
-            return <i className="fas fa-info-circle event-icon"></i>;
+            return <Info className="w-5 h-5 text-blue-500" />;
     }
 };
 
@@ -144,29 +145,49 @@ const HistorialEventos: React.FC = () => {
     }, []);
     
     return (
-        <div className="container mx-auto px-4 py-8">
-            <h1 className="page-title">Respuestas de Asignaciones</h1>
-            {loading && <p>Cargando respuestas...</p>}
+        <div className="container mx-auto px-3 sm:px-4 py-6 max-w-4xl">
+            <div className="ds-card p-4 sm:p-5 mb-5 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <History className="w-5 h-5" />
+                </div>
+                <div>
+                    <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight m-0">
+                        Respuestas de Asignaciones
+                    </h1>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
+                        Registro de confirmaciones y rechazos recientes.
+                    </p>
+                </div>
+            </div>
+
+            {loading && (
+                <div className="p-12 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
+                    <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs font-semibold">Cargando respuestas...</span>
+                </div>
+            )}
             {error && (
-                <p style={{ color: 'var(--error-text)', backgroundColor: 'var(--error-bg)', padding: '1rem', borderRadius: '8px' }}>
+                <div className="ds-card p-4 border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm font-medium">
                     {error}
-                </p>
+                </div>
             )}
             {!loading && !error && events.length === 0 && (
-                <p>Aún no hay respuestas de asignaciones registradas en los programas.</p>
+                <div className="ds-card p-10 text-center border-dashed text-sm text-slate-500 dark:text-slate-400">
+                    Aún no hay respuestas de asignaciones registradas en los programas.
+                </div>
             )}
             {!loading && !error && events.length > 0 && (
-                <div className="history-feed">
+                <div className="history-feed space-y-2.5">
                     {events.map(event => (
                         <div key={event.id} className={`history-event-card type-${event.event_type.split('_')[1]}`}>
                             <div className="history-event__icon">
                                 <EventIcon type={event.event_type} />
                             </div>
                             <div className="history-event__content">
-                                <div className="history-event__description">
+                                <div className="history-event__description text-sm text-slate-800 dark:text-slate-100">
                                     <EventDescription event={event} />
                                 </div>
-                                <div className="history-event__timestamp">
+                                <div className="history-event__timestamp text-xs text-slate-500 dark:text-slate-400">
                                     Asignación para el {getFridayFromWeekId(event.details.week_id, 'long')}
                                 </div>
                             </div>

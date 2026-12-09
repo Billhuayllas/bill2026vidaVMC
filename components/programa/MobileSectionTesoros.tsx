@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { BookOpen, Gem, BookMarked } from 'lucide-react';
 import { AssignmentSelect, MobileAssignmentRow, MobilePartContainer } from './ProgramShared';
 import { ParticipantLists, AssignmentHistory } from '../../lib/types';
 import { useCongregation } from '../../lib/CongregationContext';
@@ -21,18 +22,20 @@ const MobileSectionTesoros: React.FC<{
         <AssignmentSelect path={path} listKey={listKey} value={getValue(path)} onChange={val => handleDataChange(selectedWeek, path, val)} lists={lists} history={history} isReadOnly={isReadOnly} />
     );
 
+    const hasMultipleRooms = settings.aux2 || settings.aux3;
+
     return (
         <div className="mobile-section-container">
-            <MobilePartContainer title={getValue('tesoros.p1.title') || 'Discurso'} iconClass="fas fa-book-open">
+            <MobilePartContainer title={getValue('tesoros.p1.title') || 'Discurso'} icon={<BookOpen className="w-3.5 h-3.5" />}>
                 <RenderField path="tesoros.p1.main" listKey="discursantes" />
             </MobilePartContainer>
 
-            <MobilePartContainer title={getValue('tesoros.p2.title') || 'Perlas Escondidas'} iconClass="fas fa-gem">
+            <MobilePartContainer title={getValue('tesoros.p2.title') || 'Perlas Escondidas'} icon={<Gem className="w-3.5 h-3.5" />}>
                 <RenderField path="tesoros.p2.main" listKey="discursantes" />
             </MobilePartContainer>
 
-            <MobilePartContainer title={getValue('tesoros.p3.title') || 'Lectura de la Biblia (3 min.)'} iconClass="fas fa-book-reader">
-                <div style={{ display: 'grid', gridTemplateColumns: (settings.aux2 || settings.aux3) ? 'repeat(auto-fit, minmax(135px, 1fr))' : '1fr', gap: '8px' }}>
+            <MobilePartContainer title={getValue('tesoros.p3.title') || 'Lectura de la Biblia (3 min.)'} icon={<BookMarked className="w-3.5 h-3.5" />}>
+                <div className={`grid gap-2 ${hasMultipleRooms ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                     {settings.main && (
                         <MobileAssignmentRow label="Principal">
                             <RenderField path="tesoros.p3.main" listKey="lectores" />

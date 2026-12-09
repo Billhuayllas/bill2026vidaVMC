@@ -1,4 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import {
+    Filter,
+    X,
+    RotateCcw,
+    FileText,
+    Info,
+    CheckCircle2,
+    Users,
+    Presentation,
+    Loader2,
+    Send,
+    Share2,
+    Printer,
+    Download,
+    MessageCircle,
+    AlertCircle
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getFridayFromWeekId } from '../lib/utils';
 import { useCongregation } from '../lib/CongregationContext';
@@ -46,6 +63,12 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
     const [showPdfPreviewModal, setShowPdfPreviewModal] = useState(false);
     const [pdfPreviewHtml, setPdfPreviewHtml] = useState<string | null>(null);
     const [pdfPreviewBlob, setPdfPreviewBlob] = useState<Blob | null>(null);
+    const [toastMsg, setToastMsg] = useState<{ text: string; type: 'error' | 'info' | 'success' } | null>(null);
+
+    const showToast = (text: string, type: 'error' | 'info' | 'success' = 'info') => {
+        setToastMsg({ text, type });
+        setTimeout(() => setToastMsg(null), 4000);
+    };
 
     const formatWeekLabel = (title: string, w: string) => {
         if (!title) return w;
@@ -222,7 +245,7 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
     // Compartir hoja S-89 individual como imagen
     const handleShare = async (slipId: string) => {
         if (!navigator.share) {
-            alert('La función de compartir no está disponible en este navegador.');
+            showToast('La función de compartir no está disponible en este navegador.', 'info');
             return;
         }
 
@@ -235,7 +258,7 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
                         text: 'Aquí está tu asignación para la reunión.'
                     });
                 } else {
-                    alert('Este navegador no soporta el compartir archivos.');
+                    showToast('Este navegador no soporta compartir archivos.', 'info');
                 }
             } catch (error) {
                 // Ignore abort errors
@@ -281,7 +304,7 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
             }
         } catch (error) {
             console.error("Error al generar imagen:", error);
-            alert('Ocurrió un error al generar la imagen para compartir.');
+            showToast('Ocurrió un error al generar la imagen para compartir.', 'error');
         } finally {
             setLoadingSlipId(null);
         }
@@ -297,7 +320,7 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
     // Abre la ventana modal con la hoja A4 completa de 8 hojitas S-89
     const handleOpenPreviewModal = () => {
         if (filteredAssignments.length === 0) {
-            alert('No hay asignaciones que coincidan con los filtros seleccionados.');
+            showToast('No hay asignaciones que coincidan con los filtros seleccionados.', 'info');
             return;
         }
 
@@ -309,13 +332,13 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
     // Botón Imprimir: Envía a imprimir directamente la hoja A4 con formato landscape oficial
     const handlePrint = () => {
         if (filteredAssignments.length === 0) {
-            alert('No hay asignaciones para imprimir.');
+            showToast('No hay asignaciones para imprimir.', 'info');
             return;
         }
 
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
-            alert('Por favor, permita las ventanas emergentes para imprimir.');
+            showToast('Por favor, permita las ventanas emergentes para imprimir.', 'info');
             return;
         }
 
@@ -333,7 +356,7 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
     // Botón Descargar PDF: Genera y descarga el archivo PDF oficial con las 8 asignaciones por página A4 (con jsPDF + html2canvas sin salir vacío)
     const handleDownloadPdf = async () => {
         if (filteredAssignments.length === 0) {
-            alert('No hay asignaciones para descargar.');
+            showToast('No hay asignaciones para descargar.', 'info');
             return;
         }
 
@@ -347,14 +370,13 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
 
             setPdfPreviewBlob(blob);
 
-            // Generamos un nombre descriptivo para el archivo PDF
             const congName = currentCongregation?.nombre ? `_${currentCongregation.nombre.replace(/\s+/g, '_')}` : '';
             const filename = `Asignaciones_S89${congName}.pdf`;
 
             doc.save(filename);
         } catch (error: any) {
             console.error("Error al generar PDF:", error);
-            alert(error.message || 'Ocurrió un error al generar el PDF.');
+            showToast(error.message || 'Ocurrió un error al generar el PDF.', 'error');
         } finally {
             setIsDownloadingPdf(false);
             setPdfStatusMessage('');
@@ -364,86 +386,114 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
     // Botón Enviar: Abre WhatsApp con el resumen de todas las asignaciones seleccionadas
     const handleShareWhatsApp = async () => {
         if (filteredAssignments.length === 0) {
-            alert('No hay asignaciones seleccionadas para compartir.');
+            showToast('No hay asignaciones seleccionadas para compartir.', 'info');
             return;
         }
 
         const summaryText = createWhatsAppSummary(filteredAssignments, currentCongregation?.nombre);
-        
-        // Si el usuario está en un dispositivo móvil y desea compartir texto por WhatsApp
         const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(summaryText)}`;
-        window.open(whatsappUrl, '_blank');
+        const link = document.createElement('a');
+        link.href = whatsappUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     };
 
     const totalPages = Math.ceil(filteredAssignments.length / 8) || 1;
 
     return (
-        <div id="reports-container" className="container mx-auto px-4 py-8">
-            <h2 className="page-title">
-                Generador de Hojas S-89
-                {restrictedGroupId && <span style={{fontSize:'0.5em', verticalAlign:'middle', backgroundColor:'#ef4444', color:'white', padding:'2px 6px', borderRadius:'4px', marginLeft:'8px'}}>Grupo Restringido</span>}
-            </h2>
+        <div id="reports-container" className="container mx-auto px-3 sm:px-4 py-6 max-w-6xl">
+            {toastMsg && (
+                <div className={`fixed bottom-4 right-4 z-[10020] px-4 py-2.5 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 ${
+                    toastMsg.type === 'error'
+                        ? 'bg-red-50 dark:bg-red-950/95 text-red-700 dark:text-red-200 border-red-200 dark:border-red-800'
+                        : toastMsg.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/95 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                            : 'bg-blue-50 dark:bg-blue-950/95 text-blue-700 dark:text-blue-200 border-blue-200 dark:border-blue-800'
+                }`}>
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{toastMsg.text}</span>
+                    <button onClick={() => setToastMsg(null)} className="ml-1 opacity-70 hover:opacity-100 cursor-pointer">
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2.5 mb-4">
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight m-0">
+                    Generador de Hojas S-89
+                </h2>
+                {restrictedGroupId && (
+                    <span className="text-xs font-bold bg-rose-600 text-white px-2.5 py-0.5 rounded-md">
+                        Grupo Restringido
+                    </span>
+                )}
+            </div>
              
             {/* Mobile Filter Toggle */}
             <div className="md:hidden mb-4">
                 <button 
                     onClick={() => setShowFilters(!showFilters)}
-                    className="mobile-filters-toggle-btn"
+                    className="mobile-filters-toggle-btn flex items-center justify-center gap-2"
                 >
-                    <i className={`fas fa-${showFilters ? 'times' : 'filter'} mr-2`}></i>
-                    {showFilters ? 'Ocultar Filtros' : 'Filtrar Asignaciones'}
+                    {showFilters ? <X className="w-4 h-4" /> : <Filter className="w-4 h-4" />}
+                    <span>{showFilters ? 'Ocultar Filtros' : 'Filtrar Asignaciones'}</span>
                 </button>
             </div>
 
-            <div className={`reports-filters ${showFilters ? 'active' : ''}`}>
+            <div className={`reports-filters ds-card p-4 ${showFilters ? 'active' : ''}`}>
                 <div className="filter-grid">
                     <div className="filter-item">
-                        <label htmlFor="report-week-start">Desde:</label>
-                        <select id="report-week-start" value={startWeek} onChange={e => setStartWeek(e.target.value)}>
+                        <label htmlFor="report-week-start" className="ds-label">Desde:</label>
+                        <select id="report-week-start" value={startWeek} onChange={e => setStartWeek(e.target.value)} className="ds-select">
                             <option value="">-- Inicio --</option>
                             {renderGroupedWeekOptions(weekOptions.slice().reverse())}
                         </select>
                     </div>
                     <div className="filter-item">
-                        <label htmlFor="report-week-end">Hasta:</label>
-                        <select id="report-week-end" value={endWeek} onChange={e => setEndWeek(e.target.value)}>
+                        <label htmlFor="report-week-end" className="ds-label">Hasta:</label>
+                        <select id="report-week-end" value={endWeek} onChange={e => setEndWeek(e.target.value)} className="ds-select">
                              <option value="">-- Fin --</option>
                             {renderGroupedWeekOptions(weekOptions.filter(w => w >= startWeek).slice().reverse())}
                         </select>
                     </div>
                     <div className="filter-item">
-                        <label htmlFor="report-person-filter">Seleccionar participante:</label>
-                        <select id="report-person-filter" value={person} onChange={e => setPerson(e.target.value)}>
+                        <label htmlFor="report-person-filter" className="ds-label">Seleccionar participante:</label>
+                        <select id="report-person-filter" value={person} onChange={e => setPerson(e.target.value)} className="ds-select">
                             <option value="">-- {allowedParticipants ? 'Participantes del Grupo' : 'Todos los participantes'} --</option>
                             {personOptions.map(p => <option key={p} value={p}>{p}</option>)}
                         </select>
                     </div>
                     <div className="filter-item">
-                        <label htmlFor="report-assignment-filter">Tipo de asignación:</label>
-                        <select id="report-assignment-filter" value={assignmentType} onChange={e => setAssignmentType(e.target.value)}>
+                        <label htmlFor="report-assignment-filter" className="ds-label">Tipo de asignación:</label>
+                        <select id="report-assignment-filter" value={assignmentType} onChange={e => setAssignmentType(e.target.value)} className="ds-select">
                            <option value="">-- Todas las asignaciones --</option>
                            {assignmentOptions.map(a => <option key={a} value={a}>{a}</option>)}
                         </select>
                     </div>
                 </div>
-                <div className="filter-actions flex flex-wrap items-center justify-between gap-3 pt-2">
-                    <button onClick={handleClearFilters} className="btn-clear-filters">
-                        <i className="fas fa-undo mr-1.5 text-xs"></i> Limpiar
+                <div className="filter-actions flex flex-wrap items-center justify-between gap-3 pt-3 mt-2 border-t border-slate-200 dark:border-slate-800">
+                    <button onClick={handleClearFilters} className="ds-btn-secondary">
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Limpiar</span>
                     </button>
                     <div className="action-buttons-group flex items-center gap-2">
                         <button 
                             onClick={handleOpenPreviewModal} 
-                            className="download-button bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white px-5 py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 transition shadow-sm cursor-pointer"
+                            className="ds-btn-primary active:scale-95"
                         >
-                            <i className="fas fa-file-pdf text-base"></i>
+                            <FileText className="w-4 h-4" />
                             <span>Imprimir / Guardar PDF</span>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <p className="filter-note">
-                <i className="fas fa-info-circle mr-1"></i> Se muestran asignaciones desde esta semana en adelante ({filteredAssignments.length} asignaciones encontradas).
+            <p className="filter-note flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 my-3">
+                <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>Se muestran asignaciones desde esta semana en adelante ({filteredAssignments.length} asignaciones encontradas).</span>
             </p>
 
             <div id="reports-output">
@@ -458,14 +508,14 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
                                     <span className="label-text">Nombre:</span> 
                                     <span className="value-text">{a.participant}</span>
                                     {a.intendedFor === 'participant' && (
-                                        <i className="fas fa-check-circle text-green-500 ml-2"></i>
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-2 inline shrink-0" />
                                     )}
                                 </div>
                                 <div className="report-field">
                                     <span className="label-text">Ayudante:</span> 
                                     <span className="value-text">{a.helper || 'Ninguno'}</span>
                                     {a.intendedFor === 'helper' && a.helper && (
-                                         <i className="fas fa-check-circle text-green-500 ml-2"></i>
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-2 inline shrink-0" />
                                     )}
                                 </div>
                                 <div className="report-field">
@@ -479,14 +529,14 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
                             </div>
 
                             <div className="rooms">
-                                <label className={`room-pill ${a.room === 'main' ? 'active' : ''}`}>
-                                    <i className="fas fa-users"></i> Principal
+                                <label className={`room-pill inline-flex items-center gap-1 ${a.room === 'main' ? 'active' : ''}`}>
+                                    <Users className="w-3 h-3" /> Principal
                                 </label>
-                                <label className={`room-pill ${a.room === 'aux2' ? 'active' : ''}`}>
-                                    <i className="fas fa-chalkboard-teacher"></i> Sala 2
+                                <label className={`room-pill inline-flex items-center gap-1 ${a.room === 'aux2' ? 'active' : ''}`}>
+                                    <Presentation className="w-3 h-3" /> Sala 2
                                 </label>
-                                <label className={`room-pill ${a.room === 'aux3' ? 'active' : ''}`}>
-                                    <i className="fas fa-chalkboard-teacher"></i> Sala 3
+                                <label className={`room-pill inline-flex items-center gap-1 ${a.room === 'aux3' ? 'active' : ''}`}>
+                                    <Presentation className="w-3 h-3" /> Sala 3
                                 </label>
                             </div>
 
@@ -496,10 +546,10 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
                             
                             <button onClick={() => handleShare(slipId)} className="share-button" disabled={loadingSlipId === slipId}>
                                 {loadingSlipId === slipId
-                                    ? <i className="fas fa-spinner fa-spin"></i>
+                                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                     : filesToShare[slipId]
-                                        ? <i className="fas fa-paper-plane"></i>
-                                        : <i className="fab fa-whatsapp"></i>
+                                        ? <Send className="w-3.5 h-3.5" />
+                                        : <Share2 className="w-3.5 h-3.5" />
                                 }
                                 <span>{filesToShare[slipId] ? 'Enviar' : 'Compartir'}</span>
                             </button>
@@ -510,13 +560,13 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
 
             {/* Ventana Modal con la hoja A4 completa de 8 hojitas S-89 */}
             {showPdfPreviewModal && (
-                <div className="fixed inset-0 z-[10008] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-2 sm:p-4 animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+                <div className="fixed inset-0 z-[10008] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 animate-fade-in">
+                    <div className="ds-card w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
                         {/* Header */}
-                        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-850">
+                        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/80">
                             <div>
                                 <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2 m-0">
-                                    <i className="fas fa-file-pdf text-indigo-600 dark:text-indigo-400"></i>
+                                    <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                                     <span>Vista Previa - Hojas S-89 (A4)</span>
                                 </h3>
                                 <p className="text-xs text-slate-500 dark:text-slate-400 m-0 mt-0.5">
@@ -528,7 +578,7 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
                                 className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition cursor-pointer"
                                 title="Cerrar vista previa"
                             >
-                                <i className="fas fa-times text-lg"></i>
+                                <X className="w-5 h-5" />
                             </button>
                         </div>
 
@@ -542,62 +592,58 @@ const Informes: React.FC<InformesProps> = ({ restrictedGroupId }) => {
                                     sandbox="allow-same-origin allow-scripts"
                                 ></iframe>
                             ) : (
-                                <div className="flex flex-col items-center justify-center h-full p-8">
-                                    <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
-                                    <p className="text-slate-600 dark:text-slate-300 font-medium text-sm">Cargando vista previa...</p>
+                                <div className="flex flex-col items-center justify-center h-full p-8 gap-3">
+                                    <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" />
+                                    <p className="text-slate-600 dark:text-slate-300 font-medium text-sm m-0">Cargando vista previa...</p>
                                 </div>
                             )}
                         </div>
 
                         {/* Footer Action Buttons */}
-                        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5 bg-slate-50 dark:bg-slate-850">
-                            {/* 1. Cancelar */}
+                        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2 bg-slate-50 dark:bg-slate-800/80">
                             <button 
                                 type="button"
                                 onClick={() => setShowPdfPreviewModal(false)}
-                                className="px-4 py-2.5 rounded-xl font-semibold text-slate-700 dark:text-slate-300 bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition cursor-pointer text-sm"
+                                className="ds-btn-secondary"
                             >
                                 Cancelar
                             </button>
 
-                            {/* 2. Imprimir */}
                             <button 
                                 type="button"
                                 onClick={handlePrint}
-                                className="px-4 py-2.5 rounded-xl font-bold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-xs flex items-center justify-center gap-2 cursor-pointer text-sm"
+                                className="ds-btn-secondary font-bold"
                             >
-                                <i className="fas fa-print text-indigo-600 dark:text-indigo-400"></i>
+                                <Printer className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                                 <span>Imprimir</span>
                             </button>
 
-                            {/* 3. Descargar PDF */}
                             <button 
                                 type="button"
                                 onClick={handleDownloadPdf}
                                 disabled={isDownloadingPdf}
-                                className="px-5 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-98 transition shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75 disabled:cursor-wait text-sm"
+                                className="ds-btn-primary active:scale-95 disabled:opacity-75 disabled:cursor-wait"
                             >
                                 {isDownloadingPdf ? (
                                     <>
-                                        <i className="fas fa-spinner fa-spin"></i>
+                                        <Loader2 className="w-4 h-4 animate-spin" />
                                         <span>{pdfStatusMessage || 'Generando PDF...'}</span>
                                     </>
                                 ) : (
                                     <>
-                                        <i className="fas fa-download"></i>
+                                        <Download className="w-4 h-4" />
                                         <span>Descargar PDF</span>
                                     </>
                                 )}
                             </button>
 
-                            {/* 4. Enviar */}
                             <button 
                                 type="button"
                                 onClick={handleShareWhatsApp}
-                                className="px-5 py-2.5 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-98 transition shadow-md flex items-center justify-center gap-2 cursor-pointer text-sm"
+                                className="px-4 py-2 rounded-lg font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition shadow-sm flex items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm"
                                 title="Enviar resumen por WhatsApp"
                             >
-                                <i className="fab fa-whatsapp text-base"></i>
+                                <MessageCircle className="w-4 h-4" />
                                 <span>Enviar</span>
                             </button>
                         </div>

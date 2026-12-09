@@ -65,155 +65,130 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
     }, [currentMonth]);
 
     return (
-        <div className="flex flex-col gap-1.5 w-full">
-            <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-2 w-full">
+            <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
                 {/* Group Selector */}
-                <div className="flex flex-col min-w-0">
-                    <div className="flex items-center justify-between h-4 mb-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300 truncate">
-                            Grupo
-                        </label>
-                        {!isReadOnly && !disableGroupSelect && (
-                            <button 
-                                type="button"
-                                onClick={() => setIsCreating(!isCreating)} 
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors cursor-pointer shrink-0"
-                                title="Crear nuevo grupo"
-                            >
-                                {isCreating ? (
-                                    <>
-                                        <X className="w-2.5 h-2.5" />
-                                        <span>Cerrar</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Plus className="w-2.5 h-2.5" />
-                                        <span>+ Nuevo</span>
-                                    </>
-                                )}
-                            </button>
-                        )}
-                    </div>
-
+                <div className="flex items-center gap-1 min-w-0">
                     {disableGroupSelect ? (
-                        <div className="h-8 px-2.5 rounded-md flex items-center font-bold text-xs text-slate-800 dark:text-slate-100 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 truncate">
+                        <div className="flex-1 h-8 sm:h-9 px-2.5 rounded-lg flex items-center font-bold text-xs text-slate-800 dark:text-slate-100 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/60 min-w-0">
                             <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400 mr-1.5 shrink-0" />
                             <span className="truncate">{selectedGroup?.nombre || 'Cargando...'}</span>
                         </div>
                     ) : (
-                        <div className="relative">
+                        <div className="relative flex-1 min-w-0">
                             <select 
+                                aria-label="Seleccionar grupo"
                                 value={selectedGroupId !== null && selectedGroupId !== undefined ? String(selectedGroupId) : ''} 
                                 onChange={(e) => onGroupChange(Number(e.target.value))} 
-                                className="group-month-select w-full h-8 pl-2.5 pr-7 py-0 rounded-md text-xs font-bold cursor-pointer appearance-none truncate bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-2xs"
-                                style={{
-                                    paddingTop: 0,
-                                    paddingBottom: 0,
-                                    lineHeight: '30px',
-                                    height: '32px'
-                                }}
+                                className="ds-select w-full h-8 sm:h-9 min-h-8 sm:min-h-9 pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs font-bold cursor-pointer appearance-none truncate"
                             >
                                 <option value="" disabled className="bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400">
-                                    Seleccionar grupo...
+                                    Grupo...
                                 </option>
                                 {groups.map(g => (
                                     <option 
                                         key={g.id} 
                                         value={String(g.id)} 
                                         className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold"
-                                        style={{ backgroundColor: '#0f172a', color: '#ffffff' }}
                                     >
                                         {g.nombre}
                                     </option>
                                 ))}
                             </select>
-                            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 dark:text-slate-300">
+                            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                                 <ChevronDown className="w-3.5 h-3.5" />
                             </div>
                         </div>
                     )}
+
+                    {!isReadOnly && !disableGroupSelect && (
+                        <button 
+                            type="button"
+                            onClick={() => setIsCreating(!isCreating)} 
+                            className="inline-flex items-center justify-center gap-1 h-8 sm:h-9 w-8 sm:w-auto sm:px-2.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-slate-300 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-slate-700 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                            title={isCreating ? 'Cerrar creación de grupo' : 'Crear nuevo grupo'}
+                        >
+                            {isCreating ? (
+                                <X className="w-3.5 h-3.5" />
+                            ) : (
+                                <>
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Nuevo</span>
+                                </>
+                            )}
+                        </button>
+                    )}
                 </div>
 
                 {/* Month Selector */}
-                <div className="flex flex-col min-w-0">
-                    <div className="flex items-center justify-between h-4 mb-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300 truncate">
-                            Mes
-                        </label>
-                        {!isReadOnly && onToggleLock && selectedGroupId && (
-                            <button
-                                type="button"
-                                onClick={() => onToggleLock(!isMonthLocked)}
-                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold transition-colors cursor-pointer shrink-0 ${
-                                    isMonthLocked 
-                                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100' 
-                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
-                                }`}
-                                title={isMonthLocked ? "Desbloquear mes" : "Bloquear mes"}
-                            >
-                                {isMonthLocked ? (
-                                    <>
-                                        <Lock className="w-2.5 h-2.5 text-rose-500 shrink-0" />
-                                        <span>Bloqueado</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Unlock className="w-2.5 h-2.5 text-emerald-500 shrink-0" />
-                                        <span>Abierto</span>
-                                    </>
-                                )}
-                            </button>
-                        )}
-                    </div>
-                    
-                    <div className="relative">
+                <div className="flex items-center gap-1 min-w-0">
+                    <div className="relative flex-1 min-w-0">
                         <select 
+                            aria-label="Seleccionar mes"
                             value={currentMonth || ''} 
                             onChange={(e) => onMonthChange(e.target.value)} 
-                            className="group-month-select w-full h-8 pl-2.5 pr-7 py-0 rounded-md text-xs font-bold cursor-pointer appearance-none truncate bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-2xs"
-                            style={{
-                                paddingTop: 0,
-                                paddingBottom: 0,
-                                lineHeight: '30px',
-                                height: '32px'
-                            }}
+                            className="ds-select w-full h-8 sm:h-9 min-h-8 sm:min-h-9 pl-2 sm:pl-3 pr-6 sm:pr-7 text-xs font-bold cursor-pointer appearance-none truncate"
                         >
                             {monthOptions.map((m, idx) => (
                                 <option 
                                     key={`${m.value}-${idx}`} 
                                     value={m.value} 
                                     className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-semibold"
-                                    style={{ backgroundColor: '#0f172a', color: '#ffffff' }}
                                 >
                                     {m.label}
                                 </option>
                             ))}
                         </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 dark:text-slate-300">
+                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                             <ChevronDown className="w-3.5 h-3.5" />
                         </div>
                     </div>
+
+                    {!isReadOnly && onToggleLock && selectedGroupId && (
+                        <button
+                            type="button"
+                            onClick={() => onToggleLock(!isMonthLocked)}
+                            className={`inline-flex items-center justify-center gap-1 h-8 sm:h-9 w-8 sm:w-auto sm:px-2.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                                isMonthLocked 
+                                    ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100' 
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            }`}
+                            title={isMonthLocked ? 'Mes bloqueado (clic para desbloquear)' : 'Mes abierto (clic para bloquear)'}
+                        >
+                            {isMonthLocked ? (
+                                <>
+                                    <Lock className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                                    <span className="hidden sm:inline">Bloqueado</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Unlock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span className="hidden sm:inline">Abierto</span>
+                                </>
+                            )}
+                        </button>
+                    )}
                 </div>
             </div>
 
             {/* Create Group Form inline */}
             {isCreating && !isReadOnly && !disableGroupSelect && (
-                <div className="p-2 bg-blue-50 dark:bg-blue-950/50 rounded-md border border-blue-200 dark:border-blue-800 flex gap-1.5 items-center animate-in fade-in duration-150">
+                <div className="p-2.5 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-300 dark:border-slate-700 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center animate-in fade-in duration-150">
                     <input 
                         autoFocus 
                         type="text" 
                         placeholder="Nombre del nuevo grupo..." 
                         value={newGroupName} 
                         onChange={(e) => setNewGroupName(e.target.value)} 
-                        className="flex-1 h-7.5 px-2.5 rounded text-xs bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-blue-500" 
+                        className="ds-input flex-1 h-9 min-h-9 px-3 text-xs" 
                     />
                     <button 
                         type="button"
                         onClick={onCreateGroup} 
                         disabled={!newGroupName.trim()}
-                        className="h-7.5 px-2.5 rounded text-xs font-bold bg-[#1e3a8a] hover:bg-blue-900 text-white disabled:opacity-50 transition-colors cursor-pointer"
+                        className="ds-btn-primary h-9 px-4 text-xs font-bold disabled:opacity-50"
                     >
-                        Crear
+                        Crear Grupo
                     </button>
                 </div>
             )}

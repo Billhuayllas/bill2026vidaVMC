@@ -64,16 +64,7 @@ const MobileProgramView: React.FC<MobileViewProps> = (props) => {
                 </button>
             </nav>
             
-            <div className="mobile-tab-content-wrapper" style={{ paddingBottom: '20px', minHeight: '300px' }}>
-                <style>{`
-                    .mobile-tab-content-wrapper {
-                        animation: fadeIn 0.3s ease-out;
-                    }
-                    @keyframes fadeIn {
-                        from { opacity: 0; transform: translateY(5px); }
-                        to { opacity: 1; transform: translateY(0); }
-                    }
-                `}</style>
+            <div className="pb-5 min-h-[300px] animate-fade-in">
                 {renderContent()}
             </div>
         </div>

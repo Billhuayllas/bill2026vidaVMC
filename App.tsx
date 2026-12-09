@@ -14,6 +14,7 @@ import HistorialEventos from './components/HistorialEventos';
 import GrupoCongregacion from './components/GrupoCongregacion';
 import RolGrupos from './components/RolGrupos';
 import CopiasSeguridad from './components/CopiasSeguridad';
+import Archivos from './components/Archivos';
 import Recordatorios from './components/Recordatorios';
 import SharedPublisherReport from './components/SharedPublisherReport';
 import ConfiguracionAcceso, { ALL_TABS } from './components/ConfiguracionAcceso'; 
@@ -22,6 +23,8 @@ import { CongregationProvider, useCongregation, Congregation } from './lib/Congr
 import { usePWAInstall } from './lib/usePWAInstall';
 import InstallAppModal from './components/InstallAppModal';
 import { VMCLogo } from './components/VMCLogo';
+
+import { Eye, EyeOff, Lock, Shield, Plus, RefreshCw, ChevronRight, LogOut, Smartphone, AlertCircle, X, FolderLock } from 'lucide-react';
 
 // --- CONGREGATION SELECTOR COMPONENT ---
 interface CongregationSelectorProps {
@@ -42,17 +45,24 @@ const CongregationSelector: React.FC<CongregationSelectorProps> = ({ onTokenSucc
     
     // Form States
     const [accessKeyInput, setAccessKeyInput] = useState('');
+    const [showAccessKey, setShowAccessKey] = useState(false);
     const [adminPassword, setAdminPassword] = useState('');
+    const [showAdminPassword, setShowAdminPassword] = useState(false);
     const [newCongName, setNewCongName] = useState('');
     
     // UI States
     const [loading, setLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+    const [adminNotice, setAdminNotice] = useState<string | null>(null);
     const [isCreating, setIsCreating] = useState(false);
 
     // --- LOGIC: KEY ACCESS (Standard User) ---
-    const handleKeySubmit = async () => {
-        if (!accessKeyInput.trim()) return;
+    const handleKeySubmit = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (!accessKeyInput.trim()) {
+            setErrorMsg('Ingresa una clave de acceso.');
+            return;
+        }
         setLoading(true);
         setErrorMsg('');
         
@@ -64,52 +74,57 @@ const CongregationSelector: React.FC<CongregationSelectorProps> = ({ onTokenSucc
                 .single();
 
             if (error || !data) {
-                setErrorMsg('Contraseña no válida.');
+                setErrorMsg('Contraseña o clave de acceso no válida.');
             } else {
-                onSetSuperAdmin(false); // User logged in via key, NOT super admin
-                // Success: Pass true to save to localStorage
+                onSetSuperAdmin(false);
                 onTokenSuccess(data, true);
             }
-        } catch (e) {
-            setErrorMsg('Error de conexión.');
+        } catch {
+            setErrorMsg('Error de conexión al verificar credenciales.');
         } finally {
             setLoading(false);
         }
     };
 
     // --- LOGIC: SUPER ADMIN ---
-    const handleAdminLogin = async () => {
+    const handleAdminLogin = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
         if (adminPassword === '980392925') {
             setLoading(true);
+            setErrorMsg('');
             await fetchCreatorList();
             setView('admin_dashboard');
             setAdminPassword('');
             setLoading(false);
         } else {
-            setErrorMsg('Contraseña incorrecta');
+            setErrorMsg('Contraseña maestra incorrecta.');
         }
     };
 
     const fetchCreatorList = async () => {
+        setAdminNotice(null);
         const { data, error } = await supabase.from('congregations').select('id, name, settings').order('name');
         if (error) {
-            alert('Error al cargar lista: ' + error.message);
+            setAdminNotice('Error al cargar lista: ' + error.message);
         } else {
             setCreatorCongregations(data || []);
         }
     };
 
     const handleSelectCongregation = (c: Congregation) => {
-        // IMPORTANT: Clear any user token so next reload doesn't force user mode
         localStorage.removeItem('vmt_auto_token'); 
-        onSetSuperAdmin(true); // User logged in via admin dashboard, IS super admin
+        onSetSuperAdmin(true);
         setCongregation(c);
-        // Admin selects manually, no token needed, permissions set by AppContent default
     };
 
-    const handleCreateCongregation = async () => {
-        if (!newCongName.trim()) return;
+    const handleCreateCongregation = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (!newCongName.trim()) {
+            setAdminNotice('Escribe el nombre de la nueva congregación.');
+            return;
+        }
         setLoading(true);
+        setAdminNotice(null);
         const { data, error } = await supabase.from('congregations').insert([{ name: newCongName.trim() }]).select();
         if (!error && data) {
             await fetchCreatorList();
@@ -117,162 +132,275 @@ const CongregationSelector: React.FC<CongregationSelectorProps> = ({ onTokenSucc
             setNewCongName('');
             setIsCreating(false);
         } else {
-            alert('Error: ' + (error?.message || 'Desconocido'));
+            setAdminNotice('Error al crear: ' + (error?.message || 'Desconocido'));
         }
         setLoading(false);
     };
 
-    // --- RENDERS ---
-
     const renderLogin = () => (
-        <div style={{ animation: 'fadeIn 0.3s' }}>
-            <h2 style={{fontSize:'1.5rem', fontWeight:'800', color:'#1e293b', textAlign:'center', marginBottom:'10px'}}>Bienvenido</h2>
-            <p style={{fontSize:'0.95rem', color:'#64748b', textAlign:'center', marginBottom:'30px'}}>
-                Ingresa tu contraseña para acceder a la congregación.
-            </p>
+        <form onSubmit={handleKeySubmit} className="space-y-5">
+            <div className="text-center space-y-1.5">
+                <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white m-0">
+                    Bienvenido
+                </h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 m-0">
+                    Ingresa tu clave de acceso para entrar a la congregación.
+                </p>
+            </div>
             
-            <div style={{ marginBottom:'25px' }}>
-                <input 
-                    type="password" 
-                    autoFocus 
-                    value={accessKeyInput} 
-                    onChange={e => setAccessKeyInput(e.target.value)} 
-                    onKeyDown={e => e.key === 'Enter' && handleKeySubmit()} 
-                    placeholder="Contraseña..." 
-                    style={{ 
-                        width: '100%', 
-                        padding: '16px', 
-                        borderRadius: '12px', 
-                        border: `2px solid ${errorMsg ? '#ef4444' : '#cbd5e1'}`, 
-                        fontSize: '1.1rem', 
-                        textAlign: 'center', 
-                        letterSpacing:'2px', 
-                        outline: 'none',
-                        transition: 'border-color 0.2s',
-                        boxShadow: '0 2px 5px rgba(0,0,0,0.05)',
-                        fontFamily: 'monospace'
-                    }} 
-                />
-                {errorMsg && <p style={{color:'#ef4444', fontSize:'0.85rem', textAlign:'center', marginTop:'8px', fontWeight:'600'}}>{errorMsg}</p>}
+            <div className="space-y-2">
+                <label htmlFor="access-key-input" className="ds-label">
+                    Clave de acceso
+                </label>
+                <div className="relative flex items-center">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                    <input 
+                        id="access-key-input"
+                        type={showAccessKey ? 'text' : 'password'}
+                        autoFocus 
+                        value={accessKeyInput} 
+                        onChange={e => { setAccessKeyInput(e.target.value); if (errorMsg) setErrorMsg(''); }} 
+                        placeholder="Ingresa tu clave..." 
+                        className={`w-full h-12 pl-10 pr-11 rounded-xl border text-base font-mono tracking-wider transition-all bg-slate-50 dark:bg-slate-800/90 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:bg-white dark:focus:bg-slate-800 ${
+                            errorMsg 
+                                ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' 
+                                : 'border-slate-200 dark:border-slate-700 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20'
+                        }`}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowAccessKey(prev => !prev)}
+                        className="absolute right-2.5 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                        aria-label={showAccessKey ? 'Ocultar clave' : 'Mostrar clave'}
+                    >
+                        {showAccessKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                </div>
+                {errorMsg && (
+                    <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 px-3 py-2 rounded-lg">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{errorMsg}</span>
+                    </div>
+                )}
             </div>
 
             <button 
-                onClick={handleKeySubmit} 
+                type="submit"
                 disabled={loading} 
-                style={{ 
-                    width: '100%', 
-                    padding: '16px', 
-                    backgroundColor: '#3b82f6', 
-                    color: 'white', 
-                    border: 'none', 
-                    borderRadius: '12px', 
-                    fontWeight: 'bold', 
-                    fontSize: '1.1rem', 
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 6px -1px rgba(59, 130, 246, 0.5)',
-                    transition: 'transform 0.1s'
-                }}
+                className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-                {loading ? <i className="fas fa-spinner fa-spin"></i> : 'Ingresar'}
+                {loading ? (
+                    <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Verificando...</span>
+                    </>
+                ) : (
+                    <span>Ingresar al sistema</span>
+                )}
             </button>
 
-            <div style={{ marginTop: '30px', textAlign: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2.5 items-center">
                 {onOpenInstallModal && !isInstalled && (
                     <button 
+                        type="button"
                         onClick={onOpenInstallModal} 
-                        style={{ 
-                            background: '#f0fdf4', 
-                            border: '1px solid #bbf7d0', 
-                            color: '#166534', 
-                            fontSize: '0.85rem', 
-                            cursor: 'pointer', 
-                            fontWeight: '700', 
-                            display: 'inline-flex', 
-                            alignItems: 'center', 
-                            gap: '8px',
-                            padding: '8px 16px',
-                            borderRadius: '10px'
-                        }}
+                        className="md:hidden w-full py-2.5 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
-                        <i className="fas fa-mobile-screen-button text-emerald-600"></i> Instalar App en Celular (Android & iOS)
+                        <Smartphone className="w-4 h-4 shrink-0" />
+                        <span>Instalar App en Celular (Android & iOS)</span>
                     </button>
                 )}
                 <button 
+                    type="button"
                     onClick={() => { setView('admin_login'); setErrorMsg(''); }} 
-                    style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'none', fontWeight: '500' }}
+                    className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
-                    <i className="fas fa-user-shield mr-1"></i> Soy Súper Administrador
+                    <Shield className="w-3.5 h-3.5" />
+                    <span>Acceso Súper Administrador</span>
                 </button>
             </div>
-        </div>
+        </form>
     );
 
     const renderAdminLogin = () => (
-        <div style={{ animation: 'fadeIn 0.3s' }}>
-            <h3 style={{fontSize:'1.2rem', marginBottom:'20px', color:'#334155', textAlign:'center'}}>Acceso Súper Administrador</h3>
-            <input 
-                type="password" 
-                autoFocus 
-                value={adminPassword} 
-                onChange={e => setAdminPassword(e.target.value)} 
-                onKeyDown={e => e.key === 'Enter' && handleAdminLogin()} 
-                placeholder="Contraseña Maestra..." 
-                style={{ width: '100%', padding: '14px', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '1rem', marginBottom: '10px', textAlign: 'center' }} 
-            />
-            {errorMsg && <p style={{color:'#ef4444', fontSize:'0.85rem', textAlign:'center', marginBottom:'15px'}}>{errorMsg}</p>}
-            
-            <div style={{ display: 'flex', gap: '10px', marginTop:'20px' }}>
-                <button onClick={() => { setView('login'); setAdminPassword(''); setErrorMsg(''); }} style={{ flex: 1, padding: '12px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer' }}>Volver</button>
-                <button onClick={handleAdminLogin} style={{ flex: 1, padding: '12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer' }}>Entrar</button>
+        <form onSubmit={handleAdminLogin} className="space-y-5">
+            <div className="text-center space-y-1">
+                <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 mb-1">
+                    <Shield className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white m-0">
+                    Acceso Súper Administrador
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
+                    Ingresa la contraseña maestra para gestionar congregaciones.
+                </p>
             </div>
-        </div>
+
+            <div className="space-y-2">
+                <label htmlFor="admin-password-input" className="ds-label">
+                    Contraseña maestra
+                </label>
+                <div className="relative flex items-center">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                    <input 
+                        id="admin-password-input"
+                        type={showAdminPassword ? 'text' : 'password'}
+                        autoFocus 
+                        value={adminPassword} 
+                        onChange={e => { setAdminPassword(e.target.value); if (errorMsg) setErrorMsg(''); }} 
+                        placeholder="Contraseña maestra..." 
+                        className={`w-full h-11 pl-10 pr-11 rounded-xl border text-sm font-mono transition-all bg-slate-50 dark:bg-slate-800/90 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-800 ${
+                            errorMsg 
+                                ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/20' 
+                                : 'border-slate-200 dark:border-slate-700 focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20'
+                        }`}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => setShowAdminPassword(prev => !prev)}
+                        className="absolute right-2.5 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        aria-label={showAdminPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                        {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                </div>
+                {errorMsg && (
+                    <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 px-3 py-2 rounded-lg">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{errorMsg}</span>
+                    </div>
+                )}
+            </div>
+            
+            <div className="flex gap-2.5 pt-1">
+                <button 
+                    type="button"
+                    onClick={() => { setView('login'); setAdminPassword(''); setErrorMsg(''); }} 
+                    className="ds-btn-secondary flex-1 h-11"
+                >
+                    Volver
+                </button>
+                <button 
+                    type="submit"
+                    disabled={loading}
+                    className="ds-btn-primary flex-1 h-11"
+                >
+                    {loading ? 'Verificando...' : 'Entrar'}
+                </button>
+            </div>
+        </form>
     );
 
     const renderAdminDashboard = () => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', animation: 'fadeIn 0.3s' }}>
-            <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:'10px'}}>
-                <h3 style={{fontSize:'1.1rem', margin:0, color:'#334155'}}>Panel de Control</h3>
-                <button onClick={fetchCreatorList} style={{background:'none', border:'none', cursor:'pointer', color:'#3b82f6'}} title="Actualizar">
-                    <i className={`fas fa-sync-alt ${loading ? 'fa-spin' : ''}`}></i>
+        <div className="space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white m-0">
+                        Panel de Congregaciones
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
+                        Selecciona una congregación para administrar
+                    </p>
+                </div>
+                <button 
+                    type="button"
+                    onClick={fetchCreatorList} 
+                    className="p-2 rounded-lg text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer" 
+                    title="Actualizar lista"
+                >
+                    <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                 </button>
             </div>
+
+            {adminNotice && (
+                <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 px-3 py-2 rounded-lg">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{adminNotice}</span>
+                </div>
+            )}
             
-            <div style={{maxHeight:'300px', overflowY:'auto', display:'flex', flexDirection:'column', gap:'10px'}}>
-                {creatorCongregations.length === 0 && !loading && <p style={{textAlign:'center', color:'#94a3b8', padding:'10px'}}>No hay congregaciones.</p>}
+            <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                {creatorCongregations.length === 0 && !loading && (
+                    <p className="text-center text-xs text-slate-400 py-6">
+                        No hay congregaciones registradas.
+                    </p>
+                )}
                 {creatorCongregations.map(c => (
-                    <button key={c.id} onClick={() => handleSelectCongregation(c)} style={{ padding: '14px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', textAlign: 'left', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#334155', fontWeight: '600', fontSize: '0.95rem' }}>
-                        {c.name}
-                        <i className="fas fa-chevron-right" style={{ color: '#cbd5e1' }}></i>
+                    <button 
+                        key={c.id} 
+                        type="button"
+                        onClick={() => handleSelectCongregation(c)} 
+                        className="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-700 text-left flex items-center justify-between text-slate-800 dark:text-slate-100 font-semibold text-sm transition-colors cursor-pointer group"
+                    >
+                        <span className="truncate">{c.name}</span>
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0 transition-transform group-hover:translate-x-0.5" />
                     </button>
                 ))}
             </div>
             
-            <div style={{ borderTop: '1px solid #e2e8f0', margin: '10px 0' }}></div>
-            
-            {isCreating ? (
-                <div style={{ animation: 'fadeIn 0.3s' }}>
-                    <input type="text" autoFocus value={newCongName} onChange={e => setNewCongName(e.target.value)} placeholder="Nombre congregación..." style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #cbd5e1', marginBottom: '10px' }} />
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        <button onClick={() => setIsCreating(false)} style={{ flex: 1, padding: '10px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer' }}>Cancelar</button>
-                        <button onClick={handleCreateCongregation} disabled={loading} style={{ flex: 1, padding: '10px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer' }}>Crear</button>
-                    </div>
-                </div>
-            ) : (
-                <button onClick={() => setIsCreating(true)} style={{ width: '100%', padding: '12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer' }}><i className="fas fa-plus mr-2"></i> Nueva Congregación</button>
-            )}
-            
-            <button onClick={() => setView('login')} style={{ width: '100%', padding: '12px', backgroundColor: '#f1f5f9', color: '#475569', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer', marginTop:'10px' }}>Cerrar Sesión</button>
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                {isCreating ? (
+                    <form onSubmit={handleCreateCongregation} className="space-y-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                        <label htmlFor="new-cong-input" className="ds-label">
+                            Nombre de la nueva congregación
+                        </label>
+                        <input 
+                            id="new-cong-input"
+                            type="text" 
+                            autoFocus 
+                            value={newCongName} 
+                            onChange={e => setNewCongName(e.target.value)} 
+                            placeholder="Ej. Congregación Central..." 
+                            className="ds-input"
+                        />
+                        <div className="flex gap-2">
+                            <button 
+                                type="button"
+                                onClick={() => { setIsCreating(false); setNewCongName(''); }} 
+                                className="ds-btn-secondary flex-1 py-2 text-xs"
+                            >
+                                Cancelar
+                            </button>
+                            <button 
+                                type="submit"
+                                disabled={loading} 
+                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                                Crear congregación
+                            </button>
+                        </div>
+                    </form>
+                ) : (
+                    <button 
+                        type="button"
+                        onClick={() => setIsCreating(true)} 
+                        className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                        <Plus className="w-4 h-4" />
+                        <span>Nueva Congregación</span>
+                    </button>
+                )}
+                
+                <button 
+                    type="button"
+                    onClick={() => setView('login')} 
+                    className="ds-btn-secondary w-full py-2.5 text-xs"
+                >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Cerrar Sesión Administrativa</span>
+                </button>
+            </div>
         </div>
     );
 
     return (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#09090b', padding: '20px' }}>
-            <div style={{ backgroundColor: '#ffffff', padding: '40px 32px', borderRadius: '28px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)', maxWidth: '440px', width: '100%', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
-                <div style={{ textAlign: 'center', marginBottom: '24px', display: 'flex', justifyContent: 'center' }}>
+        <div className="min-h-screen flex items-center justify-center bg-[#d3deec] dark:bg-slate-950 px-4 py-8 transition-colors">
+            <div className="w-full max-w-md bg-slate-50 dark:bg-slate-900 rounded-3xl p-7 sm:p-9 shadow-2xl border border-slate-300 dark:border-slate-800">
+                <div className="flex justify-center mb-6">
                     <VMCLogo 
-                        size={88} 
+                        size={80} 
                         rounded="2xl" 
-                        className="shadow-xl" 
+                        className="shadow-md" 
                     />
                 </div>
                 {view === 'login' && renderLogin()}
@@ -297,28 +425,39 @@ const AppContent: React.FC = () => {
 
     const [navItems, setNavItems] = useState<string[]>(defaultNavItems);
     const [tabPermissions, setTabPermissions] = useState<{name: string, access: 'view' | 'edit'}[]>([]); 
+
+    // State to track if current session is super admin
+    // Initialize from session storage to persist across reloads
+    const [isSuperAdmin, setIsSuperAdmin] = useState(() => {
+        return sessionStorage.getItem('vmt_is_super_admin') === 'true';
+    });
     
     // --- History API managed activeTab ---
     const [activeTab, setActiveTabState] = useState<string>("Inicio");
     
     const setActiveTab = useCallback((newTab: string) => {
+        if (newTab === 'Archivos' && !isSuperAdmin) return;
         if (newTab === activeTab) return;
         setActiveTabState(newTab);
         const url = new URL(window.location.href);
         url.hash = newTab.replace(/\s+/g, '-').toLowerCase();
         window.history.pushState({ tab: newTab }, '', url.toString());
-    }, [activeTab]);
+    }, [activeTab, isSuperAdmin]);
 
     useEffect(() => {
         const handlePopState = (event: PopStateEvent) => {
             if (event.state && event.state.tab) {
-                setActiveTabState(event.state.tab);
+                if (event.state.tab === 'Archivos' && !isSuperAdmin) {
+                    setActiveTabState("Inicio");
+                } else {
+                    setActiveTabState(event.state.tab);
+                }
             } else {
                 const hash = window.location.hash.replace('#', '').replace(/-/g, ' ').toLowerCase();
                 // We'll let a separate effect sync the hash if needed, or simply fallback
                 if (hash) {
                     const matchedTab = navItems.find(t => t.toLowerCase() === hash);
-                    if (matchedTab) {
+                    if (matchedTab && (matchedTab !== 'Archivos' || isSuperAdmin)) {
                         setActiveTabState(matchedTab);
                     }
                 } else {
@@ -328,7 +467,7 @@ const AppContent: React.FC = () => {
         };
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
-    }, [navItems]);
+    }, [navItems, isSuperAdmin]);
     // -------------------------------------
 
     const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -376,27 +515,26 @@ const AppContent: React.FC = () => {
     const [isLoadingAccess, setIsLoadingAccess] = useState(true); // Start loading true to check persistent token
     const [accessLabel, setAccessLabel] = useState<string | null>(null);
     const [restrictedGroupId, setRestrictedGroupId] = useState<number | null>(null);
-    
-    // State to track if current session is super admin
-    // Initialize from session storage to persist across reloads
-    const [isSuperAdmin, setIsSuperAdmin] = useState(() => {
-        return sessionStorage.getItem('vmt_is_super_admin') === 'true';
-    });
 
     useEffect(() => {
         sessionStorage.setItem('vmt_is_super_admin', String(isSuperAdmin));
         
-        // If becoming super admin, force full access and clear view label
+        // If becoming super admin, force full access including exclusive Archivos tab
         if (isSuperAdmin) {
-            setNavItems(defaultNavItems);
+            const superAdminTabs = [
+                ...ALL_TABS.filter(t => t !== 'Configuración'),
+                'Archivos',
+                'Configuración',
+            ];
+            setNavItems(superAdminTabs);
             // Crucial: Clear the "View: ..." banner
             setAccessLabel(null);
             setRestrictedGroupId(null);
-            setTabPermissions(defaultNavItems.map(t => ({ name: t, access: 'edit' })));
+            setTabPermissions(superAdminTabs.map(t => ({ name: t, access: 'edit' })));
 
             const initialHash = window.location.hash.replace('#', '').replace(/-/g, ' ').toLowerCase();
             if (initialHash) {
-                const matchedTab = defaultNavItems.find(t => t.toLowerCase() === initialHash);
+                const matchedTab = superAdminTabs.find(t => t.toLowerCase() === initialHash);
                 if (matchedTab) {
                     setActiveTabState(matchedTab);
                     window.history.replaceState({ tab: matchedTab }, '', window.location.href);
@@ -490,8 +628,12 @@ const AppContent: React.FC = () => {
             });
         }
 
-        setNavItems(names);
-        setTabPermissions(permissions);
+        // Strip Archivos if somehow present on non-superadmin config
+        const filteredNames = names.filter(n => n !== 'Archivos');
+        const filteredPerms = permissions.filter(p => p.name !== 'Archivos');
+
+        setNavItems(filteredNames);
+        setTabPermissions(filteredPerms);
 
         const initialHash = window.location.hash.replace('#', '').replace(/-/g, ' ').toLowerCase();
         if (initialHash) {
@@ -677,8 +819,14 @@ const AppContent: React.FC = () => {
 
     const appClassName = `theme-${theme} view-${viewMode}`;
 
-    if (loading) return <div style={{display:'flex',justifyContent:'center',alignItems:'center',height:'100vh', background:'var(--bg-color)', color:'var(--text-color)'}}>Cargando...</div>;
-    if (isLoadingAccess) return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', color: '#666' }}>Verificando credenciales...</div>;
+    if (loading || isLoadingAccess) {
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#d3deec] dark:bg-slate-950 text-slate-700 dark:text-slate-300">
+                <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
+                <span className="text-sm font-medium">{loading ? 'Cargando sistema...' : 'Verificando credenciales...'}</span>
+            </div>
+        );
+    }
 
     // If no congregation is selected and we are NOT in a specific token view (admin mode without token), show selector
     if (!currentCongregation && !specialView) {
@@ -724,19 +872,34 @@ const AppContent: React.FC = () => {
             />
             {/* The banner "Vista: ..." has been removed as requested */}
             
-            {/* Super Admin specific logout bar (discreet) - kept separate for admin tasks */}
+            {/* Super Admin specific bar */}
             {isSuperAdmin && (
-                <div className="bg-slate-900 text-slate-300 border-b border-slate-800 text-xs px-4 py-1.5 flex justify-end items-center gap-3 select-none">
-                    <span className="flex items-center gap-1.5 opacity-80 font-medium">
-                        <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                        Administrador Global
+                <div className="bg-slate-900 dark:bg-slate-950 text-slate-200 border-b border-slate-800 text-xs px-3 sm:px-4 py-1.5 flex flex-wrap justify-between sm:justify-end items-center gap-2 sm:gap-3">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
+                        <Shield className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Administrador Global</span>
                     </span>
-                    <button 
-                        onClick={handleExit} 
-                        className="bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
-                    >
-                        Cerrar Sesión
-                    </button>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('Archivos')}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 border ${
+                                activeTab === 'Archivos'
+                                    ? 'bg-blue-600 border-blue-500 text-white'
+                                    : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                            }`}
+                        >
+                            <FolderLock className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Archivos</span>
+                        </button>
+                        <button 
+                            onClick={handleExit} 
+                            className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                            <LogOut className="w-3 h-3" />
+                            <span>Cerrar Sesión</span>
+                        </button>
+                    </div>
                 </div>
             )}
             <main>
@@ -826,6 +989,12 @@ const AppContent: React.FC = () => {
                     </div>
                 )}
                 
+                {isSuperAdmin && navItems.includes('Archivos') && (
+                    <div style={{ display: activeTab === 'Archivos' ? 'block' : 'none' }}>
+                        <Archivos isSuperAdmin={isSuperAdmin} />
+                    </div>
+                )}
+
                 {navItems.includes('Configuración') && (
                     <div style={{ display: activeTab === 'Configuración' ? 'block' : 'none' }}>
                         <ConfiguracionAcceso 
@@ -843,13 +1012,13 @@ const AppContent: React.FC = () => {
                 pwaState={pwaState} 
             />
 
-            {/* Mobile / PWA floating install trigger pill - ONLY when NOT installed and NOT standalone */}
-            {!pwaState.isStandalone && !pwaState.isInstalled && !dismissFloatingBanner && (
-                <aside aria-label="Aviso de instalación móvil" className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-xs z-40">
+            {/* Mobile / PWA floating install trigger pill - ONLY on mobile view/device, NEVER on PC / desktop mode */}
+            {viewMode === 'mobile' && typeof window !== 'undefined' && (/Mobi|Android|iPhone|iPad/i.test(window.navigator.userAgent) || window.innerWidth < 768) && !pwaState.isStandalone && !pwaState.isInstalled && !dismissFloatingBanner && (
+                <aside aria-label="Aviso de instalación móvil" className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-xs z-40 md:hidden lg:hidden">
                     <div className="bg-slate-900/95 dark:bg-slate-800/95 text-white p-2.5 sm:p-3 rounded-2xl shadow-xl border border-slate-700/80 backdrop-blur-md flex items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 overflow-hidden">
                             <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center shrink-0 shadow-sm">
-                                <i className="fas fa-mobile-screen-button text-white text-xs"></i>
+                                <Smartphone className="w-4 h-4 text-white" />
                             </div>
                             <div className="text-xs truncate">
                                 <span className="font-bold block text-white leading-tight">Instalar en tu Celular</span>
@@ -868,7 +1037,7 @@ const AppContent: React.FC = () => {
                                 className="p-1 text-slate-400 hover:text-white rounded-lg transition-colors cursor-pointer"
                                 title="Cerrar aviso"
                             >
-                                <i className="fas fa-times text-xs"></i>
+                                <X className="w-3.5 h-3.5" />
                             </button>
                         </div>
                     </div>

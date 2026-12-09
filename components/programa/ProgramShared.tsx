@@ -16,68 +16,35 @@ interface AssignmentSelectProps {
 interface MobilePartContainerProps {
     title?: string;
     children?: React.ReactNode;
-    iconClass?: string;
+    icon?: React.ReactNode;
 }
 
-// Styled components for Mobile - Compact Modern Aesthetic
-const MobilePartContainer: React.FC<MobilePartContainerProps> = ({ title, children, iconClass }) => (
-    <div style={{ 
-        backgroundColor: 'var(--card-bg-color)', 
-        padding: '12px 14px', 
-        marginBottom: '10px', 
-        borderRadius: '12px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
-        border: '1px solid var(--border-color)',
-        transition: 'all 0.15s ease',
-    }}>
+const MobilePartContainer: React.FC<MobilePartContainerProps> = ({ title, children, icon }) => (
+    <div className="ds-card p-3 sm:p-3.5 mb-2.5 transition-all">
         {title && (
-            <div style={{ 
-                fontSize: '0.86rem', 
-                fontWeight: '700', 
-                color: 'var(--text-color)', 
-                marginBottom: '10px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                lineHeight: 1.25,
-                borderBottom: '1px solid var(--border-color)',
-                paddingBottom: '8px'
-            }}>
-                {iconClass && (
-                    <div style={{ 
-                        backgroundColor: 'var(--input-bg)', 
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '6px', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center',
-                        color: 'var(--primary-color)',
-                        flexShrink: 0
-                    }}>
-                        <i className={`${iconClass}`} style={{ fontSize:'0.75rem' }}></i>
+            <div className="flex items-center gap-2 text-[0.86rem] font-bold text-slate-800 dark:text-slate-100 mb-2.5 pb-2 border-b border-slate-200 dark:border-slate-800 leading-tight">
+                {icon && (
+                    <div className="w-6 h-6 rounded-md bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                        {icon}
                     </div>
                 )}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+                <span className="truncate">{title}</span>
             </div>
         )}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="flex flex-col gap-2">
             {children}
         </div>
     </div>
 );
 
 export const ReadOnlyAssignment = ({ value, label }: { value?: string, label?: string }) => (
-    <div style={{ 
-        backgroundColor: 'var(--input-bg)', 
-        border: '1px solid var(--border-color)', 
-        borderRadius: '8px', 
-        padding: '6px 10px', 
-        width: '100%', 
-        boxSizing: 'border-box' 
-    }}>
-        {label && <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-color-light)', fontWeight: '700', marginBottom: '2px', letterSpacing:'0.4px' }}>{label}</div>}
-        <div style={{ fontSize: '0.85rem', fontWeight: '600', color: value ? 'var(--text-color)' : 'var(--text-color-light)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+    <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 rounded-lg px-2.5 py-1.5 w-full box-border">
+        {label && (
+            <div className="text-[0.65rem] uppercase text-slate-500 dark:text-slate-400 font-bold mb-0.5 tracking-wider">
+                {label}
+            </div>
+        )}
+        <div className={`text-[0.85rem] font-semibold truncate ${value ? 'text-slate-800 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}>
             {value || '-'}
         </div>
     </div>
@@ -89,20 +56,14 @@ export const AssignmentSelect: React.FC<AssignmentSelectProps> = ({ value, onCha
 };
 
 export const MobileAssignmentRow: React.FC<{ label?: string; subLabel?: string; children: React.ReactNode; isSubItem?: boolean }> = ({ label, subLabel, children, isSubItem }) => (
-    <div style={{ 
-        display: 'flex', 
-        flexDirection: 'column', 
-        gap: '3px', 
-        paddingLeft: isSubItem ? '8px' : '0',
-        borderLeft: isSubItem ? '2px solid var(--border-color)' : 'none'
-    }}>
+    <div className={`flex flex-col gap-1 ${isSubItem ? 'pl-2 border-l-2 border-slate-200 dark:border-slate-700' : ''}`}>
         {(label || subLabel) && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                {label && <div style={{ fontSize: '0.7rem', fontWeight: '700', color: 'var(--text-color-light)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</div>}
-                {subLabel && <div style={{ fontSize: '0.7rem', color: 'var(--text-color-light)', fontStyle: 'italic' }}>{subLabel}</div>}
+            <div className="flex justify-between items-baseline gap-2">
+                {label && <div className="text-[0.7rem] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{label}</div>}
+                {subLabel && <div className="text-[0.7rem] text-slate-500 dark:text-slate-400 italic">{subLabel}</div>}
             </div>
         )}
-        <div style={{ width: '100%' }}>{children}</div>
+        <div className="w-full">{children}</div>
     </div>
 );
 
@@ -114,20 +75,20 @@ export const MobileParticipantPair: React.FC<{
 }> = ({ enc, ayu, onEncChange, onAyuChange, lists, history, isReadOnly }) => {
     if (isReadOnly) {
         return (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+            <div className="grid grid-cols-2 gap-1.5">
                 <ReadOnlyAssignment value={enc} label="Estudiante" />
                 <ReadOnlyAssignment value={ayu} label="Ayudante" />
             </div>
         );
     }
     return (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', backgroundColor: 'var(--bg-color)', padding: '8px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+        <div className="grid grid-cols-2 gap-1.5 bg-slate-50 dark:bg-slate-800/50 p-2 rounded-lg border border-slate-200 dark:border-slate-700/80">
             <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-color-light)', display: 'block', marginBottom: '3px', textTransform:'uppercase' }}>Estudiante</span>
+                <span className="text-[0.68rem] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider">Estudiante</span>
                 <CustomSelect options={lists['publicadores'] || []} value={enc} onChange={onEncChange} historyProvider={history} />
             </div>
             <div>
-                <span style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-color-light)', display: 'block', marginBottom: '3px', textTransform:'uppercase' }}>Ayudante</span>
+                <span className="text-[0.68rem] font-bold text-slate-500 dark:text-slate-400 block mb-1 uppercase tracking-wider">Ayudante</span>
                 <CustomSelect options={lists['publicadores'] || []} value={ayu} onChange={onAyuChange} historyProvider={history} />
             </div>
         </div>

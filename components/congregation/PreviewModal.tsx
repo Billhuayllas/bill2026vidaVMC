@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PrintTemplate from './PrintTemplate';
 import { GroupMember, ReportsMap, GroupStats } from './types';
+import { X, Loader2, FileText, Share2, Send } from 'lucide-react';
 
 declare const html2pdf: any;
 declare const html2canvas: any;
@@ -21,6 +22,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ onClose, groupName, month, 
     const [scale, setScale] = useState(1);
     const [contentHeight, setContentHeight] = useState(0);
     const [generatedFile, setGeneratedFile] = useState<File | null>(null);
+    const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
 
@@ -108,9 +110,10 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ onClose, groupName, month, 
 
         // 2. Otherwise, generate the file
         setIsProcessing(true);
+        setNoticeMsg(null);
         const element = document.getElementById('print-preview-content');
         if (!element || typeof html2canvas === 'undefined') {
-            alert('Error: Librerías no cargadas.');
+            setNoticeMsg('Las librerías de exportación aún no han terminado de cargar.');
             setIsProcessing(false);
             return;
         }
@@ -166,7 +169,7 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ onClose, groupName, month, 
                 link.download = file.name;
                 link.href = URL.createObjectURL(file);
                 link.click();
-                alert("Tu dispositivo no soporta compartir directamente. Se ha descargado la imagen.");
+                setNoticeMsg('Tu dispositivo no soporta compartir directamente. Se descargó la imagen.');
             }
 
         } catch (error) {
@@ -176,53 +179,50 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ onClose, groupName, month, 
     };
 
     return (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(3px)' }} onClick={onClose}>
-            
-            {/* Modal Sheet - iOS Style */}
+        <div
+            className="fixed inset-0 z-[10000] flex justify-center items-end sm:items-center bg-slate-950/65 backdrop-blur-sm sm:p-4 animate-in fade-in duration-150"
+            onClick={onClose}
+        >
+            {/* Modal Sheet */}
             <div 
                 onClick={(e) => e.stopPropagation()} 
-                style={{ 
-                    width: '100%', 
-                    height: '92%', 
-                    maxWidth: '600px',
-                    backgroundColor: '#F2F2F7', 
-                    borderTopLeftRadius: '16px', 
-                    borderTopRightRadius: '16px', 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    overflow: 'hidden',
-                    boxShadow: '0 -4px 20px rgba(0,0,0,0.1)',
-                    animation: 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-                }}
+                className="w-full h-[92dvh] sm:h-[90vh] max-w-2xl bg-slate-100 dark:bg-slate-950 rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
             >
                 {/* Header */}
-                <div style={{ padding: '12px 16px', backgroundColor: 'white', borderBottom: '1px solid #E5E5EA', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-                    <div style={{ width: '32px' }}></div> {/* Spacer for center alignment */}
-                    <h2 style={{ margin: 0, fontSize: '17px', fontWeight: '600', color: '#000000' }}>Vista Previa</h2>
-                    <button onClick={onClose} style={{ width: '30px', height: '30px', borderRadius: '50%', border: 'none', backgroundColor: '#E5E5EA', color: '#8E8E93', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '16px' }}>
-                        <i className="fas fa-times"></i>
+                <div className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center shrink-0">
+                    <div className="w-8" />
+                    <div className="text-center min-w-0">
+                        <h2 className="m-0 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">Vista Previa</h2>
+                        <p className="m-0 text-[11px] text-slate-500 dark:text-slate-400 truncate">{groupName} · {month}</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors"
+                        title="Cerrar vista previa"
+                    >
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
 
+                {noticeMsg && (
+                    <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200 text-center">
+                        {noticeMsg}
+                    </div>
+                )}
+
                 {/* Scrollable Content */}
-                <div ref={scrollContainerRef} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0' }}>
-                    
-                    {/* Document Container */}
-                    <div style={{ 
-                        height: contentHeight > 0 ? `${contentHeight * scale}px` : 'auto', 
-                        width: '100%',
-                        display: 'flex', 
-                        justifyContent: 'center',
-                        transition: 'height 0.2s ease',
-                        marginTop: '10px',
-                        marginBottom: '40px'
-                    }}>
-                        <div ref={contentRef} style={{ 
-                            transform: `scale(${scale})`, 
-                            transformOrigin: 'top center',
-                            boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-                            backgroundColor: 'white' 
-                        }}>
+                <div ref={scrollContainerRef} className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col items-center py-5">
+                    {/* Document Container - Stays white A4 paper */}
+                    <div
+                        className="w-full flex justify-center mt-2 mb-10 transition-[height] duration-200"
+                        style={{ height: contentHeight > 0 ? `${contentHeight * scale}px` : 'auto' }}
+                    >
+                        <div
+                            ref={contentRef}
+                            className="bg-white text-slate-900 shadow-2xl origin-top"
+                            style={{ transform: `scale(${scale})` }}
+                        >
                             <PrintTemplate 
                                 elementId="print-preview-content"
                                 groupName={groupName} 
@@ -237,35 +237,31 @@ const PreviewModal: React.FC<PreviewModalProps> = ({ onClose, groupName, month, 
                 </div>
 
                 {/* Toolbar */}
-                <div style={{ padding: '12px 16px', backgroundColor: 'white', borderTop: '1px solid #E5E5EA', display: 'flex', gap: '12px', justifyContent: 'center', paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+                <div className="px-4 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex gap-3 justify-center shrink-0">
                     <button 
+                        type="button"
                         onClick={handleDownloadPDF} 
                         disabled={isProcessing}
-                        style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid #FF3B30', backgroundColor: 'white', color: '#FF3B30', fontWeight: '600', fontSize: '15px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                        className="flex-1 h-10 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 font-bold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                     >
-                        {isProcessing ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-file-pdf"></i>}
-                        PDF
+                        {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+                        <span>PDF</span>
                     </button>
                     <button 
+                        type="button"
                         onClick={handleShareWhatsApp} 
                         disabled={isProcessing}
-                        style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', backgroundColor: '#34C759', color: 'white', fontWeight: '600', fontSize: '15px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 2px 8px rgba(52, 199, 89, 0.3)' }}
+                        className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-50"
                     >
                         {isProcessing 
-                            ? <><i className="fas fa-spinner fa-spin"></i> Generando...</>
+                            ? <><Loader2 className="w-4 h-4 animate-spin" /> <span>Generando...</span></>
                             : generatedFile 
-                                ? <><i className="fas fa-paper-plane"></i> Enviar</>
-                                : <><i className="fab fa-whatsapp"></i> WhatsApp</>
+                                ? <><Send className="w-4 h-4" /> <span>Enviar</span></>
+                                : <><Share2 className="w-4 h-4" /> <span>Compartir Imagen</span></>
                         }
                     </button>
                 </div>
             </div>
-            <style>{`
-                @keyframes slideUp {
-                    from { transform: translateY(100%); }
-                    to { transform: translateY(0); }
-                }
-            `}</style>
         </div>
     );
 };

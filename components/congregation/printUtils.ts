@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import JSZip from 'jszip';
 
 /**
  * Universal print and PDF utilities to guarantee reliable document rendering,
@@ -57,6 +58,10 @@ export const printHtmlDocument = (htmlContent: string, title: string = 'Document
                     .s21-card-page:last-child {
                         page-break-after: auto !important;
                         break-after: auto !important;
+                    }
+                    tr {
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
                     }
                 }
                 * {
@@ -121,14 +126,12 @@ export const printHtmlDocument = (htmlContent: string, title: string = 'Document
 };
 
 /**
- * Genera y descarga el archivo PDF de alta resolución usando jsPDF y html2canvas.
- * Garantiza que ninguna página salga en blanco y captura exactamente las dimensiones A4.
+ * Renderiza páginas HTML A4 a un Blob PDF de alta calidad.
  */
-export const downloadHtmlAsPdf = async (
-    htmlContent: string, 
-    fileName: string,
+export const renderHtmlPagesToPdfBlob = async (
+    htmlContent: string,
     onProgress?: (msg: string) => void
-): Promise<void> => {
+): Promise<Blob> => {
     if (onProgress) onProgress('Preparando páginas para renderizado...');
 
     const doc = new jsPDF({
@@ -184,16 +187,13 @@ export const downloadHtmlAsPdf = async (
 
     const tempWrapper = document.createElement('div');
     tempWrapper.innerHTML = htmlContent;
-    
+
     // Obtenemos las páginas individuales (ya sea .s21-card-page o contenedores de página)
     let pageElements = Array.from(tempWrapper.querySelectorAll('.s21-card-page')) as HTMLElement[];
     if (pageElements.length === 0) {
-        // Fallback si no hay clase .s21-card-page
         pageElements = Array.from(tempWrapper.children) as HTMLElement[];
     }
-
     if (pageElements.length === 0) {
-        // Si es un solo bloque de HTML
         pageElements = [tempWrapper];
     }
 
@@ -205,32 +205,60 @@ export const downloadHtmlAsPdf = async (
         for (let i = 0; i < totalPages; i++) {
             if (onProgress) onProgress(`Generando página ${i + 1} de ${totalPages}...`);
 
-            // Limpiamos y agregamos solo la página actual
             const currentPg = pageElements[i].cloneNode(true) as HTMLElement;
             currentPg.style.width = '794px';
-            currentPg.style.height = '1123px';
-            currentPg.style.maxHeight = '1123px';
+            currentPg.style.minHeight = '1123px';
+            currentPg.style.height = 'auto';
+            currentPg.style.maxHeight = 'none';
             currentPg.style.backgroundColor = '#ffffff';
-            currentPg.style.overflow = 'hidden';
+            currentPg.style.overflow = 'visible';
 
-            // Removemos hijos anteriores
             while (container.childNodes.length > 1) {
                 container.removeChild(container.lastChild!);
             }
             container.appendChild(currentPg);
 
-            // Breve espera para que el motor renderice estilos y fuentes con nitidez
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise(resolve => setTimeout(resolve, 60));
 
-            const canvas = await html2canvas(currentPg, {
+            const naturalHeight = Math.max(1123, currentPg.scrollHeight || currentPg.offsetHeight);
+
+            let targetRenderElement: HTMLElement = currentPg;
+            const targetRenderHeight = 1123;
+
+            if (naturalHeight > 1123) {
+                const autoScale = Math.min(1, 1115 / naturalHeight);
+                const wrapper = document.createElement('div');
+                wrapper.style.width = '794px';
+                wrapper.style.height = '1123px';
+                wrapper.style.maxHeight = '1123px';
+                wrapper.style.overflow = 'hidden';
+                wrapper.style.backgroundColor = '#ffffff';
+                wrapper.style.position = 'relative';
+
+                currentPg.style.transform = `scale(${autoScale})`;
+                currentPg.style.transformOrigin = 'top center';
+                currentPg.style.width = '794px';
+
+                while (container.childNodes.length > 1) {
+                    container.removeChild(container.lastChild!);
+                }
+                wrapper.appendChild(currentPg);
+                container.appendChild(wrapper);
+                targetRenderElement = wrapper;
+            } else {
+                currentPg.style.height = '1123px';
+                currentPg.style.maxHeight = '1123px';
+            }
+
+            const canvas = await html2canvas(targetRenderElement, {
                 scale: 2.5,
                 useCORS: true,
                 backgroundColor: '#ffffff',
                 logging: false,
                 width: 794,
-                height: 1123,
+                height: targetRenderHeight,
                 windowWidth: 794,
-                windowHeight: 1123
+                windowHeight: targetRenderHeight
             });
 
             const imgData = canvas.toDataURL('image/jpeg', 0.98);
@@ -239,15 +267,84 @@ export const downloadHtmlAsPdf = async (
                 doc.addPage('a4', 'portrait');
             }
 
-            // Mantenemos la proporción A4 exacta (210mm x 297mm) sin estirar ni deformar
             doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
         }
 
-        if (onProgress) onProgress('Finalizando y guardando PDF...');
-        doc.save(fileName);
+        return doc.output('blob');
     } finally {
         if (document.body.contains(container)) {
             document.body.removeChild(container);
         }
     }
+};
+
+const triggerBlobDownload = (blob: Blob, fileName: string): void => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+};
+
+/**
+ * Genera y descarga el archivo PDF de alta resolución usando jsPDF y html2canvas.
+ * Garantiza que ninguna página salga en blanco y captura exactamente las dimensiones A4.
+ */
+export const downloadHtmlAsPdf = async (
+    htmlContent: string, 
+    fileName: string,
+    onProgress?: (msg: string) => void
+): Promise<void> => {
+    const pdfBlob = await renderHtmlPagesToPdfBlob(htmlContent, onProgress);
+    if (onProgress) onProgress('Finalizando y guardando PDF...');
+    triggerBlobDownload(pdfBlob, fileName);
+};
+
+export interface ZipPdfEntry {
+    path: string;
+    label: string;
+    htmlContent: string;
+}
+
+/**
+ * Genera múltiples PDFs y los empaqueta en un archivo ZIP descargable.
+ */
+export const downloadPdfEntriesAsZip = async (
+    entries: ZipPdfEntry[],
+    zipFileName: string,
+    onProgress?: (current: number, total: number, detail: string) => void,
+    cancelSignal?: { cancelled: boolean }
+): Promise<boolean> => {
+    const zip = new JSZip();
+    const total = entries.length;
+
+    for (let i = 0; i < total; i++) {
+        if (cancelSignal?.cancelled) {
+            return false;
+        }
+        const entry = entries[i];
+        onProgress?.(i + 1, total, entry.label);
+        const pdfBlob = await renderHtmlPagesToPdfBlob(entry.htmlContent);
+        if (cancelSignal?.cancelled) {
+            return false;
+        }
+        zip.file(entry.path, pdfBlob);
+    }
+
+    if (cancelSignal?.cancelled) {
+        return false;
+    }
+
+    onProgress?.(total, total, 'Comprimiendo archivo ZIP...');
+    const zipBlob = await zip.generateAsync({
+        type: 'blob',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 6 }
+    });
+
+    triggerBlobDownload(zipBlob, zipFileName);
+    return true;
 };

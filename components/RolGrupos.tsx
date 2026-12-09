@@ -15,10 +15,21 @@ import {
     ArrowLeft,
     X,
     Settings,
-    History
+    History,
+    ChevronUp,
+    ChevronDown,
+    AlertTriangle,
+    FileSpreadsheet,
+    Search,
+    Filter,
+    ChevronsUpDown,
+    ArrowLeftRight,
+    ArrowRight,
+    Trash2
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import html2pdf from 'html2pdf.js';
+import { exportRolGruposToExcel } from './congregation/rolGruposExcel';
 
 interface GroupRow {
     n: string;
@@ -361,6 +372,13 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
 
     const [showHistoryModal, setShowHistoryModal] = useState(false);
     const [historyList, setHistoryList] = useState<any[]>([]);
+    const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; onConfirm: () => void } | null>(null);
+
+    const showToast = (text: string, type: 'success' | 'error' | 'info' = 'info') => {
+        setToastMessage({ text, type });
+        setTimeout(() => setToastMessage(null), 4000);
+    };
 
     const saveHistorySnapshot = (description: string, dataToSave: any) => {
         if (!congregationId) return;
@@ -398,10 +416,32 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
         }
     }, [showHistoryModal, congregationId]);
 
-    // States for publisher autocomplete search
+    // States for publisher autocomplete search & filterable picker
     const [activeCell, setActiveCell] = useState<{ grpIdx: number; rIdx: number } | null>(null);
     const [searchQuery, setSearchQuery] = useState("");
     const [autocompleteList, setAutocompleteList] = useState<{ nombre: string; z: string; cargo: string }[]>([]);
+
+    // View filters & quick name-change controls
+    const [filterSearch, setFilterSearch] = useState("");
+    const [filterGroup, setFilterGroup] = useState<string>("all");
+    const [filterRole, setFilterRole] = useState<string>("all");
+    const [filterZone, setFilterZone] = useState<string>("all");
+    const [isFilterPickerMode, setIsFilterPickerMode] = useState<boolean>(() =>
+        typeof window !== 'undefined' ? window.innerWidth < 640 : false
+    );
+    const [showLayoutSettings, setShowLayoutSettings] = useState<boolean>(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+    );
+
+    // Filterable publisher picker modal state
+    const [pickerTarget, setPickerTarget] = useState<{ grpIdx: number; rIdx: number } | null>(null);
+    const [pickerSearch, setPickerSearch] = useState("");
+    const [pickerGroupFilter, setPickerGroupFilter] = useState<string>("all");
+    const [pickerRoleFilter, setPickerRoleFilter] = useState<string>("all");
+    const [pickerZoneFilter, setPickerZoneFilter] = useState<string>("all");
+    const [manualName, setManualName] = useState("");
+    const [manualZ, setManualZ] = useState("");
+    const [manualCargo, setManualCargo] = useState("PUB");
 
     const filteredSuggestions = useMemo(() => {
         const query = searchQuery ? normalizeString(searchQuery).trim() : '';
@@ -412,7 +452,102 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
         }).slice(0, 8);
     }, [searchQuery, autocompleteList]);
 
+    const matchesRoleFilter = (cargo: string, nombre: string, roleFilterVal: string): boolean => {
+        if (roleFilterVal === 'all') return true;
+        if (!nombre || !nombre.trim()) return false;
+        const r = displayRole(cargo, nombre).toUpperCase();
+        if (roleFilterVal === 'ANC') return r.includes('ANC');
+        if (roleFilterVal === 'SM') return r.includes('SM');
+        if (roleFilterVal === 'PR') return r.includes('PR');
+        if (roleFilterVal === 'PA') return r.includes('PA');
+        if (roleFilterVal === 'PE') return r.includes('PE');
+        if (roleFilterVal === 'PUB') return r === 'PUB' || r === 'PUBLICADOR';
+        return true;
+    };
+
+    const availableZones = useMemo(() => {
+        const zoneSet = new Set<string>();
+        grupos.forEach(g => {
+            g.filas.forEach(r => {
+                if (r.z && r.z.trim()) zoneSet.add(r.z.trim().toUpperCase());
+            });
+        });
+        autocompleteList.forEach(item => {
+            if (item.z && item.z.trim()) zoneSet.add(item.z.trim().toUpperCase());
+        });
+        return Array.from(zoneSet).sort((a, b) => a.localeCompare(b, 'es'));
+    }, [grupos, autocompleteList]);
+
+    const allKnownPublishers = useMemo(() => {
+        type AssignmentInfo = { grpIdx: number; groupName: string; rIdx: number; n: string };
+        const map = new Map<string, { nombre: string; z: string; cargo: string; assignments: AssignmentInfo[] }>();
+
+        autocompleteList.forEach(item => {
+            const cleanName = (item.nombre || '').trim();
+            if (!cleanName) return;
+            const key = normalizeString(cleanName);
+            if (!map.has(key)) {
+                map.set(key, {
+                    nombre: cleanName,
+                    z: (item.z || '').trim(),
+                    cargo: cleanRole(item.cargo || 'Publicador'),
+                    assignments: [],
+                });
+            }
+        });
+
+        grupos.forEach(grp => {
+            grp.filas.forEach((row, rIdx) => {
+                const cleanName = (row.nombre || '').trim();
+                if (!cleanName) return;
+                const key = normalizeString(cleanName);
+                const existing = map.get(key);
+                const assignment: AssignmentInfo = {
+                    grpIdx: grp.index,
+                    groupName: grp.nombreGrupo || `Grupo ${grp.index}`,
+                    rIdx,
+                    n: row.n || String(rIdx + 1),
+                };
+                if (existing) {
+                    if (!existing.z && row.z) existing.z = row.z.trim();
+                    if ((!existing.cargo || existing.cargo === 'PUB') && row.cargo) existing.cargo = cleanRole(row.cargo);
+                    existing.assignments.push(assignment);
+                } else {
+                    map.set(key, {
+                        nombre: cleanName,
+                        z: (row.z || '').trim(),
+                        cargo: cleanRole(row.cargo || 'PUB'),
+                        assignments: [assignment],
+                    });
+                }
+            });
+        });
+
+        return Array.from(map.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    }, [autocompleteList, grupos]);
+
+    const pickerFilteredPublishers = useMemo(() => {
+        const q = normalizeString(pickerSearch.trim());
+        return allKnownPublishers.filter(pub => {
+            if (q && !normalizeString(pub.nombre).includes(q)) return false;
+            if (pickerGroupFilter === 'unassigned') {
+                if (pub.assignments.length > 0) return false;
+            } else if (pickerGroupFilter !== 'all') {
+                const targetGrp = Number(pickerGroupFilter);
+                if (!pub.assignments.some(a => a.grpIdx === targetGrp)) return false;
+            }
+            if (!matchesRoleFilter(pub.cargo, pub.nombre, pickerRoleFilter)) return false;
+            if (pickerZoneFilter !== 'all' && pub.z.trim().toUpperCase() !== pickerZoneFilter) return false;
+            return true;
+        });
+    }, [allKnownPublishers, pickerSearch, pickerGroupFilter, pickerRoleFilter, pickerZoneFilter]);
+
+    const hasActiveViewFilters = Boolean(
+        filterSearch.trim() || filterGroup !== 'all' || filterRole !== 'all' || filterZone !== 'all'
+    );
+
     const [isSavingPNG, setIsSavingPNG] = useState(false);
+    const [isExportingExcel, setIsExportingExcel] = useState(false);
 
     useEffect(() => {
         if (isSavingPNG) {
@@ -957,10 +1092,8 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
     };
 
     // Dynamic import template from real supabase database
-    const handleSyncFromDatabase = async () => {
+    const executeSyncFromDatabase = async () => {
         if (isReadOnly || !congregationId) return;
-        if (!window.confirm("¿Seguro que deseas cargar los grupos desde la base de datos de la congregación? Esto creará un borrador nuevo con los publicadores de tus grupos actuales.")) return;
-
         setIsSyncing(true);
 
         const currentLocalData = {
@@ -981,7 +1114,7 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
             // 2. Fetch group members
             const groupIds = (dbGroups || []).map(g => g.id);
             if (groupIds.length === 0) {
-                alert("No se encontraron grupos activos en la base de datos para esta congregación.");
+                showToast("No se encontraron grupos activos en la base de datos para esta congregación.", "info");
                 setIsSyncing(false);
                 return;
             }
@@ -1100,13 +1233,25 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
             const sub = currentCongregation?.name || "Congregación";
             setSubtitulo(sub);
             saveToLocalStorage(titulo, sub, fontSize, nextGrupos);
-            alert("¡Directorio de grupos cargado con éxito como plantilla editable!");
+            showToast("Directorio de grupos cargado con éxito como plantilla editable.", "success");
         } catch (err: any) {
             console.error("Error importing congregation data:", err);
-            alert(`Error de sincronización: ${err.message || JSON.stringify(err)}`);
+            showToast(`Error de sincronización: ${err.message || JSON.stringify(err)}`, "error");
         } finally {
             setIsSyncing(false);
         }
+    };
+
+    const handleSyncFromDatabase = () => {
+        if (isReadOnly || !congregationId) return;
+        setConfirmAction({
+            title: "Sincronizar desde base de datos",
+            message: "¿Seguro que deseas cargar los grupos desde la base de datos de la congregación? Esto creará un borrador nuevo con los publicadores de tus grupos actuales.",
+            onConfirm: () => {
+                setConfirmAction(null);
+                executeSyncFromDatabase();
+            }
+        });
     };
 
     // Save workspace JSON to files
@@ -1182,10 +1327,10 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                         importedSubtitleFontSize,
                         importedGroupFontSizes
                     );
-                    alert('¡Copia de seguridad cargada con éxito!');
+                    showToast('Copia de seguridad cargada con éxito.', 'success');
                 }
             } catch (err) {
-                alert('Archivo inválido. Asegúrate de cargar un respaldo .json correcto de Rol de Grupos.');
+                showToast('Archivo inválido. Asegúrate de cargar un respaldo .json correcto de Rol de Grupos.', 'error');
             }
         };
         reader.readAsText(file);
@@ -1200,6 +1345,144 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
     // Download PNG from Sheet View using html2canvas
     const handleDownloadPNG = () => {
         setIsSavingPNG(true);
+    };
+
+    // Download styled Excel (.xlsx) preserving A4 6-group layout, colors, borders & filterable list sheet
+    const handleDownloadExcel = async () => {
+        if (isExportingExcel) return;
+        setIsExportingExcel(true);
+        try {
+            await exportRolGruposToExcel({
+                titulo,
+                subtitulo,
+                grupos,
+                fontSize,
+                titleFontSize,
+                subtitleFontSize,
+                pageMargin,
+                rowPadding,
+                groupGap,
+            });
+            showToast('Excel descargado con estilos conservados.', 'success');
+        } catch (err) {
+            console.error('Error exporting Excel:', err);
+            showToast('No se pudo generar el archivo Excel.', 'error');
+        } finally {
+            setIsExportingExcel(false);
+        }
+    };
+
+    const openPickerForCell = (grpIdx: number, rIdx: number) => {
+        if (isEffectiveReadOnly) return;
+        const grp = grupos.find(g => g.index === grpIdx);
+        const row = grp?.filas[rIdx];
+        setPickerTarget({ grpIdx, rIdx });
+        setPickerSearch("");
+        setPickerGroupFilter("all");
+        setPickerRoleFilter("all");
+        setPickerZoneFilter("all");
+        setManualName(row?.nombre || "");
+        setManualZ(row?.z || "");
+        setManualCargo(row?.nombre ? displayRole(row.cargo, row.nombre) : "PUB");
+        setActiveCell(null);
+    };
+
+    const applyPickerAssignment = (
+        pub: { nombre: string; z: string; cargo: string },
+        mode: 'assign' | 'move' | 'swap',
+        sourceAssignment?: { grpIdx: number; rIdx: number }
+    ) => {
+        if (!pickerTarget || isReadOnly) return;
+        const { grpIdx: targetGrpIdx, rIdx: targetRIdx } = pickerTarget;
+        const targetGrp = grupos.find(g => g.index === targetGrpIdx);
+        const targetOldRow = targetGrp?.filas[targetRIdx] || { n: String(targetRIdx + 1), z: '', nombre: '', cargo: '' };
+
+        const nextGrupos = grupos.map(grp => ({
+            ...grp,
+            filas: grp.filas.map(r => ({ ...r })),
+        }));
+
+        const targetGrpObj = nextGrupos.find(g => g.index === targetGrpIdx);
+        if (!targetGrpObj || !targetGrpObj.filas[targetRIdx]) return;
+
+        targetGrpObj.filas[targetRIdx] = {
+            ...targetGrpObj.filas[targetRIdx],
+            nombre: pub.nombre,
+            z: pub.z || '',
+            cargo: cleanRole(pub.cargo || 'PUB'),
+        };
+
+        if (sourceAssignment && (sourceAssignment.grpIdx !== targetGrpIdx || sourceAssignment.rIdx !== targetRIdx)) {
+            const sourceGrpObj = nextGrupos.find(g => g.index === sourceAssignment.grpIdx);
+            if (sourceGrpObj && sourceGrpObj.filas[sourceAssignment.rIdx]) {
+                if (mode === 'move') {
+                    sourceGrpObj.filas[sourceAssignment.rIdx] = {
+                        ...sourceGrpObj.filas[sourceAssignment.rIdx],
+                        nombre: '',
+                        z: '',
+                        cargo: '',
+                    };
+                } else if (mode === 'swap') {
+                    sourceGrpObj.filas[sourceAssignment.rIdx] = {
+                        ...sourceGrpObj.filas[sourceAssignment.rIdx],
+                        nombre: targetOldRow.nombre || '',
+                        z: targetOldRow.z || '',
+                        cargo: targetOldRow.nombre ? cleanRole(targetOldRow.cargo || 'PUB') : '',
+                    };
+                }
+            }
+        }
+
+        setGrupos(nextGrupos);
+        saveToLocalStorage(titulo, subtitulo, fontSize, nextGrupos);
+        setPickerTarget(null);
+        showToast(
+            mode === 'swap'
+                ? `Intercambiado: ${pub.nombre} ahora en ${targetGrpObj.nombreGrupo}.`
+                : mode === 'move'
+                    ? `Movido: ${pub.nombre} a ${targetGrpObj.nombreGrupo}.`
+                    : `Asignado: ${pub.nombre}.`,
+            'success'
+        );
+    };
+
+    const handleSaveManualPickerRow = () => {
+        if (!pickerTarget || isReadOnly) return;
+        const { grpIdx, rIdx } = pickerTarget;
+        const trimmedName = manualName.trim();
+        const nextGrupos = grupos.map(grp => {
+            if (grp.index !== grpIdx) return grp;
+            const nextFilas = grp.filas.map((row, idx) => {
+                if (idx !== rIdx) return row;
+                return {
+                    ...row,
+                    nombre: trimmedName,
+                    z: manualZ.trim().toUpperCase(),
+                    cargo: trimmedName ? cleanRole(manualCargo || 'PUB') : '',
+                };
+            });
+            return { ...grp, filas: nextFilas };
+        });
+        setGrupos(nextGrupos);
+        saveToLocalStorage(titulo, subtitulo, fontSize, nextGrupos);
+        setPickerTarget(null);
+        showToast('Fila actualizada.', 'success');
+    };
+
+    const handleClearPickerRow = () => {
+        if (!pickerTarget || isReadOnly) return;
+        const { grpIdx, rIdx } = pickerTarget;
+        const nextGrupos = grupos.map(grp => {
+            if (grp.index !== grpIdx) return grp;
+            const nextFilas = grp.filas.map((row, idx) =>
+                idx === rIdx ? { ...row, nombre: '', z: '', cargo: '' } : row
+            );
+            return { ...grp, filas: nextFilas };
+        });
+        setGrupos(nextGrupos);
+        saveToLocalStorage(titulo, subtitulo, fontSize, nextGrupos);
+        setPickerTarget(null);
+        showToast('Fila vaciada.', 'info');
     };
 
     const renderCargoCell = (grpIdx: number, row: GroupRow, rIdx: number) => {
@@ -1217,11 +1500,11 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                 </div>
                 {!isEffectiveReadOnly && (
                     <div className="absolute right-0 top-0 bottom-0 flex flex-col justify-center opacity-0 group-hover/cargo:opacity-100 print-hidden bg-white/90 border-l border-slate-200 select-none cursor-pointer" contentEditable={false}>
-                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleMoveRowUp(grpIdx, rIdx)} className="px-[5px] hover:bg-slate-200 text-slate-600 text-[8px] h-1/2 flex items-center justify-center transition-colors cursor-pointer" title="Subir fila">
-                            <i className="fas fa-chevron-up"></i>
+                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleMoveRowUp(grpIdx, rIdx)} className="px-[5px] hover:bg-slate-200 text-slate-600 h-1/2 flex items-center justify-center transition-colors cursor-pointer" title="Subir fila">
+                            <ChevronUp className="w-2.5 h-2.5" />
                         </button>
-                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleMoveRowDown(grpIdx, rIdx)} className="px-[5px] hover:bg-slate-200 text-slate-600 text-[8px] h-1/2 flex items-center justify-center transition-colors cursor-pointer" title="Bajar fila">
-                            <i className="fas fa-chevron-down"></i>
+                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handleMoveRowDown(grpIdx, rIdx)} className="px-[5px] hover:bg-slate-200 text-slate-600 h-1/2 flex items-center justify-center transition-colors cursor-pointer" title="Bajar fila">
+                            <ChevronDown className="w-2.5 h-2.5" />
                         </button>
                     </div>
                 )}
@@ -1260,33 +1543,43 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                              </div>
                          </div>
 
-                         <div className="flex items-center gap-2">
+                         <div className="flex flex-wrap items-center gap-2">
                              <span className="text-[9px] font-mono bg-slate-800 text-indigo-300 border border-slate-700 px-2 py-1 rounded hidden md:inline-block">
                                  AJUSTE EXACTO: 1 HOJA A4
                              </span>
 
-                             {/* PDF & PNG & Imprimir */}
+                             {/* PDF, Excel, PNG & Imprimir */}
                              <button 
                                  onClick={handleDownloadPDF} 
-                                 disabled={isSaving || isSavingPNG}
-                                 className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95"
+                                 disabled={isSaving || isSavingPNG || isExportingExcel}
+                                 className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95 cursor-pointer"
                              >
                                  <FileDown className="w-3.5 h-3.5" />
                                  {isSaving ? 'Generando...' : 'Descargar PDF'}
                              </button>
 
                              <button 
+                                 onClick={handleDownloadExcel} 
+                                 disabled={isSaving || isSavingPNG || isExportingExcel}
+                                 className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95 cursor-pointer"
+                                 title="Descargar Excel (.xlsx) conservando colores y bordes"
+                             >
+                                 <FileSpreadsheet className="w-3.5 h-3.5" />
+                                 {isExportingExcel ? 'Generando...' : 'Descargar Excel'}
+                             </button>
+
+                             <button 
                                  onClick={handleDownloadPNG} 
-                                 disabled={isSaving || isSavingPNG}
-                                 className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95"
+                                 disabled={isSaving || isSavingPNG || isExportingExcel}
+                                 className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95 cursor-pointer"
                              >
                                  <FileDown className="w-3.5 h-3.5" />
-                                 {isSavingPNG ? 'Generando PNG...' : 'Descargar en 4K PNG'}
+                                 {isSavingPNG ? 'Generando PNG...' : 'PNG 4K'}
                              </button>
 
                              <button 
                                  onClick={() => window.print()} 
-                                 className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95"
+                                 className="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow active:scale-95 cursor-pointer"
                              >
                                  <Printer className="w-3.5 h-3.5" />
                                  Imprimir / Guardar
@@ -1294,7 +1587,7 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
 
                              <button 
                                  onClick={() => setIsPrintPreview(false)}
-                                 className="text-slate-400 hover:text-slate-200 p-2 rounded transition"
+                                 className="text-slate-400 hover:text-slate-200 w-8 h-8 p-0 flex items-center justify-center rounded transition cursor-pointer"
                                  title="Cerrar vista previa"
                              >
                                  <X className="w-4 h-4" />
@@ -1303,123 +1596,12 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                      </div>
 
                      {/* INTERACTIVE MARGINS & LAYOUT SLIDERS IN PRINT PREVIEW MODE */}
-                     <div className="pt-2 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
-                         <div className="flex items-center gap-1.5 text-blue-400 font-semibold">
-                             <Settings className="w-3.5 h-3.5" />
-                             <span>Ajustar Márgenes / Diseño en Tiempo Real:</span>
-                         </div>
-
-                         <div className="flex flex-wrap items-center gap-3">
-                             {/* Page Margin Slider */}
-                             <div className="flex items-center gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                 <span className="font-semibold text-slate-400">Margen de Hoja:</span>
-                                 <input 
-                                     type="range" 
-                                     min="4" 
-                                     max="24" 
-                                     value={pageMargin} 
-                                     className="w-20 sm:w-24 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
-                                     onChange={(e) => {
-                                         const val = Number(e.target.value);
-                                         setPageMargin(val);
-                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, val, rowPadding, groupGap, titleFontSize, subtitleFontSize, groupFontSizes);
-                                     }}
-                                 />
-                                 <span className="font-bold text-slate-200 min-w-[28px] text-right">{pageMargin}mm</span>
+                     <div className="pt-2.5 border-t border-slate-800/80 space-y-2.5 text-xs">
+                         <div className="flex items-center justify-between gap-2">
+                             <div className="flex items-center gap-1.5 text-blue-400 font-semibold">
+                                 <Settings className="w-3.5 h-3.5" />
+                                 <span>Ajustar Márgenes / Diseño en Tiempo Real</span>
                              </div>
- 
-                             {/* Row Padding Slider */}
-                             <div className="flex items-center gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                 <span className="font-semibold text-slate-400">Filas (Relleno):</span>
-                                 <input 
-                                     type="range" 
-                                     min="1" 
-                                     max="12" 
-                                     step="0.5"
-                                     value={rowPadding} 
-                                     className="w-20 sm:w-24 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
-                                     onChange={(e) => {
-                                         const val = Number(e.target.value);
-                                         setRowPadding(val);
-                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, val, groupGap, titleFontSize, subtitleFontSize, groupFontSizes);
-                                     }}
-                                 />
-                                 <span className="font-bold text-slate-200 min-w-[28px] text-right">{rowPadding}px</span>
-                             </div>
- 
-                             {/* Gap Spacing Slider */}
-                             <div className="flex items-center gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                 <span className="font-semibold text-slate-400">Separación Cuadros:</span>
-                                 <input 
-                                     type="range" 
-                                     min="4" 
-                                     max="24" 
-                                     value={groupGap} 
-                                     className="w-20 sm:w-24 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
-                                     onChange={(e) => {
-                                         const val = Number(e.target.value);
-                                         setGroupGap(val);
-                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, val, titleFontSize, subtitleFontSize, groupFontSizes);
-                                     }}
-                                 />
-                                 <span className="font-bold text-slate-200 min-w-[28px] text-right">{groupGap}px</span>
-                             </div>
-
-                             {/* Title Font Size Slider */}
-                             <div className="flex items-center gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                 <span className="font-semibold text-slate-400">Letra Título:</span>
-                                 <input 
-                                     type="range" 
-                                     min="12" 
-                                     max="28" 
-                                     value={titleFontSize} 
-                                     className="w-16 sm:w-20 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
-                                     onChange={(e) => {
-                                         const val = Number(e.target.value);
-                                         setTitleFontSize(val);
-                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, groupGap, val, subtitleFontSize, groupFontSizes);
-                                     }}
-                                 />
-                                 <span className="font-bold text-slate-200 min-w-[24px] text-right">{titleFontSize}px</span>
-                             </div>
-
-                             {/* Subtitle Font Size Slider */}
-                            <div className="flex items-center gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                <span className="font-semibold text-slate-400">Letra Subtítulo:</span>
-                                <input 
-                                    type="range" 
-                                    min="8" 
-                                    max="18" 
-                                    value={subtitleFontSize} 
-                                    className="w-16 sm:w-20 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
-                                    onChange={(e) => {
-                                        const val = Number(e.target.value);
-                                        setSubtitleFontSize(val);
-                                        saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, groupGap, titleFontSize, val, groupFontSizes);
-                                    }}
-                                />
-                                <span className="font-bold text-slate-200 min-w-[24px] text-right">{subtitleFontSize}px</span>
-                            </div>
-
-                            {/* Publishers Font Size Slider */}
-                            <div className="flex items-center gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
-                                <span className="font-semibold text-slate-400">Letra Publicadores:</span>
-                                <input 
-                                    type="range" 
-                                    min="8" 
-                                    max="14" 
-                                    value={fontSize} 
-                                    className="w-16 sm:w-20 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
-                                    onChange={(e) => {
-                                        const val = Number(e.target.value);
-                                        setFontSize(val);
-                                        saveToLocalStorage(titulo, subtitulo, val, grupos);
-                                    }}
-                                />
-                                <span className="font-bold text-slate-200 min-w-[24px] text-right">{fontSize}px</span>
-                            </div>
-
-                             {/* Reset Button */}
                              <button 
                                  onClick={() => {
                                      setPageMargin(10);
@@ -1432,84 +1614,197 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                      setGroupFontSizes(defaultGrpsSizes);
                                      saveToLocalStorage(titulo, subtitulo, 10, grupos, 10, 3, 12, 18, 11, defaultGrpsSizes);
                                  }}
-                                 className="text-slate-500 hover:text-red-400 font-semibold px-2 py-1.5 rounded border border-transparent hover:border-red-400/10 transition-all cursor-pointer hover:bg-red-400/5"
+                                 className="text-slate-400 hover:text-rose-400 font-semibold px-2.5 py-1 rounded border border-slate-800 hover:border-rose-400/30 transition-all cursor-pointer hover:bg-rose-400/5 whitespace-nowrap"
                                  title="Volver a los valores predeterminados"
                              >
                                  Restablecer
                              </button>
                          </div>
+
+                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                             {/* Page Margin Slider */}
+                             <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 min-w-0">
+                                 <span className="font-semibold text-slate-400 truncate">Margen de Hoja:</span>
+                                 <input 
+                                     type="range" 
+                                     min="4" 
+                                     max="24" 
+                                     value={pageMargin} 
+                                     className="flex-1 min-w-0 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
+                                     onChange={(e) => {
+                                         const val = Number(e.target.value);
+                                         setPageMargin(val);
+                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, val, rowPadding, groupGap, titleFontSize, subtitleFontSize, groupFontSizes);
+                                     }}
+                                 />
+                                 <span className="font-mono tabular-nums font-bold text-slate-200 min-w-[38px] text-right shrink-0">{pageMargin}mm</span>
+                             </div>
+ 
+                             {/* Row Padding Slider */}
+                             <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 min-w-0">
+                                 <span className="font-semibold text-slate-400 truncate">Filas (Relleno):</span>
+                                 <input 
+                                     type="range" 
+                                     min="1" 
+                                     max="12" 
+                                     step="0.5"
+                                     value={rowPadding} 
+                                     className="flex-1 min-w-0 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
+                                     onChange={(e) => {
+                                         const val = Number(e.target.value);
+                                         setRowPadding(val);
+                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, val, groupGap, titleFontSize, subtitleFontSize, groupFontSizes);
+                                     }}
+                                 />
+                                 <span className="font-mono tabular-nums font-bold text-slate-200 min-w-[38px] text-right shrink-0">{rowPadding}px</span>
+                             </div>
+ 
+                             {/* Gap Spacing Slider */}
+                             <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 min-w-0">
+                                 <span className="font-semibold text-slate-400 truncate">Separación Cuadros:</span>
+                                 <input 
+                                     type="range" 
+                                     min="4" 
+                                     max="24" 
+                                     value={groupGap} 
+                                     className="flex-1 min-w-0 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
+                                     onChange={(e) => {
+                                         const val = Number(e.target.value);
+                                         setGroupGap(val);
+                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, val, titleFontSize, subtitleFontSize, groupFontSizes);
+                                     }}
+                                 />
+                                 <span className="font-mono tabular-nums font-bold text-slate-200 min-w-[38px] text-right shrink-0">{groupGap}px</span>
+                             </div>
+
+                             {/* Title Font Size Slider */}
+                             <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 min-w-0">
+                                 <span className="font-semibold text-slate-400 truncate">Letra Título:</span>
+                                 <input 
+                                     type="range" 
+                                     min="12" 
+                                     max="28" 
+                                     value={titleFontSize} 
+                                     className="flex-1 min-w-0 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
+                                     onChange={(e) => {
+                                         const val = Number(e.target.value);
+                                         setTitleFontSize(val);
+                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, groupGap, val, subtitleFontSize, groupFontSizes);
+                                     }}
+                                 />
+                                 <span className="font-mono tabular-nums font-bold text-slate-200 min-w-[38px] text-right shrink-0">{titleFontSize}px</span>
+                             </div>
+
+                             {/* Subtitle Font Size Slider */}
+                            <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 min-w-0">
+                                <span className="font-semibold text-slate-400 truncate">Letra Subtítulo:</span>
+                                <input 
+                                    type="range" 
+                                    min="8" 
+                                    max="18" 
+                                    value={subtitleFontSize} 
+                                    className="flex-1 min-w-0 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
+                                    onChange={(e) => {
+                                        const val = Number(e.target.value);
+                                        setSubtitleFontSize(val);
+                                        saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, groupGap, titleFontSize, val, groupFontSizes);
+                                    }}
+                                />
+                                <span className="font-mono tabular-nums font-bold text-slate-200 min-w-[38px] text-right shrink-0">{subtitleFontSize}px</span>
+                            </div>
+
+                            {/* Publishers Font Size Slider */}
+                            <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 min-w-0">
+                                <span className="font-semibold text-slate-400 truncate">Letra Publicadores:</span>
+                                <input 
+                                    type="range" 
+                                    min="8" 
+                                    max="14" 
+                                    value={fontSize} 
+                                    className="flex-1 min-w-0 h-1 bg-slate-800 rounded-lg cursor-pointer accent-blue-500"
+                                    onChange={(e) => {
+                                        const val = Number(e.target.value);
+                                        setFontSize(val);
+                                        saveToLocalStorage(titulo, subtitulo, val, grupos);
+                                    }}
+                                />
+                                <span className="font-mono tabular-nums font-bold text-slate-200 min-w-[38px] text-right shrink-0">{fontSize}px</span>
+                            </div>
+                         </div>
                      </div>
                  </div>
              ) : (
                  /* CONTROL BAR (HIDDEN IN PRINT) */
-                 <div className="print-hidden max-w-[21.5cm] mx-auto mb-4 bg-[var(--card-bg-color)] rounded-xl shadow-md p-4 border border-[var(--border-color)]">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                        <div>
-                            <h1 className="text-xl font-extrabold text-[var(--text-color)] flex items-center gap-2">
-                                <span className="p-1 px-1.5 bg-blue-500/10 text-blue-500 rounded-lg text-sm font-black">ROL</span>
-                                {titulo || "Rol de Grupos"}
-                            </h1>
-                            <p className="text-xs text-[var(--text-color-light)] mt-1 flex items-center gap-1">
-                                Administra de forma visual los 6 grupos de predicación. Se autoguarda automáticamente.
-                                {showSuccessBadge && (
-                                    <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 animate-pulse ml-2">
-                                        <Check className="w-3 h-3" /> Autosalvado
-                                    </span>
-                                )}
-                            </p>
-                        </div>
+                 <div className="print-hidden max-w-[21.5cm] mx-auto mb-4 ds-card p-4">
+                    <div className="flex flex-col gap-3.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <span className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-md text-xs font-black tracking-wide">ROL</span>
+                                    <span>{titulo || "Rol de Grupos"}</span>
+                                </h1>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
+                                    <span>Administra de forma visual los 6 grupos de predicación.</span>
+                                    {showSuccessBadge && (
+                                        <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5">
+                                            <Check className="w-3 h-3" /> Autosalvado
+                                        </span>
+                                    )}
+                                </p>
+                            </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                            {/* Font size control */}
-                            <div className="bg-[var(--input-bg)] border border-[var(--border-color)] rounded-lg p-1.5 flex items-center gap-2">
-                                <span className="text-xs font-semibold text-[var(--text-color-light)] flex items-center gap-1">
-                                    <Type className="w-3.5 h-3.5 text-[var(--text-color-light)]" /> Letra Publicadores:
+                            {/* Quick Font size control */}
+                            <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 flex items-center gap-2 shrink-0">
+                                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1 whitespace-nowrap">
+                                    <Type className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Letra Publicadores:
                                 </span>
                                 <input 
                                     type="range" 
                                     min="8" 
                                     max="14" 
                                     value={fontSize} 
-                                    className="w-16 h-1 bg-[var(--border-color)] rounded-lg cursor-pointer accent-blue-600"
+                                    className="w-16 h-1 bg-slate-300 dark:bg-slate-700 rounded-lg cursor-pointer accent-blue-600"
                                     onChange={(e) => {
                                         const size = Number(e.target.value);
                                         setFontSize(size);
                                         saveToLocalStorage(titulo, subtitulo, size, grupos);
                                     }}
                                 />
-                                <span className="text-xs font-bold text-[var(--text-color)] min-w-[24px]">{fontSize}px</span>
+                                <span className="text-xs font-mono tabular-nums font-bold text-slate-900 dark:text-white min-w-[30px] text-right">{fontSize}px</span>
                             </div>
+                        </div>
 
+                        <div className="flex flex-wrap items-center gap-2">
                             {/* Database Sync */}
                             {!isReadOnly && (
                                 <button 
                                     onClick={handleSyncFromDatabase}
                                     disabled={isSyncing}
-                                    className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
+                                    className="ds-btn-secondary h-8 px-3 text-xs font-semibold cursor-pointer disabled:opacity-50"
                                     title="Importar borrador desde la base de datos de la congregación"
                                 >
-                                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                                    Sinc. Base Datos
+                                    <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isSyncing ? 'animate-spin' : ''}`} />
+                                    <span>Sinc. Base Datos</span>
                                 </button>
                             )}
 
                             {/* Backups PC options */}
                             <button 
                                 onClick={handleExportBackup} 
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
+                                className="ds-btn-secondary h-8 px-3 text-xs font-semibold cursor-pointer"
                                 title="Descargar archivo de respaldo .json"
                             >
-                                <Download className="w-3.5 h-3.5" />
-                                Guardar en PC
+                                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>Guardar en PC</span>
                             </button>
 
                             <button 
                                 onClick={() => fileInputRef.current?.click()} 
-                                className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
+                                className="ds-btn-secondary h-8 px-3 text-xs font-semibold cursor-pointer"
                                 title="Cargar copia de seguridad guardada anteriormente"
                             >
-                                <Upload className="w-3.5 h-3.5" />
-                                Cargar de PC
+                                <Upload className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                <span>Cargar de PC</span>
                             </button>
                             <input 
                                 type="file" 
@@ -1521,172 +1816,307 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
 
                             <button 
                                 onClick={() => setShowHistoryModal(true)} 
-                                className="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
-                                title="Ver historial de autoguardados y cambios de Turso"
+                                className="ds-btn-secondary h-8 px-3 text-xs font-semibold cursor-pointer"
+                                title="Ver historial de autoguardados y cambios"
                             >
-                                <History className="w-3.5 h-3.5" />
-                                Historial
+                                <History className="w-3.5 h-3.5 text-slate-500" />
+                                <span>Historial</span>
                             </button>
 
-                            <div className="h-5 w-[1px] bg-[var(--border-color)] mx-1" />
+                            <div className="h-5 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5 hidden sm:block" />
 
                             {/* Vista Previa */}
                             <button 
                                 onClick={() => setIsPrintPreview(true)} 
-                                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95 font-bold"
+                                className="ds-btn-secondary h-8 px-3 text-xs font-bold cursor-pointer"
                                 title="Ver previsualización exacta antes de imprimir"
                             >
-                                <Eye className="w-3.5 h-3.5" />
-                                Vista Previa
+                                <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                <span>Vista Previa</span>
                             </button>
 
-                            {/* PDF & PNG & Imprimir */}
+                            {/* PDF, Excel, PNG & Imprimir */}
                             <button 
                                 onClick={handleDownloadPDF} 
-                                disabled={isSaving || isSavingPNG}
-                                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
+                                disabled={isSaving || isSavingPNG || isExportingExcel}
+                                className="ds-btn-primary h-8 px-3 text-xs font-semibold cursor-pointer disabled:opacity-50"
                             >
                                 <FileDown className="w-3.5 h-3.5" />
-                                {isSaving ? 'Descargando...' : 'Descargar PDF'}
+                                <span>{isSaving ? 'Descargando...' : 'Descargar PDF'}</span>
+                            </button>
+
+                            <button 
+                                onClick={handleDownloadExcel} 
+                                disabled={isSaving || isSavingPNG || isExportingExcel}
+                                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 shadow-sm"
+                                title="Descargar Excel (.xlsx) conservando los colores, bordes y formato del Rol"
+                            >
+                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                                <span>{isExportingExcel ? 'Generando...' : 'Excel'}</span>
                             </button>
 
                             <button 
                                 onClick={handleDownloadPNG} 
-                                disabled={isSaving || isSavingPNG}
-                                className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
+                                disabled={isSaving || isSavingPNG || isExportingExcel}
+                                className="ds-btn-secondary h-8 px-3 text-xs font-semibold cursor-pointer disabled:opacity-50"
                             >
-                                <FileDown className="w-3.5 h-3.5" />
-                                {isSavingPNG ? 'Descargando PNG...' : 'Descargar en 4K PNG'}
+                                <FileDown className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                                <span>{isSavingPNG ? 'Descargando...' : 'PNG 4K'}</span>
                             </button>
 
                             <button 
                                 onClick={() => window.print()} 
-                                className="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition shadow-sm hover:shadow active:scale-95"
+                                className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
                             >
                                 <Printer className="w-3.5 h-3.5" />
-                                Imprimir
+                                <span>Imprimir</span>
                             </button>
                         </div>
                     </div>
 
-                    {/* INTERACTIVE MARGINS & LAYOUT SLIDERS (JUST LIKE MS WORD) */}
-                    <div className="mt-4 pt-3.5 border-t border-[var(--border-color)] flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs select-none">
-                        <div className="flex items-center gap-1.5 text-blue-500 font-bold">
-                            <Settings className="w-4 h-4" />
-                            <span>Diseño de Página (Personalizar Margen y Espacio):</span>
+                    {/* FILTROS PARA VER Y CAMBIAR NOMBRES */}
+                    <div className="mt-3.5 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                                <Filter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                <span>Filtros y Cambio de Nombres</span>
+                                {hasActiveViewFilters && (
+                                    <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                                        Filtro activo
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {!isEffectiveReadOnly && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsFilterPickerMode(prev => !prev)}
+                                        className={`h-7 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+                                            isFilterPickerMode
+                                                ? 'bg-blue-600 border-blue-600 text-white'
+                                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
+                                        }`}
+                                        title="Al tocar un nombre en la tabla se abre la lista con filtros para cambiar o mover"
+                                    >
+                                        <ChevronsUpDown className="w-3 h-3 shrink-0" />
+                                        <span>{isFilterPickerMode ? 'Tocar nombre: Lista' : 'Tocar nombre: Escribir'}</span>
+                                    </button>
+                                )}
+                                {hasActiveViewFilters && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFilterSearch("");
+                                            setFilterGroup("all");
+                                            setFilterRole("all");
+                                            setFilterZone("all");
+                                        }}
+                                        className="h-7 px-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <X className="w-3 h-3" />
+                                        <span>Limpiar</span>
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                            <div className="relative min-w-0">
+                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={filterSearch}
+                                    onChange={(e) => setFilterSearch(e.target.value)}
+                                    placeholder="Buscar nombre..."
+                                    className="ds-input w-full h-8 min-h-8 py-1 pl-8 pr-7 text-xs"
+                                />
+                                {filterSearch && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFilterSearch("")}
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 p-0 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+                                        title="Borrar búsqueda"
+                                    >
+                                        <X className="w-3 h-3" />
+                                    </button>
+                                )}
+                            </div>
+
+                            <select
+                                value={filterGroup}
+                                onChange={(e) => setFilterGroup(e.target.value)}
+                                className="ds-select w-full h-8 min-h-8 py-1 px-2.5 text-xs font-semibold"
+                            >
+                                <option value="all">Todos los grupos (6)</option>
+                                {grupos.map(g => (
+                                    <option key={g.index} value={String(g.index)}>
+                                        {g.nombreGrupo}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                value={filterRole}
+                                onChange={(e) => setFilterRole(e.target.value)}
+                                className="ds-select w-full h-8 min-h-8 py-1 px-2.5 text-xs font-semibold"
+                            >
+                                <option value="all">Todas las designaciones</option>
+                                <option value="ANC">Ancianos (ANC)</option>
+                                <option value="SM">Siervos Min. (SM)</option>
+                                <option value="PR">Precursor Regular (PR)</option>
+                                <option value="PA">Precursor Auxiliar (PA)</option>
+                                <option value="PE">Precursor Especial (PE)</option>
+                                <option value="PUB">Publicadores (PUB)</option>
+                            </select>
+
+                            <select
+                                value={filterZone}
+                                onChange={(e) => setFilterZone(e.target.value)}
+                                className="ds-select w-full h-8 min-h-8 py-1 px-2.5 text-xs font-semibold"
+                            >
+                                <option value="all">Todas las zonas (Z)</option>
+                                {availableZones.map(z => (
+                                    <option key={z} value={z}>
+                                        Zona {z}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {!isEffectiveReadOnly && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">
+                                Toca <span className="font-semibold text-blue-600 dark:text-blue-400 inline-flex items-center gap-0.5"><ChevronsUpDown className="w-3 h-3 inline" /></span> en cualquier fila para cambiar, mover o intercambiar un publicador desde la lista con filtros.
+                            </p>
+                        )}
+                    </div>
+
+                    {/* INTERACTIVE MARGINS & LAYOUT SLIDERS */}
+                    <div className="mt-3.5 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs select-none">
+                        <div className="flex items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowLayoutSettings(prev => !prev)}
+                                className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-bold cursor-pointer p-0 bg-transparent border-0 text-left"
+                            >
+                                <Settings className="w-4 h-4 shrink-0" />
+                                <span>Diseño de Página (Márgenes y Espacio)</span>
+                                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showLayoutSettings ? 'rotate-180' : ''}`} />
+                            </button>
+                            {showLayoutSettings && (
+                                <button 
+                                    onClick={() => {
+                                        setPageMargin(10);
+                                        setRowPadding(3);
+                                        setGroupGap(12);
+                                        setTitleFontSize(18);
+                                        setSubtitleFontSize(11);
+                                        setFontSize(10);
+                                        const defaultGrpsSizes = [10, 10, 10, 10, 10, 10];
+                                        setGroupFontSizes(defaultGrpsSizes);
+                                        saveToLocalStorage(titulo, subtitulo, 10, grupos, 10, 3, 12, 18, 11, defaultGrpsSizes);
+                                    }}
+                                    className="text-slate-500 hover:text-rose-500 font-semibold px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-800 transition-all cursor-pointer whitespace-nowrap"
+                                    title="Volver a los valores predeterminados"
+                                >
+                                    Restablecer
+                                </button>
+                            )}
+                        </div>
+
+                        {showLayoutSettings && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                             {/* Page Margin Slider */}
-                            <div className="flex items-center gap-2 bg-[var(--input-bg)] px-2.5 py-1.5 rounded-lg border border-[var(--border-color)]">
-                                <span className="font-semibold text-[var(--text-color-light)]">Margen de Hoja:</span>
+                            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 min-w-0">
+                                <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">Margen Hoja:</span>
                                 <input 
                                     type="range" 
                                     min="4" 
                                     max="24" 
                                     value={pageMargin} 
-                                    className="w-20 sm:w-24 h-1 bg-[var(--border-color)] rounded-lg cursor-pointer accent-blue-600"
+                                    className="flex-1 min-w-0 h-1 bg-slate-300 dark:bg-slate-700 rounded-lg cursor-pointer accent-blue-600"
                                     onChange={(e) => {
                                         const val = Number(e.target.value);
                                         setPageMargin(val);
                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, val, rowPadding, groupGap, titleFontSize, subtitleFontSize, groupFontSizes);
                                     }}
                                 />
-                                <span className="font-bold text-[var(--text-color)] min-w-[28px] text-right">{pageMargin}mm</span>
+                                <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white min-w-[38px] text-right shrink-0">{pageMargin}mm</span>
                             </div>
 
                             {/* Row Padding Slider */}
-                            <div className="flex items-center gap-2 bg-[var(--input-bg)] px-2.5 py-1.5 rounded-lg border border-[var(--border-color)]">
-                                <span className="font-semibold text-[var(--text-color-light)]">Tamaño de Fila (Relleno):</span>
+                            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 min-w-0">
+                                <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">Relleno Fila:</span>
                                 <input 
                                     type="range" 
                                     min="1" 
                                     max="12" 
                                     step="0.5"
                                     value={rowPadding} 
-                                    className="w-20 sm:w-24 h-1 bg-[var(--border-color)] rounded-lg cursor-pointer accent-blue-600"
+                                    className="flex-1 min-w-0 h-1 bg-slate-300 dark:bg-slate-700 rounded-lg cursor-pointer accent-blue-600"
                                     onChange={(e) => {
                                         const val = Number(e.target.value);
                                         setRowPadding(val);
                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, val, groupGap, titleFontSize, subtitleFontSize, groupFontSizes);
                                     }}
                                 />
-                                <span className="font-bold text-[var(--text-color)] min-w-[28px] text-right">{rowPadding}px</span>
+                                <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white min-w-[38px] text-right shrink-0">{rowPadding}px</span>
                             </div>
 
                             {/* Gap Spacing Slider */}
-                            <div className="flex items-center gap-2 bg-[var(--input-bg)] px-2.5 py-1.5 rounded-lg border border-[var(--border-color)]">
-                                <span className="font-semibold text-[var(--text-color-light)]">Separación de Cuadros:</span>
+                            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 min-w-0">
+                                <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">Separación:</span>
                                 <input 
                                     type="range" 
                                     min="4" 
                                     max="24" 
                                     value={groupGap} 
-                                    className="w-20 sm:w-24 h-1 bg-[var(--border-color)] rounded-lg cursor-pointer accent-blue-600"
+                                    className="flex-1 min-w-0 h-1 bg-slate-300 dark:bg-slate-700 rounded-lg cursor-pointer accent-blue-600"
                                     onChange={(e) => {
                                         const val = Number(e.target.value);
                                         setGroupGap(val);
                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, val, titleFontSize, subtitleFontSize, groupFontSizes);
                                     }}
                                 />
-                                <span className="font-bold text-[var(--text-color)] min-w-[28px] text-right">{groupGap}px</span>
+                                <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white min-w-[38px] text-right shrink-0">{groupGap}px</span>
                             </div>
 
                             {/* Title Font Size Slider */}
-                            <div className="flex items-center gap-2 bg-[var(--input-bg)] px-2.5 py-1.5 rounded-lg border border-[var(--border-color)]">
-                                <span className="font-semibold text-[var(--text-color-light)]">Letra Título:</span>
+                            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 min-w-0">
+                                <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">Letra Título:</span>
                                 <input 
                                     type="range" 
                                     min="12" 
                                     max="28" 
                                     value={titleFontSize} 
-                                    className="w-20 sm:w-24 h-1 bg-[var(--border-color)] rounded-lg cursor-pointer accent-blue-600"
+                                    className="flex-1 min-w-0 h-1 bg-slate-300 dark:bg-slate-700 rounded-lg cursor-pointer accent-blue-600"
                                     onChange={(e) => {
                                         const val = Number(e.target.value);
                                         setTitleFontSize(val);
                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, groupGap, val, subtitleFontSize, groupFontSizes);
                                     }}
                                 />
-                                <span className="font-bold text-[var(--text-color)] min-w-[28px] text-right">{titleFontSize}px</span>
+                                <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white min-w-[38px] text-right shrink-0">{titleFontSize}px</span>
                             </div>
 
                             {/* Subtitle Font Size Slider */}
-                            <div className="flex items-center gap-2 bg-[var(--input-bg)] px-2.5 py-1.5 rounded-lg border border-[var(--border-color)]">
-                                <span className="font-semibold text-[var(--text-color-light)]">Letra Subtítulo:</span>
+                            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 min-w-0">
+                                <span className="font-semibold text-slate-600 dark:text-slate-300 truncate">Letra Subtítulo:</span>
                                 <input 
                                     type="range" 
                                     min="8" 
                                     max="18" 
                                     value={subtitleFontSize} 
-                                    className="w-20 sm:w-24 h-1 bg-[var(--border-color)] rounded-lg cursor-pointer accent-blue-600"
+                                    className="flex-1 min-w-0 h-1 bg-slate-300 dark:bg-slate-700 rounded-lg cursor-pointer accent-blue-600"
                                     onChange={(e) => {
                                         const val = Number(e.target.value);
                                         setSubtitleFontSize(val);
                                         saveToLocalStorage(titulo, subtitulo, fontSize, grupos, pageMargin, rowPadding, groupGap, titleFontSize, val, groupFontSizes);
                                     }}
                                 />
-                                <span className="font-bold text-[var(--text-color)] min-w-[28px] text-right">{subtitleFontSize}px</span>
+                                <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white min-w-[38px] text-right shrink-0">{subtitleFontSize}px</span>
                             </div>
-
-                            {/* Reset Button */}
-                            <button 
-                                onClick={() => {
-                                    setPageMargin(10);
-                                    setRowPadding(3);
-                                    setGroupGap(12);
-                                    setTitleFontSize(18);
-                                    setSubtitleFontSize(11);
-                                    setFontSize(10);
-                                    const defaultGrpsSizes = [10, 10, 10, 10, 10, 10];
-                                    setGroupFontSizes(defaultGrpsSizes);
-                                    saveToLocalStorage(titulo, subtitulo, 10, grupos, 10, 3, 12, 18, 11, defaultGrpsSizes);
-                                }}
-                                className="text-slate-400 hover:text-red-500 font-semibold px-2.5 py-1.5 rounded border border-transparent hover:border-red-500/10 transition-all cursor-pointer hover:bg-red-500/5"
-                                title="Volver a los valores predeterminados"
-                            >
-                                Restablecer
-                            </button>
                         </div>
+                        )}
                     </div>
                 </div>
             )}
@@ -1953,27 +2383,44 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
 
                         {/* Grid: 3 columns, 2 rows of boxes */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: `${groupGap}px` }}>
-                            
-                            {/* FIRST ROW: Groups 1, 2 & 3 */}
-                            <div 
-                                className={`grid ${(isPrintPreview || isSaving || isSavingPNG) ? 'grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'}`}
-                                style={{ gap: `${groupGap}px` }}
-                            >
-                                {[1, 2, 3].map(grpIdx => {
+                            {(() => {
+                                const applyViewFilters = !(isPrintPreview || isSaving || isSavingPNG) && hasActiveViewFilters;
+                                const rowMatchesViewFilters = (row: GroupRow): boolean => {
+                                    if (!applyViewFilters) return true;
+                                    const q = normalizeString(filterSearch.trim());
+                                    if (q && !normalizeString(row.nombre || '').includes(q)) return false;
+                                    if (filterRole !== 'all' && !matchesRoleFilter(row.cargo, row.nombre, filterRole)) return false;
+                                    if (filterZone !== 'all' && (row.z || '').trim().toUpperCase() !== filterZone) return false;
+                                    return true;
+                                };
+
+                                const renderGroupBox = (grpIdx: number) => {
+                                    if (applyViewFilters && filterGroup !== 'all' && Number(filterGroup) !== grpIdx) {
+                                        return null;
+                                    }
                                     const grp = grupos.find(g => g.index === grpIdx) || { index: grpIdx, nombreGrupo: `Grupo ${grpIdx}`, filas: [] };
+                                    const indexedRows = grp.filas
+                                        .map((row, rIdx) => ({ row, rIdx }))
+                                        .filter(({ row }) => rowMatchesViewFilters(row));
+
+                                    const hasRowFilters = Boolean(filterSearch.trim() || filterRole !== 'all' || filterZone !== 'all');
+                                    if (applyViewFilters && hasRowFilters && indexedRows.length === 0 && filterGroup === 'all') {
+                                        return null;
+                                    }
+
                                     return (
-                                        <div key={grpIdx} className="border-2 border-blue-900 rounded-md shadow-sm flex flex-col h-full bg-white relative overflow-hidden">
+                                        <div key={grpIdx} className="border-2 border-blue-900 rounded-md shadow-sm flex flex-col h-full bg-white relative overflow-visible">
                                             {/* Group Title Box */}
-                                            <div 
+                                            <div
                                                 contentEditable={!isEffectiveReadOnly}
                                                 suppressContentEditableWarning
                                                 onBlur={(e) => handleHeaderGroupChange(grpIdx, e.currentTarget.textContent || '')}
-                                                className="bg-blue-900 text-white font-bold text-center py-1 uppercase tracking-wider text-[10px] focus:outline-none w-full border-none outline-none hover:bg-blue-800 focus:bg-blue-800"
+                                                className="bg-blue-900 text-white font-bold text-center py-1 uppercase tracking-wider text-[10px] focus:outline-none w-full border-none outline-none hover:bg-blue-800 focus:bg-blue-800 rounded-t-[4px]"
                                             >
                                                 {grp.nombreGrupo}
                                             </div>
                                             {/* Table */}
-                                            <table className="w-full text-left flex-1 border-collapse border border-slate-400" style={{ fontSize: 'inherit', lineSpacing: '1.2' }}>
+                                            <table className="w-full text-left flex-1 border-collapse border border-slate-400" style={{ fontSize: 'inherit' }}>
                                                 <thead>
                                                     <tr className="bg-slate-100 text-slate-700 font-bold text-[8.5px]">
                                                         <th className="w-5 text-center border border-slate-400">Nº</th>
@@ -1983,86 +2430,123 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    {grp.filas.map((row, rIdx) => (
-                                                        <tr key={rIdx} className="hover:bg-slate-50">
-                                                            <td 
-                                                                className="text-center font-bold border border-slate-400 text-slate-500 focus:outline-none" 
-                                                                contentEditable={!isEffectiveReadOnly}
-                                                                suppressContentEditableWarning
-                                                                onBlur={(e) => handleCellChange(grpIdx, rIdx, 'n', e.currentTarget.textContent || '')}
-                                                            >{row.n}</td>
-                                                            <td 
-                                                                className="text-center border border-slate-400 text-slate-800 font-semibold focus:outline-none" 
-                                                                contentEditable={!isEffectiveReadOnly}
-                                                                suppressContentEditableWarning
-                                                                onBlur={(e) => handleCellChange(grpIdx, rIdx, 'z', e.currentTarget.textContent || '')}
-                                                            >{row.z}</td>
-                                                            {isEffectiveReadOnly ? (
-                                                                <td className="font-medium border border-slate-400 px-1 py-0.5 text-slate-800">{row.nombre}</td>
-                                                            ) : (
-                                                                <td className="relative font-medium border border-slate-400 p-0 text-slate-800">
-                                                                    <div 
-                                                                        contentEditable={true}
-                                                                        suppressContentEditableWarning
-                                                                        className="w-full h-full min-h-[1.5em] px-1 py-0.5 focus:outline-none"
-                                                                        onInput={(e) => {
-                                                                            const val = e.currentTarget.textContent || '';
-                                                                            setSearchQuery(val);
-                                                                        }}
-                                                                        onFocus={(e) => {
-                                                                            setActiveCell({ grpIdx, rIdx });
-                                                                            setSearchQuery(e.currentTarget.textContent || '');
-                                                                        }}
-                                                                        onBlur={(e) => {
-                                                                            const val = e.currentTarget.textContent || '';
-                                                                            handleCellChange(grpIdx, rIdx, 'nombre', val);
-                                                                            setTimeout(() => {
-                                                                                setActiveCell(null);
-                                                                            }, 250);
-                                                                        }}
-                                                                    >
-                                                                        {row.nombre}
-                                                                    </div>
-                                                                    {activeCell?.grpIdx === grpIdx && activeCell?.rIdx === rIdx && filteredSuggestions.length > 0 && (
-                                                                        <div className="absolute left-0 top-full mt-1 w-64 max-h-48 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-xl z-50 print-hidden scrollbar-none py-1 text-[11px] font-normal select-none text-left">
-                                                                            {filteredSuggestions.map((item, sugIdx) => (
-                                                                                <button
-                                                                                    key={sugIdx}
-                                                                                    type="button"
-                                                                                    onMouseDown={(e) => {
-                                                                                        e.preventDefault();
-                                                                                    }}
-                                                                                    onClick={() => handleSelectSuggestion(grpIdx, rIdx, item)}
-                                                                                    className="w-full text-left px-2.5 py-1.5 hover:bg-blue-50 focus:bg-blue-50 text-slate-700 hover:text-blue-900 border-b border-slate-100 last:border-b-0 flex items-center justify-between"
-                                                                                >
-                                                                                    <div className="font-semibold text-slate-800 text-xs">{item.nombre}</div>
-                                                                                    <div className="flex gap-2 text-[9px]">
-                                                                                        {item.z && <span className="bg-red-50 text-red-700 font-bold px-1 rounded">Z: {item.z}</span>}
-                                                                                        {item.cargo && <span className="bg-blue-50 text-blue-700 font-bold px-1 rounded">{item.cargo}</span>}
-                                                                                    </div>
-                                                                                </button>
-                                                                            ))}
-                                                                        </div>
-                                                                    )}
-                                                                </td>
-                                                            )}
-                                                            {renderCargoCell(grpIdx, row, rIdx)}
+                                                    {indexedRows.length === 0 ? (
+                                                        <tr>
+                                                            <td colSpan={4} className="text-center text-slate-400 py-3 border border-slate-400 text-[10px]">
+                                                                Sin coincidencias con los filtros actuales.
+                                                            </td>
                                                         </tr>
-                                                    ))}
+                                                    ) : (
+                                                        indexedRows.map(({ row, rIdx }) => (
+                                                            <tr key={rIdx} className="hover:bg-slate-50">
+                                                                <td
+                                                                    className="text-center font-bold border border-slate-400 text-slate-500 focus:outline-none"
+                                                                    contentEditable={!isEffectiveReadOnly}
+                                                                    suppressContentEditableWarning
+                                                                    onBlur={(e) => handleCellChange(grpIdx, rIdx, 'n', e.currentTarget.textContent || '')}
+                                                                >{row.n}</td>
+                                                                <td
+                                                                    className="text-center border border-slate-400 text-slate-800 font-semibold focus:outline-none"
+                                                                    contentEditable={!isEffectiveReadOnly}
+                                                                    suppressContentEditableWarning
+                                                                    onBlur={(e) => handleCellChange(grpIdx, rIdx, 'z', e.currentTarget.textContent || '')}
+                                                                >{row.z}</td>
+                                                                {isEffectiveReadOnly ? (
+                                                                    <td className="font-medium border border-slate-400 px-1 py-0.5 text-slate-800">{row.nombre}</td>
+                                                                ) : (
+                                                                    <td className="relative font-medium border border-slate-400 p-0 text-slate-800 group/name">
+                                                                        <div className="flex items-center justify-between gap-0.5 w-full">
+                                                                            {isFilterPickerMode ? (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => openPickerForCell(grpIdx, rIdx)}
+                                                                                    className="w-full text-left min-h-[1.5em] px-1 py-0.5 flex items-center justify-between gap-1 hover:bg-blue-50/80 transition-colors cursor-pointer bg-transparent border-0"
+                                                                                    title="Tocar para elegir o cambiar publicador con filtros"
+                                                                                >
+                                                                                    <span className={row.nombre ? 'text-slate-800 font-medium truncate' : 'text-slate-300 italic text-[9px]'}>
+                                                                                        {row.nombre || 'Elegir...'}
+                                                                                    </span>
+                                                                                    <ChevronsUpDown className="w-2.5 h-2.5 text-blue-500 shrink-0 print-hidden" />
+                                                                                </button>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <div
+                                                                                        contentEditable={true}
+                                                                                        suppressContentEditableWarning
+                                                                                        className="flex-1 min-w-0 h-full min-h-[1.5em] px-1 py-0.5 focus:outline-none"
+                                                                                        onInput={(e) => {
+                                                                                            const val = e.currentTarget.textContent || '';
+                                                                                            setSearchQuery(val);
+                                                                                        }}
+                                                                                        onFocus={(e) => {
+                                                                                            setActiveCell({ grpIdx, rIdx });
+                                                                                            setSearchQuery(e.currentTarget.textContent || '');
+                                                                                        }}
+                                                                                        onBlur={(e) => {
+                                                                                            const val = e.currentTarget.textContent || '';
+                                                                                            handleCellChange(grpIdx, rIdx, 'nombre', val);
+                                                                                            setTimeout(() => {
+                                                                                                setActiveCell(null);
+                                                                                            }, 250);
+                                                                                        }}
+                                                                                    >
+                                                                                        {row.nombre}
+                                                                                    </div>
+                                                                                    {!(isSaving || isSavingPNG) && (
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onMouseDown={(e) => e.preventDefault()}
+                                                                                            onClick={() => openPickerForCell(grpIdx, rIdx)}
+                                                                                            className="w-5 h-5 p-0 shrink-0 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded print-hidden cursor-pointer opacity-70 sm:opacity-35 group-hover/name:opacity-100 transition-opacity"
+                                                                                            title="Cambiar o mover desde filtro de publicadores"
+                                                                                        >
+                                                                                            <ChevronsUpDown className="w-2.5 h-2.5" />
+                                                                                        </button>
+                                                                                    )}
+                                                                                </>
+                                                                            )}
+                                                                        </div>
+                                                                        {!isFilterPickerMode && activeCell?.grpIdx === grpIdx && activeCell?.rIdx === rIdx && filteredSuggestions.length > 0 && (
+                                                                            <div className="absolute left-0 top-full mt-1 w-64 max-w-[85vw] max-h-48 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-xl z-50 print-hidden scrollbar-none py-1 text-[11px] font-normal select-none text-left">
+                                                                                {filteredSuggestions.map((item, sugIdx) => (
+                                                                                    <button
+                                                                                        key={sugIdx}
+                                                                                        type="button"
+                                                                                        onMouseDown={(e) => {
+                                                                                            e.preventDefault();
+                                                                                        }}
+                                                                                        onClick={() => handleSelectSuggestion(grpIdx, rIdx, item)}
+                                                                                        className="w-full text-left px-2.5 py-1.5 hover:bg-blue-50 focus:bg-blue-50 text-slate-700 hover:text-blue-900 border-b border-slate-100 last:border-b-0 flex items-center justify-between"
+                                                                                    >
+                                                                                        <div className="font-semibold text-slate-800 text-xs">{item.nombre}</div>
+                                                                                        <div className="flex gap-2 text-[9px]">
+                                                                                            {item.z && <span className="bg-red-50 text-red-700 font-bold px-1 rounded">Z: {item.z}</span>}
+                                                                                            {item.cargo && <span className="bg-blue-50 text-blue-700 font-bold px-1 rounded">{item.cargo}</span>}
+                                                                                        </div>
+                                                                                    </button>
+                                                                                ))}
+                                                                            </div>
+                                                                        )}
+                                                                    </td>
+                                                                )}
+                                                                {renderCargoCell(grpIdx, row, rIdx)}
+                                                            </tr>
+                                                        ))
+                                                    )}
                                                 </tbody>
                                             </table>
                                             {/* In-Group controls */}
                                             {!isEffectiveReadOnly && !(isSaving || isSavingPNG) && (
-                                                <div className="print-hidden bg-slate-50 border-t border-slate-200 p-1 flex justify-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-                                                    <button 
-                                                        onClick={() => handleAddRow(grpIdx)} 
-                                                        className="text-blue-600 hover:text-blue-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-blue-200 bg-white hover:bg-blue-50 flex items-center gap-0.5 shadow-sm"
+                                                <div className="print-hidden bg-slate-50 border-t border-slate-200 p-1 flex justify-center gap-1.5 opacity-75 hover:opacity-100 transition-opacity rounded-b-[4px]">
+                                                    <button
+                                                        onClick={() => handleAddRow(grpIdx)}
+                                                        className="text-blue-600 hover:text-blue-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-blue-200 bg-white hover:bg-blue-50 flex items-center gap-0.5 shadow-sm cursor-pointer"
                                                     >
                                                         <Plus className="w-2.5 h-2.5" /> Fila
                                                     </button>
-                                                    <button 
-                                                        onClick={() => handleRemoveRow(grpIdx)} 
-                                                        className="text-red-600 hover:text-red-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-red-200 bg-white hover:bg-red-50 flex items-center gap-0.5 shadow-sm"
+                                                    <button
+                                                        onClick={() => handleRemoveRow(grpIdx)}
+                                                        className="text-red-600 hover:text-red-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-red-200 bg-white hover:bg-red-50 flex items-center gap-0.5 shadow-sm cursor-pointer"
                                                     >
                                                         <Minus className="w-2.5 h-2.5" /> Fila
                                                     </button>
@@ -2070,185 +2554,158 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                             )}
                                         </div>
                                     );
-                                })}
-                            </div>
+                                };
 
-                            {/* SECOND ROW: Groups 4, 5 & 6 */}
-                            <div 
-                                className={`grid ${(isPrintPreview || isSaving || isSavingPNG) ? 'grid-cols-3' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'}`}
-                                style={{ gap: `${groupGap}px` }}
-                            >
-                                {[4, 5, 6].map(grpIdx => {
-                                    const grp = grupos.find(g => g.index === grpIdx) || { index: grpIdx, nombreGrupo: `Grupo ${grpIdx}`, filas: [] };
+                                const row1Boxes = [1, 2, 3].map(renderGroupBox).filter(Boolean);
+                                const row2Boxes = [4, 5, 6].map(renderGroupBox).filter(Boolean);
+
+                                if (row1Boxes.length === 0 && row2Boxes.length === 0) {
                                     return (
-                                        <div key={grpIdx} className="border-2 border-blue-900 rounded-md shadow-sm flex flex-col h-full bg-white relative overflow-hidden">
-                                            {/* Group Title Box */}
-                                            <div 
-                                                contentEditable={!isEffectiveReadOnly}
-                                                suppressContentEditableWarning
-                                                onBlur={(e) => handleHeaderGroupChange(grpIdx, e.currentTarget.textContent || '')}
-                                                className="bg-blue-900 text-white font-bold text-center py-1 uppercase tracking-wider text-[10px] focus:outline-none w-full border-none outline-none hover:bg-blue-800 focus:bg-blue-800"
-                                            >
-                                                {grp.nombreGrupo}
-                                            </div>
-                                            {/* Table */}
-                                            <table className="w-full text-left flex-1 border-collapse border border-slate-400" style={{ fontSize: 'inherit', lineSpacing: '1.2' }}>
-                                                <thead>
-                                                    <tr className="bg-slate-100 text-slate-700 font-bold text-[8.5px]">
-                                                        <th className="w-5 text-center border border-slate-400">Nº</th>
-                                                        <th className="w-5 text-center border border-slate-400">Z</th>
-                                                        <th className="border border-slate-400 pl-1">Nombre</th>
-                                                        <th className="text-center border border-slate-400">Desig.</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {grp.filas.map((row, rIdx) => (
-                                                        <tr key={rIdx} className="hover:bg-slate-50">
-                                                            <td 
-                                                                className="text-center font-bold border border-slate-400 text-slate-500 focus:outline-none" 
-                                                                contentEditable={!isEffectiveReadOnly}
-                                                                suppressContentEditableWarning
-                                                                onBlur={(e) => handleCellChange(grpIdx, rIdx, 'n', e.currentTarget.textContent || '')}
-                                                            >{row.n}</td>
-                                                            <td 
-                                                                className="text-center border border-slate-400 text-slate-800 font-semibold focus:outline-none" 
-                                                                contentEditable={!isEffectiveReadOnly}
-                                                                suppressContentEditableWarning
-                                                                onBlur={(e) => handleCellChange(grpIdx, rIdx, 'z', e.currentTarget.textContent || '')}
-                                                            >{row.z}</td>
-                                                            {isEffectiveReadOnly ? (
-                                                                <td className="font-medium border border-slate-400 px-1 py-0.5 text-slate-800">{row.nombre}</td>
-                                                            ) : (
-                                                                <td className="relative font-medium border border-slate-400 p-0 text-slate-800">
-                                                                    <div 
-                                                                        contentEditable={true}
-                                                                        suppressContentEditableWarning
-                                                                        className="w-full h-full min-h-[1.5em] px-1 py-0.5 focus:outline-none"
-                                                                        onInput={(e) => {
-                                                                            const val = e.currentTarget.textContent || '';
-                                                                            setSearchQuery(val);
-                                                                        }}
-                                                                        onFocus={(e) => {
-                                                                            setActiveCell({ grpIdx, rIdx });
-                                                                            setSearchQuery(e.currentTarget.textContent || '');
-                                                                        }}
-                                                                        onBlur={(e) => {
-                                                                            const val = e.currentTarget.textContent || '';
-                                                                            handleCellChange(grpIdx, rIdx, 'nombre', val);
-                                                                            setTimeout(() => {
-                                                                                setActiveCell(null);
-                                                                            }, 250);
-                                                                        }}
-                                                                    >
-                                                                        {row.nombre}
-                                                                    </div>
-                                                                    {activeCell?.grpIdx === grpIdx && activeCell?.rIdx === rIdx && filteredSuggestions.length > 0 && (
-                                                                        <div className="absolute left-0 top-full mt-1 w-64 max-h-48 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-xl z-50 print-hidden scrollbar-none py-1 text-[11px] font-normal select-none text-left">
-                                                                            {filteredSuggestions.map((item, sugIdx) => (
-                                                                                <button
-                                                                                    key={sugIdx}
-                                                                                    type="button"
-                                                                                    onMouseDown={(e) => {
-                                                                                        e.preventDefault();
-                                                                                    }}
-                                                                                    onClick={() => handleSelectSuggestion(grpIdx, rIdx, item)}
-                                                                                    className="w-full text-left px-2.5 py-1.5 hover:bg-blue-50 focus:bg-blue-50 text-slate-700 hover:text-blue-900 border-b border-slate-100 last:border-b-0 flex items-center justify-between"
-                                                                                >
-                                                                                    <div className="font-semibold text-slate-800 text-xs">{item.nombre}</div>
-                                                                                    <div className="flex gap-2 text-[9px]">
-                                                                                        {item.z && <span className="bg-red-50 text-red-700 font-bold px-1 rounded">Z: {item.z}</span>}
-                                                                                        {item.cargo && <span className="bg-blue-50 text-blue-700 font-bold px-1 rounded">{item.cargo}</span>}
-                                                                                    </div>
-                                                                                </button>
-                                                                            ))}
-                                                                        </div>
-                                                                    )}
-                                                                </td>
-                                                            )}
-                                                            {renderCargoCell(grpIdx, row, rIdx)}
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                            {/* In-Group controls */}
-                                            {!isEffectiveReadOnly && !(isSaving || isSavingPNG) && (
-                                                <div className="print-hidden bg-slate-50 border-t border-slate-200 p-1 flex justify-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-                                                    <button 
-                                                        onClick={() => handleAddRow(grpIdx)} 
-                                                        className="text-blue-600 hover:text-blue-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-blue-200 bg-white hover:bg-blue-50 flex items-center gap-0.5 shadow-sm"
-                                                    >
-                                                        <Plus className="w-2.5 h-2.5" /> Fila
-                                                    </button>
-                                                    <button 
-                                                        onClick={() => handleRemoveRow(grpIdx)} 
-                                                        className="text-red-600 hover:text-red-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded border border-red-200 bg-white hover:bg-red-50 flex items-center gap-0.5 shadow-sm"
-                                                    >
-                                                        <Minus className="w-2.5 h-2.5" /> Fila
-                                                    </button>
-                                                </div>
-                                            )}
+                                        <div className="py-10 px-4 text-center border border-dashed border-slate-300 rounded-xl bg-slate-50 text-slate-500 text-xs">
+                                            No se encontraron publicadores con los filtros seleccionados.
                                         </div>
                                     );
-                                })}
-                            </div>
+                                }
 
+                                return (
+                                    <>
+                                        {row1Boxes.length > 0 && (
+                                            <div
+                                                className={`grid ${(isPrintPreview || isSaving || isSavingPNG) ? 'grid-cols-3' : filterGroup !== 'all' ? 'grid-cols-1 max-w-md mx-auto w-full' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'}`}
+                                                style={{ gap: `${groupGap}px` }}
+                                            >
+                                                {row1Boxes}
+                                            </div>
+                                        )}
+                                        {row2Boxes.length > 0 && (
+                                            <div
+                                                className={`grid ${(isPrintPreview || isSaving || isSavingPNG) ? 'grid-cols-3' : filterGroup !== 'all' ? 'grid-cols-1 max-w-md mx-auto w-full' : 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3'}`}
+                                                style={{ gap: `${groupGap}px` }}
+                                            >
+                                                {row2Boxes}
+                                            </div>
+                                        )}
+                                    </>
+                                );
+                            })()}
                         </div>
                     </div>
                 </div>
             </div>
 
+            {/* Toast feedback */}
+            {toastMessage && (
+                <div className={`fixed bottom-4 right-4 z-[10050] print-hidden px-4 py-2.5 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 ${
+                    toastMessage.type === 'error'
+                        ? 'bg-red-50 dark:bg-red-950/95 text-red-700 dark:text-red-200 border-red-200 dark:border-red-800'
+                        : toastMessage.type === 'success'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/95 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                            : 'bg-blue-50 dark:bg-blue-950/95 text-blue-700 dark:text-blue-200 border-blue-200 dark:border-blue-800'
+                }`}>
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{toastMessage.text}</span>
+                    <button onClick={() => setToastMessage(null)} className="ml-1 opacity-70 hover:opacity-100 cursor-pointer">
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
+
+            {/* Confirm Modal */}
+            {confirmAction && (
+                <div className="fixed inset-0 z-[10040] print-hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+                    <div className="ds-card w-full max-w-md overflow-hidden shadow-2xl">
+                        <div className="p-5 sm:p-6">
+                            <div className="flex items-center gap-3 mb-3">
+                                <span className="p-2 bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 rounded-full inline-flex shrink-0">
+                                    <AlertTriangle className="w-5 h-5" />
+                                </span>
+                                <h3 className="text-base font-bold text-slate-900 dark:text-white m-0">{confirmAction.title}</h3>
+                            </div>
+                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-5">
+                                {confirmAction.message}
+                            </p>
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    onClick={() => setConfirmAction(null)}
+                                    className="ds-btn-secondary"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    onClick={confirmAction.onConfirm}
+                                    className="ds-btn-primary"
+                                >
+                                    Confirmar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* History Modal */}
             {showHistoryModal && (
-                <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4 animate-in fade-in">
-                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col font-sans">
-                        <div className="flex justify-between items-center p-4 border-b border-slate-200 bg-slate-50 rounded-t-xl">
+                <div className="fixed inset-0 z-[10000] print-hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+                    <div className="ds-card w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+                        <div className="flex justify-between items-center px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70">
                             <div>
-                                <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                                    <History className="w-5 h-5 text-indigo-600" /> Historial de Autoguardados
+                                <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2 text-sm sm:text-base m-0">
+                                    <History className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                    <span>Historial de Autoguardados</span>
                                 </h3>
-                                <p className="text-xs text-slate-500 mt-1">Recupera versiones anteriores de tu rol de grupos local.</p>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-0">
+                                    Recupera versiones anteriores de tu rol de grupos local.
+                                </p>
                             </div>
-                            <button onClick={() => setShowHistoryModal(false)} className="text-slate-400 hover:text-slate-700 bg-white shadow-sm border border-slate-200 p-1.5 rounded-md hover:bg-slate-100 transition-colors">
-                                <X className="w-5 h-5" />
+                            <button
+                                onClick={() => setShowHistoryModal(false)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
                             </button>
                         </div>
-                        <div className="p-0 overflow-y-auto bg-slate-50 flex-1">
+                        <div className="p-0 overflow-y-auto bg-white dark:bg-slate-900 flex-1">
                             {historyList.length === 0 ? (
-                                <div className="p-8 text-center text-slate-500 text-sm">
+                                <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-sm">
                                     No hay historial disponible todavía.
                                 </div>
                             ) : (
-                                <ul className="divide-y divide-slate-200">
+                                <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                                     {historyList.map((hist, idx) => (
-                                        <li key={idx} className="p-4 hover:bg-white transition-colors flex items-center justify-between group">
+                                        <li key={idx} className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3 group">
                                             <div>
-                                                <div className="font-bold text-sm text-slate-800">{new Date(hist.timestamp).toLocaleString()}</div>
-                                                <div className="text-xs text-slate-500 mt-0.5">{hist.description}</div>
+                                                <div className="font-bold font-mono text-xs sm:text-sm text-slate-900 dark:text-white">{new Date(hist.timestamp).toLocaleString()}</div>
+                                                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{hist.description}</div>
                                             </div>
                                             <button 
                                                 onClick={() => {
-                                                    if (window.confirm("¿Restaurar localmente esta versión? (Pisarás lo que tienes actualmente)")) {
-                                                        const p = hist.data;
-                                                        if (p.titulo) setTitulo(p.titulo);
-                                                        if (p.subtitulo) setSubtitulo(p.subtitulo);
-                                                        if (p.fontSize) setFontSize(Number(p.fontSize));
-                                                        if (p.titleFontSize) setTitleFontSize(Number(p.titleFontSize));
-                                                        if (p.subtitleFontSize) setSubtitleFontSize(Number(p.subtitleFontSize));
-                                                        if (p.groupFontSizes) setGroupFontSizes(p.groupFontSizes);
-                                                        if (p.pageMargin) setPageMargin(Number(p.pageMargin));
-                                                        if (p.rowPadding) setRowPadding(Number(p.rowPadding));
-                                                        if (p.groupGap) setGroupGap(Number(p.groupGap));
-                                                        if (p.grupos && p.grupos.length > 0) setGrupos(p.grupos);
-                                                        saveToLocalStorage(
-                                                            p.titulo || titulo, p.subtitulo || subtitulo, Number(p.fontSize) || fontSize, p.grupos || grupos,
-                                                            Number(p.pageMargin) || pageMargin, Number(p.rowPadding) || rowPadding, Number(p.groupGap) || groupGap,
-                                                            Number(p.titleFontSize) || titleFontSize, Number(p.subtitleFontSize) || subtitleFontSize, p.groupFontSizes || groupFontSizes
-                                                        );
-                                                        setShowHistoryModal(false);
-                                                        alert("Historial restaurado en la vista de edición.");
-                                                    }
+                                                    setConfirmAction({
+                                                        title: "Restaurar versión local",
+                                                        message: "¿Restaurar localmente esta versión? Esto reemplazará los cambios actuales en la hoja.",
+                                                        onConfirm: () => {
+                                                            setConfirmAction(null);
+                                                            const p = hist.data;
+                                                            if (p.titulo) setTitulo(p.titulo);
+                                                            if (p.subtitulo) setSubtitulo(p.subtitulo);
+                                                            if (p.fontSize) setFontSize(Number(p.fontSize));
+                                                            if (p.titleFontSize) setTitleFontSize(Number(p.titleFontSize));
+                                                            if (p.subtitleFontSize) setSubtitleFontSize(Number(p.subtitleFontSize));
+                                                            if (p.groupFontSizes) setGroupFontSizes(p.groupFontSizes);
+                                                            if (p.pageMargin) setPageMargin(Number(p.pageMargin));
+                                                            if (p.rowPadding) setRowPadding(Number(p.rowPadding));
+                                                            if (p.groupGap) setGroupGap(Number(p.groupGap));
+                                                            if (p.grupos && p.grupos.length > 0) setGrupos(p.grupos);
+                                                            saveToLocalStorage(
+                                                                p.titulo || titulo, p.subtitulo || subtitulo, Number(p.fontSize) || fontSize, p.grupos || grupos,
+                                                                Number(p.pageMargin) || pageMargin, Number(p.rowPadding) || rowPadding, Number(p.groupGap) || groupGap,
+                                                                Number(p.titleFontSize) || titleFontSize, Number(p.subtitleFontSize) || subtitleFontSize, p.groupFontSizes || groupFontSizes
+                                                            );
+                                                            setShowHistoryModal(false);
+                                                            showToast("Historial restaurado en la vista de edición.", "success");
+                                                        }
+                                                    });
                                                 }}
-                                                className="bg-indigo-50 border border-indigo-200 text-indigo-700 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-indigo-600 hover:text-white transition-colors opacity-0 group-hover:opacity-100"
+                                                className="ds-btn-secondary py-1.5 px-3 text-xs shrink-0 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
                                             >
                                                 Restaurar
                                             </button>
@@ -2260,6 +2717,314 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                     </div>
                 </div>
             )}
+
+            {/* Filterable Publisher Picker Modal */}
+            {pickerTarget && (() => {
+                const targetGrp = grupos.find(g => g.index === pickerTarget.grpIdx);
+                const targetRow = targetGrp?.filas[pickerTarget.rIdx];
+                const canPrev = pickerTarget.rIdx > 0;
+                const canNext = targetGrp ? pickerTarget.rIdx < targetGrp.filas.length - 1 : false;
+                const currentOccupied = Boolean(targetRow?.nombre && targetRow.nombre.trim());
+                const standardRoles = ['PUB', 'PR', 'PA', 'PE', 'ANC', 'SM', 'ANC/PR', 'SM/PR', 'ANC/PE', 'SM/PE'];
+                const selectRoleValue = standardRoles.includes(manualCargo.toUpperCase()) ? manualCargo.toUpperCase() : '__custom__';
+
+                return (
+                    <div
+                        className="fixed inset-0 z-[10020] print-hidden flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-2 sm:p-4"
+                        onClick={() => setPickerTarget(null)}
+                    >
+                        <div
+                            className="ds-card w-full max-w-2xl max-h-[92dvh] sm:max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {/* Modal Header */}
+                            <div className="flex items-center justify-between gap-2 px-3.5 sm:px-5 py-3 bg-slate-900 text-white shrink-0">
+                                <div className="min-w-0">
+                                    <h3 className="text-sm sm:text-base font-bold m-0 truncate">
+                                        Cambiar Nombre y Designación
+                                    </h3>
+                                    <p className="text-[11px] text-slate-300 m-0 truncate">
+                                        {targetGrp?.nombreGrupo || `Grupo ${pickerTarget.grpIdx}`} · Fila #{targetRow?.n || pickerTarget.rIdx + 1}
+                                        {currentOccupied ? ` · Actual: ${targetRow?.nombre}` : ' · Espacio vacío'}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                        type="button"
+                                        disabled={!canPrev}
+                                        onClick={() => canPrev && openPickerForCell(pickerTarget.grpIdx, pickerTarget.rIdx - 1)}
+                                        className="w-8 h-8 p-0 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 flex items-center justify-center cursor-pointer border border-slate-700"
+                                        title="Fila anterior"
+                                    >
+                                        <ChevronUp className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={!canNext}
+                                        onClick={() => canNext && openPickerForCell(pickerTarget.grpIdx, pickerTarget.rIdx + 1)}
+                                        className="w-8 h-8 p-0 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 flex items-center justify-center cursor-pointer border border-slate-700"
+                                        title="Fila siguiente"
+                                    >
+                                        <ChevronDown className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPickerTarget(null)}
+                                        className="w-8 h-8 p-0 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer border border-slate-700 ml-1"
+                                        title="Cerrar"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Quick Manual Edit Bar */}
+                            <div className="px-3.5 sm:px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 space-y-2 shrink-0">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    Edición rápida de esta fila
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                    <input
+                                        type="text"
+                                        value={manualName}
+                                        onChange={(e) => setManualName(e.target.value)}
+                                        placeholder="Nombre completo o manual..."
+                                        className="ds-input sm:col-span-6 h-8 min-h-8 py-1 px-2.5 text-xs"
+                                    />
+                                    <input
+                                        type="text"
+                                        value={manualZ}
+                                        onChange={(e) => setManualZ(e.target.value.toUpperCase())}
+                                        placeholder="Z"
+                                        maxLength={4}
+                                        className="ds-input sm:col-span-2 h-8 min-h-8 py-1 px-2 text-xs text-center font-bold uppercase"
+                                    />
+                                    <select
+                                        value={selectRoleValue}
+                                        onChange={(e) => {
+                                            if (e.target.value !== '__custom__') setManualCargo(e.target.value);
+                                        }}
+                                        className="ds-select sm:col-span-4 h-8 min-h-8 py-1 px-2 text-xs font-bold"
+                                    >
+                                        {standardRoles.map(roleOpt => (
+                                            <option key={roleOpt} value={roleOpt}>{roleOpt}</option>
+                                        ))}
+                                        {selectRoleValue === '__custom__' && (
+                                            <option value="__custom__">{manualCargo}</option>
+                                        )}
+                                    </select>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                    <button
+                                        type="button"
+                                        onClick={handleClearPickerRow}
+                                        className="h-7 px-2.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-rose-100"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>Vaciar fila</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleSaveManualPickerRow}
+                                        className="ds-btn-primary h-7 px-3 text-xs font-semibold cursor-pointer"
+                                    >
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Guardar fila</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Filterable Directory Section */}
+                            <div className="px-3.5 sm:px-5 pt-3 pb-2 border-b border-slate-200 dark:border-slate-800 space-y-2 shrink-0 bg-white dark:bg-slate-900">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                                        <Filter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                        Elegir desde publicadores ({pickerFilteredPublishers.length})
+                                    </span>
+                                    {(pickerSearch || pickerGroupFilter !== 'all' || pickerRoleFilter !== 'all' || pickerZoneFilter !== 'all') && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setPickerSearch("");
+                                                setPickerGroupFilter("all");
+                                                setPickerRoleFilter("all");
+                                                setPickerZoneFilter("all");
+                                            }}
+                                            className="text-[11px] font-semibold text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                                        >
+                                            Ver todos
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="relative">
+                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    <input
+                                        type="text"
+                                        autoFocus
+                                        value={pickerSearch}
+                                        onChange={(e) => setPickerSearch(e.target.value)}
+                                        placeholder="Buscar por nombre para cambiar..."
+                                        className="ds-input w-full h-9 min-h-9 py-1 pl-8 pr-8 text-xs"
+                                    />
+                                    {pickerSearch && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setPickerSearch("")}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 p-0 flex items-center justify-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <select
+                                        value={pickerGroupFilter}
+                                        onChange={(e) => setPickerGroupFilter(e.target.value)}
+                                        className="ds-select h-8 min-h-8 py-1 px-2 text-xs font-semibold"
+                                    >
+                                        <option value="all">Todos los grupos</option>
+                                        <option value="unassigned">Sin asignar en el Rol</option>
+                                        {grupos.map(g => (
+                                            <option key={g.index} value={String(g.index)}>
+                                                En {g.nombreGrupo}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    <select
+                                        value={pickerRoleFilter}
+                                        onChange={(e) => setPickerRoleFilter(e.target.value)}
+                                        className="ds-select h-8 min-h-8 py-1 px-2 text-xs font-semibold"
+                                    >
+                                        <option value="all">Todas las designaciones</option>
+                                        <option value="ANC">Ancianos (ANC)</option>
+                                        <option value="SM">Siervos Min. (SM)</option>
+                                        <option value="PR">Precursor Regular (PR)</option>
+                                        <option value="PA">Precursor Auxiliar (PA)</option>
+                                        <option value="PE">Precursor Especial (PE)</option>
+                                        <option value="PUB">Publicadores (PUB)</option>
+                                    </select>
+
+                                    <select
+                                        value={pickerZoneFilter}
+                                        onChange={(e) => setPickerZoneFilter(e.target.value)}
+                                        className="ds-select h-8 min-h-8 py-1 px-2 text-xs font-semibold"
+                                    >
+                                        <option value="all">Todas las zonas</option>
+                                        {availableZones.map(z => (
+                                            <option key={z} value={z}>
+                                                Zona {z}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* Filtered Publishers Scrollable List */}
+                            <div className="flex-1 overflow-y-auto p-2.5 sm:p-3.5 space-y-1.5 bg-slate-50/70 dark:bg-slate-950/40">
+                                {pickerFilteredPublishers.length === 0 ? (
+                                    <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                                        No hay publicadores que coincidan con esos filtros.
+                                    </div>
+                                ) : (
+                                    pickerFilteredPublishers.map((pub, idx) => {
+                                        const otherAssignment = pub.assignments.find(
+                                            a => a.grpIdx !== pickerTarget.grpIdx || a.rIdx !== pickerTarget.rIdx
+                                        );
+                                        const isSameCell = pub.assignments.some(
+                                            a => a.grpIdx === pickerTarget.grpIdx && a.rIdx === pickerTarget.rIdx
+                                        );
+                                        const roleBadgeStyle = getRoleCellStyles(pub.cargo, pub.nombre);
+
+                                        return (
+                                            <div
+                                                key={`${pub.nombre}-${idx}`}
+                                                className={`rounded-xl border p-2.5 bg-white dark:bg-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors ${
+                                                    isSameCell
+                                                        ? 'border-blue-500 ring-1 ring-blue-500/30'
+                                                        : 'border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700'
+                                                }`}
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                                                            {pub.nombre}
+                                                        </span>
+                                                        {pub.z && (
+                                                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold">
+                                                                Z: {pub.z}
+                                                            </span>
+                                                        )}
+                                                        <span
+                                                            className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px]"
+                                                            style={roleBadgeStyle}
+                                                        >
+                                                            {displayRole(pub.cargo, pub.nombre)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="mt-1 text-[11px]">
+                                                        {isSameCell ? (
+                                                            <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                                                                Seleccionado en esta fila
+                                                            </span>
+                                                        ) : otherAssignment ? (
+                                                            <span className="text-amber-700 dark:text-amber-400 font-medium">
+                                                                Actualmente en {otherAssignment.groupName} · #{otherAssignment.n}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                                                Sin asignar en el Rol
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                                    {otherAssignment ? (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => applyPickerAssignment(pub, 'move', otherAssignment)}
+                                                                className="h-7 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                                title="Mover a esta fila y dejar vacía la fila anterior"
+                                                            >
+                                                                <ArrowRight className="w-3 h-3" />
+                                                                <span>Mover aquí</span>
+                                                            </button>
+                                                            {currentOccupied && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => applyPickerAssignment(pub, 'swap', otherAssignment)}
+                                                                    className="h-7 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                                    title={`Intercambiar con ${targetRow?.nombre}`}
+                                                                >
+                                                                    <ArrowLeftRight className="w-3 h-3" />
+                                                                    <span>Intercambiar</span>
+                                                                </button>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => applyPickerAssignment(pub, 'assign')}
+                                                            className="h-7 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                                        >
+                                                            <Check className="w-3 h-3" />
+                                                            <span>Elegir</span>
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
 
         </div>
     );

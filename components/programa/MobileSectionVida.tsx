@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { Book, Mic } from 'lucide-react';
 import { AssignmentSelect, MobileAssignmentRow, MobilePartContainer } from './ProgramShared';
 import { ParticipantLists, AssignmentHistory } from '../../lib/types';
 
@@ -22,7 +23,7 @@ const MobileSectionVida: React.FC<{
             {(programData.vidaCristiana || []).map((part: any, i: number) => (
                 <div key={i}>
                     {part.hasOwnProperty('conductor') ? (
-                        <MobilePartContainer title={part.titulo} iconClass="fas fa-book">
+                        <MobilePartContainer title={part.titulo} icon={<Book className="w-3.5 h-3.5" />}>
                             <MobileAssignmentRow label="Conductor">
                                 <RenderField path={`vidaCristiana.${i}.conductor`} listKey="discursantes" />
                             </MobileAssignmentRow>
@@ -33,7 +34,7 @@ const MobileSectionVida: React.FC<{
                             )}
                         </MobilePartContainer>
                     ) : part.hasOwnProperty('discursante') ? (
-                        <MobilePartContainer title={part.titulo} iconClass="fas fa-microphone-alt">
+                        <MobilePartContainer title={part.titulo} icon={<Mic className="w-3.5 h-3.5" />}>
                             <MobileAssignmentRow label="Discursante">
                                 <RenderField path={`vidaCristiana.${i}.discursante`} listKey="discursantes" />
                             </MobileAssignmentRow>

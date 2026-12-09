@@ -206,23 +206,23 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
 
     return (
         <div 
-            className="fixed inset-0 z-[100000] flex justify-end bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
+            className="fixed inset-0 z-[100000] flex justify-end bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150"
             onClick={onClose}
         >
             <div 
-                className="bg-slate-900 border-l border-slate-750 w-full max-w-md h-full flex flex-col text-slate-100 shadow-2xl overflow-hidden animate-in slide-in-from-right duration-200"
+                className="bg-slate-900 border-l border-slate-800 w-full max-w-md h-full flex flex-col text-slate-100 shadow-2xl overflow-hidden animate-in slide-in-from-right duration-200"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="px-4 sm:px-5 py-3.5 bg-slate-850 border-b border-slate-750 flex items-center justify-between gap-3 shrink-0">
+                <div className="px-4 sm:px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0">
                             <Sliders className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
                             <h3 className="font-extrabold text-sm text-white tracking-tight flex items-center gap-2">
                                 <span>Parámetros de Diseño S-21</span>
-                                <span className="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-bold rounded-md uppercase">
+                                <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[9px] font-bold rounded-md uppercase">
                                     {isTwoInOne ? '2 en 1' : '1 en 1'}
                                 </span>
                             </h3>
@@ -243,7 +243,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
 
                 {/* Quick Action Buttons */}
                 <div className="px-4 py-2.5 bg-slate-950/70 border-b border-slate-800 flex flex-col gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 w-full">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
                         <button
                             type="button"
                             onClick={() => adjustAllFontSizes(0.4)}
@@ -287,16 +287,15 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                     </div>
 
                     {/* Presets Bar */}
-                    <div className="flex items-center gap-1.5 pt-1">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 shrink-0">Encuadre:</span>
+                    <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                         <button
                             type="button"
                             onClick={() => applyPreset('optimo')}
-                            className="flex-1 py-1 px-2 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 text-amber-300 border border-amber-500/40 rounded-md text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer"
+                            className="py-1.5 px-2 bg-blue-600/25 hover:bg-blue-600/35 text-blue-200 border border-blue-500/40 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap"
                             title="Encuadre perfecto y balanceado para 2 tarjetas en 1 página"
                         >
-                            <Sparkles className="w-3 h-3 text-amber-400" />
-                            <span>Óptimo (2 en 1)</span>
+                            <Sparkles className="w-3 h-3 text-blue-300 shrink-0" />
+                            <span>Óptimo</span>
                         </button>
                         <button
                             type="button"
@@ -328,7 +327,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Altura de filas mensuales */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Altura de filas mensuales:</span>
                                 <span className="font-mono font-bold text-amber-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -350,7 +349,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.5"
                                     value={config.rowHeight}
                                     onChange={e => updateField('rowHeight', parseFloat(e.target.value))}
-                                    className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -363,7 +362,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Altura de cabecera de la tabla */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Altura de cabecera de tabla:</span>
                                 <span className="font-mono font-bold text-amber-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -385,7 +384,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="1"
                                     value={config.thHeadHeight}
                                     onChange={e => updateField('thHeadHeight', parseInt(e.target.value, 10))}
-                                    className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -398,7 +397,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Altura fila Total */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Altura fila de Total:</span>
                                 <span className="font-mono font-bold text-amber-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -420,7 +419,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="1"
                                     value={config.footerHeight}
                                     onChange={e => updateField('footerHeight', parseInt(e.target.value, 10))}
-                                    className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-amber-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -433,7 +432,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Escala general del cuadro */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Escala de recuadros (zoom interior):</span>
                                 <span className="font-mono font-bold text-emerald-400 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -455,7 +454,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="1"
                                     value={config.tableScale}
                                     onChange={e => updateField('tableScale', parseInt(e.target.value, 10))}
-                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -476,7 +475,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Letra del Título */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Título principal:</span>
                                 <span className="font-mono font-bold text-blue-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -498,7 +497,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.5"
                                     value={config.titleFontSize}
                                     onChange={e => updateField('titleFontSize', parseFloat(e.target.value))}
-                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -511,7 +510,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Letra de Nombre y Fechas */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Datos (Nombre, Fechas, Género):</span>
                                 <span className="font-mono font-bold text-blue-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -533,7 +532,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.5"
                                     value={config.headerFontSize}
                                     onChange={e => updateField('headerFontSize', parseFloat(e.target.value))}
-                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -546,7 +545,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Letra de Privilegios */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Privilegios y Cargos:</span>
                                 <span className="font-mono font-bold text-blue-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -568,7 +567,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.5"
                                     value={config.privFontSize}
                                     onChange={e => updateField('privFontSize', parseFloat(e.target.value))}
-                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -581,7 +580,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Letra de Tabla y Meses */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Tabla de meses y números:</span>
                                 <span className="font-mono font-bold text-blue-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -603,7 +602,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.2"
                                     value={config.tableFontSize}
                                     onChange={e => updateField('tableFontSize', parseFloat(e.target.value))}
-                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -616,7 +615,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Letra de Notas */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Columna de Notas:</span>
                                 <span className="font-mono font-bold text-blue-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -638,7 +637,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.2"
                                     value={config.noteFontSize}
                                     onChange={e => updateField('noteFontSize', parseFloat(e.target.value))}
-                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-blue-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -659,7 +658,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Margen Superior / Inferior (Alto y Bajo de página) */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Margen vertical (arriba y abajo):</span>
                                 <span className="font-mono font-bold text-emerald-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -681,7 +680,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="1"
                                     value={config.cardPaddingY}
                                     onChange={e => updateField('cardPaddingY', parseInt(e.target.value, 10))}
-                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -694,7 +693,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Margen Lateral (Ancho de la hoja) */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Margen lateral (ancho de tarjeta):</span>
                                 <span className="font-mono font-bold text-emerald-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -716,7 +715,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="1"
                                     value={config.cardPaddingX}
                                     onChange={e => updateField('cardPaddingX', parseInt(e.target.value, 10))}
-                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -729,7 +728,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                         </div>
 
                         {/* Control: Tamaño de casillas [✓] */}
-                        <div className="bg-slate-850 p-3 rounded-xl border border-slate-750 space-y-2">
+                        <div className="bg-slate-800/70 p-3 rounded-xl border border-slate-700 space-y-2">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-semibold text-slate-200">Tamaño de casillas [ ✓ ]:</span>
                                 <span className="font-mono font-bold text-emerald-300 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-700">
@@ -751,7 +750,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                                     step="0.5"
                                     value={config.tableCheckSize}
                                     onChange={e => updateField('tableCheckSize', parseFloat(e.target.value))}
-                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-750 rounded-lg appearance-none"
+                                    className="flex-1 accent-emerald-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg appearance-none"
                                 />
                                 <button
                                     type="button"
@@ -773,7 +772,7 @@ export const S21ConfigDrawer: React.FC<S21ConfigDrawerProps> = ({
                 </div>
 
                 {/* Footer Controls */}
-                <div className="p-4 bg-slate-850 border-t border-slate-750 flex items-center justify-between gap-2.5 shrink-0">
+                <div className="p-4 bg-slate-800/90 border-t border-slate-700 flex items-center justify-between gap-2.5 shrink-0">
                     <button
                         type="button"
                         onClick={onResetDefaults}

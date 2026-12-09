@@ -110,7 +110,7 @@ export const useGroupManager = () => {
         if (!currentCongregation) return;
         try {
             const { data, error } = await supabase.from('publicadores')
-                .select('id, nombre, nombre_completo, direccion, contacto_emergencia, telefono_personal, genero, fecha_nacimiento, fecha_bautismo, esperanza, clasificacion_vmt, inicio_precursor_mes, fecha_nombramiento, rol')
+                .select('id, nombre, nombre_completo, direccion, contacto_emergencia, telefono_personal, genero, fecha_nacimiento, fecha_bautismo, esperanza, clasificacion_vmt, inicio_precursor_mes, fecha_nombramiento, rol, codigo')
                 .eq('congregation_id', currentCongregation.id)
                 .order('nombre');
             
@@ -462,10 +462,22 @@ export const useGroupManager = () => {
                 resolvedNamesSet.add(m.publicador_nombre.trim().toLowerCase());
             });
 
+            // Fetch clasificacion_vmt map to avoid resurrecting sacado/estudiante_vmt/transferido publishers from old report tags
+            const { data: pubClassRows } = await supabase.from('publicadores')
+                .select('nombre, clasificacion_vmt')
+                .eq('congregation_id', currentCongregation.id);
+            const excludedFromGroupMap = new Set<string>();
+            (pubClassRows || []).forEach((p: any) => {
+                if (p.nombre && (p.clasificacion_vmt === 'sacado' || p.clasificacion_vmt === 'estudiante_vmt' || p.clasificacion_vmt === 'transferido')) {
+                    excludedFromGroupMap.add(p.nombre.trim().toLowerCase());
+                }
+            });
+
             // Now, find any reports that explicitly map to a group, but whose publishers are NOT currently in allMembers
             (allReports || []).forEach((r: any) => {
                 const pnameLower = r.publicador_nombre.trim().toLowerCase();
                 if (resolvedNamesSet.has(pnameLower)) return;
+                if (excludedFromGroupMap.has(pnameLower)) return;
 
                 const notes = r.notas || '';
                 const matchGroupId = notes.match(/\{\{grupo_id:(\d+)\}\}/);
@@ -590,11 +602,13 @@ export const useGroupManager = () => {
                 // Only regular and special pioneers are tracked for missing hours; auxiliary pioneers are month-by-month and can be registered in advance without hours
                 if (!rol.includes('Precursor Regular') && !rol.includes('Precursor Especial')) return;
 
+                const grp = allGroups.find((g: any) => g.id === m.grupo_id);
+                if (grp && /inactiv|sacad/i.test(grp.nombre)) return;
+
                 const rep = (allReports || []).find((r: any) => r.publicador_nombre.trim().toLowerCase() === m.publicador_nombre.trim().toLowerCase());
                 const status = getPioneerMissingHoursStatus(rol, rep);
 
                 if (status) {
-                    const grp = allGroups.find((g: any) => g.id === m.grupo_id);
                     const groupName = grp ? grp.nombre : `Grupo ${m.grupo_id}`;
                     let roleDisplay = 'Precursor Auxiliar';
                     if (rol.includes('Precursor Especial')) roleDisplay = 'Precursor Especial';
@@ -667,8 +681,9 @@ export const useGroupManager = () => {
                 resolvedMembers.forEach((m: any) => {
                     const nameKey = m.publicador_nombre.trim().toLowerCase();
                     const grp = allGroups.find((g: any) => g.id === m.grupo_id);
+                    if (grp && /sacad/i.test(grp.nombre)) return; // Completely exclude removed publishers
                     const groupName = grp ? grp.nombre : `Grupo ${m.grupo_id}`;
-                    const isAlreadyInInactiveGroup = /inactiv/i.test(groupName) || (m.rol || '').toLowerCase().includes('inactivo');
+                    const isAlreadyInInactiveGroup = /inactiv|sacad/i.test(groupName) || (m.rol || '').toLowerCase().includes('inactivo');
 
                     // Build the 6-month history for this member
                     const history: InactiveMonthDetail[] = [];
@@ -734,8 +749,10 @@ export const useGroupManager = () => {
                 console.error("Error detecting inactive candidates:", candErr);
             }
 
-            // 4. Process data
-            const statsByGroup: AggregatedGroupStats[] = allGroups.map(group => {
+            // 4. Process data (exclude "Sacado de la congregación" groups from congregation summary & totals)
+            const statsByGroup: AggregatedGroupStats[] = allGroups
+                .filter((group: any) => !/sacad/i.test(group.nombre))
+                .map(group => {
                 const groupMembers = resolvedMembers.filter((m: any) => m.grupo_id === group.id);
                 
                 let totalHours = 0;
@@ -810,8 +827,8 @@ export const useGroupManager = () => {
             const withoutStudiesList: PublisherWithoutStudies[] = [];
             resolvedMembers.forEach((m: any) => {
                 const grp = allGroups.find((g: any) => g.id === m.grupo_id);
-                const isInactiveGroup = grp && /inactiv/i.test(grp.nombre);
-                if (isInactiveGroup) return; // Skip inactives
+                const isInactiveGroup = grp && /inactiv|sacad/i.test(grp.nombre);
+                if (isInactiveGroup) return; // Skip inactives/sacados
 
                 const r = (allReports || []).find((rep: any) => rep.publicador_nombre.trim().toLowerCase() === m.publicador_nombre.trim().toLowerCase());
                 let est = 0;
@@ -1138,13 +1155,16 @@ export const useGroupManager = () => {
         }
     };
 
-    const updatePublisherDetails = async (publisherName: string, direccion: string, contacto_emergencia: string, telefono_personal?: string, genero?: string, fecha_nacimiento?: string, fecha_bautismo?: string, esperanza?: string, inicio_precursor_mes?: string, fecha_nombramiento?: string, nombre_completo?: string, clasificacion_vmt?: string | null) => {
+    const updatePublisherDetails = async (publisherName: string, direccion: string, contacto_emergencia: string, telefono_personal?: string, genero?: string, fecha_nacimiento?: string, fecha_bautismo?: string, esperanza?: string, inicio_precursor_mes?: string, fecha_nombramiento?: string, nombre_completo?: string, clasificacion_vmt?: string | null, codigo?: string | null) => {
         if (!currentCongregation) return;
         setStatusMessage({ text: 'Actualizando datos...', type: 'info' });
         
         let payload: any = { direccion, contacto_emergencia, telefono_personal: telefono_personal || null, genero, fecha_nacimiento, fecha_bautismo, esperanza, inicio_precursor_mes, fecha_nombramiento, nombre_completo: nombre_completo || null };
         if (clasificacion_vmt !== undefined) {
             payload.clasificacion_vmt = clasificacion_vmt || null;
+        }
+        if (codigo !== undefined) {
+            payload.codigo = codigo || null;
         }
         
         const { data: pubExists, error: checkErr } = await supabase.from('publicadores')
@@ -1200,6 +1220,103 @@ export const useGroupManager = () => {
         } else {
             setStatusMessage({ text: 'Datos actualizados con éxito', type: 'success' });
             fetchMasterPublishers();
+        }
+    };
+
+    const transferPublisherToCongregation = async (
+        publisherName: string, 
+        targetCongregationId: number, 
+        targetCongregationName: string,
+        notes?: string
+    ) => {
+        if (!currentCongregation) return { success: false, message: 'No hay congregación seleccionada' };
+        setStatusMessage({ text: `Transfiriendo publicador a ${targetCongregationName}...`, type: 'info' });
+
+        try {
+            // 1. Fetch current publisher details
+            const { data: currentPub, error: fetchErr } = await supabase.from('publicadores')
+                .select('*')
+                .eq('nombre', publisherName)
+                .eq('congregation_id', currentCongregation.id)
+                .maybeSingle();
+
+            if (fetchErr) throw fetchErr;
+            if (!currentPub) throw new Error('Publicador no encontrado en la base de datos');
+
+            // 2. Fetch publisher's ministry reports
+            const { data: pubReports } = await supabase.from('informes_ministerio')
+                .select('*')
+                .eq('publicador_nombre', publisherName)
+                .eq('congregation_id', currentCongregation.id);
+
+            // 3. Insert or check publisher in target congregation
+            const { data: existingTargetPub } = await supabase.from('publicadores')
+                .select('id')
+                .eq('nombre', publisherName)
+                .eq('congregation_id', targetCongregationId)
+                .maybeSingle();
+
+            if (!existingTargetPub) {
+                // Prepare clean publisher payload for the target congregation
+                const { id: _id, congregation_id: _cid, ...pubFields } = currentPub;
+                const newPubPayload = {
+                    ...pubFields,
+                    congregation_id: targetCongregationId,
+                    clasificacion_vmt: null // Reset transfer status in destination
+                };
+                await supabase.from('publicadores').insert([newPubPayload]);
+            }
+
+            // 4. Copy reports to the target congregation if they don't exist yet
+            if (pubReports && pubReports.length > 0) {
+                for (const rep of pubReports) {
+                    const { data: existRep } = await supabase.from('informes_ministerio')
+                        .select('id')
+                        .eq('publicador_nombre', publisherName)
+                        .eq('mes', rep.mes)
+                        .eq('congregation_id', targetCongregationId)
+                        .maybeSingle();
+
+                    if (!existRep) {
+                        const { id: _rid, congregation_id: _rcid, ...repFields } = rep;
+                        await supabase.from('informes_ministerio').insert([{
+                            ...repFields,
+                            congregation_id: targetCongregationId
+                        }]);
+                    }
+                }
+            }
+
+            // 5. Mark publisher as 'transferido' in current congregation
+            // Store transfer metadata inside notas or as note in the latest report, and set clasificacion_vmt = 'transferido'
+            await supabase.from('publicadores')
+                .update({ 
+                    clasificacion_vmt: 'transferido'
+                })
+                .eq('id', currentPub.id);
+
+            // 6. Remove publisher from current group (miembros_grupo)
+            await supabase.from('miembros_grupo')
+                .delete()
+                .eq('publicador_nombre', publisherName)
+                .eq('congregation_id', currentCongregation.id);
+
+            setStatusMessage({ 
+                text: `${publisherName} transferido(a) a ${targetCongregationName} exitosamente. No aparecerá en la lista de publicadores activos.`, 
+                type: 'success' 
+            });
+            setTimeout(() => setStatusMessage(null), 7000);
+
+            // Refresh local and global data
+            await fetchMasterPublishers();
+            await fetchMembers();
+            await fetchGlobalCongregationData();
+
+            return { success: true };
+        } catch (err: any) {
+            console.error("Error transferring publisher:", err);
+            setStatusMessage({ text: `Error al transferir: ${err.message}`, type: 'error' });
+            return { success: false, message: err.message };
         }
     };
 
@@ -1383,7 +1500,7 @@ export const useGroupManager = () => {
 
     const toggleGroupMonthLock = async (isLocking: boolean, password?: string) => {
         if (!isLocking && password !== '9803') {
-            alert('Clave incorrecta');
+            setStatusMessage({ text: 'Clave incorrecta para desbloquear el mes.', type: 'error' });
             return;
         }
         
@@ -1567,11 +1684,11 @@ export const useGroupManager = () => {
 
     return {
         groups, selectedGroupId, setSelectedGroupId, createGroup, fetchGroups,
-        members, masterPublishers, addMember, deleteMember,
+        members, masterPublishers, fetchMasterPublishers, fetchMembers, addMember, deleteMember,
         reports, visits, currentMonth, setCurrentMonth,
         loading, statusMessage,
         updateLocalReport, removeLocalReport, updateLocalVisit, saveRow,
-        updateMemberRole, updatePublisherDetails,
+        updateMemberRole, updatePublisherDetails, transferPublisherToCongregation,
         missingColumns, toggleGroupMonthLock,
         globalStats, globalMembers, fetchGlobalCongregationData, loadingGlobal, exportBackup, // Export new global features
         monthlyChanges, pioneersWithoutHours, publishersWithoutStudies,

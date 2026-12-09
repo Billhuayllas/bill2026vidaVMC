@@ -1,1668 +1,2054 @@
-
 import React, { useState, useEffect } from 'react';
-import { 
-    Lock, 
-    Unlock, 
-    X, 
-    Briefcase, 
-    CalendarCheck, 
-    CheckCircle2, 
-    Clock, 
-    XCircle, 
-    Heart, 
-    Tag, 
-    Plus, 
-    Check, 
-    Trash2, 
-    MapPin, 
-    Phone, 
-    ShieldAlert, 
-    Award, 
-    ShieldCheck, 
-    Globe, 
-    User,
-    Calendar,
-    Sparkles,
-    KeyRound,
-    AlertTriangle
+import {
+  Lock,
+  Unlock,
+  X,
+  Briefcase,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  HeartHandshake,
+  Tag,
+  Plus,
+  Check,
+  Trash2,
+  User,
+  Sparkles,
+  KeyRound,
+  AlertTriangle,
+  FileText,
+  ArrowLeft,
+  RefreshCw,
+  Star,
+  EyeOff,
+  IdCard,
 } from 'lucide-react';
 import { GroupMember, MinistryReport, VisitData, PublisherRole, Publisher } from './types';
 import { getAvatarColor, cleanNotes } from './utils';
 import { useCongregation } from '../../lib/CongregationContext';
 
 interface EditMemberModalProps {
-    member: GroupMember;
-    publisherDetails?: Publisher;
-    reportEntry: MinistryReport | undefined;
-    visitData: VisitData;
-    onClose: () => void;
-    onReportChange: (name: string, field: keyof MinistryReport, value: any) => void;
-    onVisitChange: (name: string, field: keyof VisitData, value: string) => void;
-    onUpdateRole: (id: number, role: PublisherRole) => void;
-    onUpdatePublisherDetails?: (
-        name: string, 
-        direccion: string, 
-        contactoEmergencia: string, 
-        telefonoPersonal?: string, 
-        genero?: string, 
-        fechaNacimiento?: string, 
-        fechaBautismo?: string, 
-        esperanza?: string, 
-        inicioPrecursorMes?: string, 
-        fechaNombramiento?: string, 
-        nombreCompleto?: string
-    ) => void;
-    onSave: (name: string) => void;
-    onDelete: (id: number, name: string) => void;
-    onRemoveReport: (name: string) => void;
-    isReadOnly?: boolean;
+  member: GroupMember;
+  publisherDetails?: Publisher;
+  reportEntry: MinistryReport | undefined;
+  visitData: VisitData;
+  onClose: () => void;
+  onReportChange: (name: string, field: keyof MinistryReport, value: any) => void;
+  onVisitChange: (name: string, field: keyof VisitData, value: string) => void;
+  onUpdateRole: (id: number, role: PublisherRole) => void;
+  onUpdatePublisherDetails?: (
+    name: string,
+    direccion: string,
+    contactoEmergencia: string,
+    telefonoPersonal?: string,
+    genero?: string,
+    fechaNacimiento?: string,
+    fechaBautismo?: string,
+    esperanza?: string,
+    inicioPrecursorMes?: string,
+    fechaNombramiento?: string,
+    nombreCompleto?: string
+  ) => void;
+  onSave: (name: string) => void;
+  onDelete: (id: number, name: string) => void;
+  onRemoveReport: (name: string) => void;
+  isReadOnly?: boolean;
 }
 
-const EditMemberModal: React.FC<EditMemberModalProps> = ({ member, publisherDetails, reportEntry, visitData, onClose, onReportChange, onVisitChange, onUpdateRole, onUpdatePublisherDetails, onSave, onDelete, onRemoveReport, isReadOnly = false }) => {
-    const pName = member.publicador_nombre;
-    const { currentCongregation } = useCongregation();
-    const suggestedConcepts = currentCongregation?.settings?.custom_concepts || ['Inactivo', 'No bautizado', 'Otras ovejas', 'Ungido', 'Apoyo'];
-    
-    // Helper parsers for member roles
-    const getPioneerRoleFromFull = (fullRol: string): PublisherRole => {
-        if (fullRol.includes('Precursor Especial')) return 'Precursor Especial';
-        if (fullRol.includes('Precursor Regular')) return 'Precursor Regular';
-        if (fullRol.includes('Precursor Auxiliar')) return 'Precursor Auxiliar';
-        return 'Publicador';
-    };
+const EditMemberModal: React.FC<EditMemberModalProps> = ({
+  member,
+  publisherDetails,
+  reportEntry,
+  visitData,
+  onClose,
+  onReportChange,
+  onVisitChange,
+  onUpdateRole,
+  onUpdatePublisherDetails,
+  onSave,
+  onDelete,
+  onRemoveReport,
+  isReadOnly = false,
+}) => {
+  const pName = member.publicador_nombre;
+  const { currentCongregation } = useCongregation();
+  const suggestedConcepts = currentCongregation?.settings?.custom_concepts || [
+    'Inactivo',
+    'No bautizado',
+    'Otras ovejas',
+    'Ungido',
+    'Apoyo',
+  ];
 
-    const getAppointmentFromFull = (fullRol: string): 'None' | 'Anciano' | 'Siervo ministerial' => {
-        if (fullRol.includes('Anciano')) return 'Anciano';
-        if (fullRol.includes('Siervo ministerial')) return 'Siervo ministerial';
-        return 'None';
-    };
+  const getPioneerRoleFromFull = (fullRol: string): PublisherRole => {
+    if (fullRol.includes('Precursor Especial')) return 'Precursor Especial';
+    if (fullRol.includes('Precursor Regular')) return 'Precursor Regular';
+    if (fullRol.includes('Precursor Auxiliar')) return 'Precursor Auxiliar';
+    return 'Publicador';
+  };
 
-    const getIsMisioneroFromFull = (fullRol: string): boolean => {
-        return fullRol.includes('Misionero');
-    };
+  const getAppointmentFromFull = (fullRol: string): 'None' | 'Anciano' | 'Siervo ministerial' => {
+    if (fullRol.includes('Anciano')) return 'Anciano';
+    if (fullRol.includes('Siervo ministerial')) return 'Siervo ministerial';
+    return 'None';
+  };
 
-    const getCustomConceptsFromFull = (fullRol: string): string[] => {
-        if (!fullRol) return [];
-        const standardParts = ['Anciano', 'Siervo ministerial', 'Precursor Especial', 'Precursor Regular', 'Precursor Auxiliar', 'Misionero', 'Publicador', 'Ninguno'];
-        return fullRol
-            .split(',')
-            .map(p => p.trim())
-            .filter(p => p && !standardParts.includes(p));
-    };
+  const getIsMisioneroFromFull = (fullRol: string): boolean => {
+    return fullRol.includes('Misionero');
+  };
 
-    const [pioneerRole, setPioneerRole] = useState<PublisherRole>(() => getPioneerRoleFromFull(member.rol || ''));
-    const [appointment, setAppointment] = useState<'None' | 'Anciano' | 'Siervo ministerial'>(() => getAppointmentFromFull(member.rol || ''));
-    const [isMisionero, setIsMisionero] = useState<boolean>(() => getIsMisioneroFromFull(member.rol || ''));
-    const [customConcepts, setCustomConcepts] = useState<string[]>(() => getCustomConceptsFromFull(member.rol || ''));
-    const [newConceptInput, setNewConceptInput] = useState<string>('');
+  const getCustomConceptsFromFull = (fullRol: string): string[] => {
+    if (!fullRol) return [];
+    const standardParts = [
+      'Anciano',
+      'Siervo ministerial',
+      'Precursor Especial',
+      'Precursor Regular',
+      'Precursor Auxiliar',
+      'Misionero',
+      'Publicador',
+      'Ninguno',
+    ];
+    return fullRol
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => p && !standardParts.includes(p));
+  };
 
-    const handleRoleUpdate = (
-        newPioneer: PublisherRole, 
-        newAppointment: 'None' | 'Anciano' | 'Siervo ministerial', 
-        newMisionero: boolean,
-        nextCustomConcepts: string[]
-    ) => {
-        let parts: string[] = [];
-        
-        if (newAppointment !== 'None') {
-            parts.push(newAppointment);
-        }
-        if (newPioneer !== 'Publicador') {
-            parts.push(newPioneer);
-        }
-        if (newMisionero) {
-            parts.push('Misionero');
-        }
-        
-        nextCustomConcepts.forEach(c => {
-            if (!parts.includes(c)) {
-                parts.push(c);
-            }
-        });
-        
-        let finalRol = parts.join(', ');
-        if (!finalRol) {
-            finalRol = 'Publicador';
-        }
-        
-        onUpdateRole(member.id, finalRol as any);
-        return finalRol;
-    };
+  const [pioneerRole, setPioneerRole] = useState<PublisherRole>(() =>
+    getPioneerRoleFromFull(member.rol || '')
+  );
+  const [appointment, setAppointment] = useState<'None' | 'Anciano' | 'Siervo ministerial'>(() =>
+    getAppointmentFromFull(member.rol || '')
+  );
+  const [isMisionero, setIsMisionero] = useState<boolean>(() =>
+    getIsMisioneroFromFull(member.rol || '')
+  );
+  const [customConcepts, setCustomConcepts] = useState<string[]>(() =>
+    getCustomConceptsFromFull(member.rol || '')
+  );
+  const [newConceptInput, setNewConceptInput] = useState<string>('');
 
-    const handlePioneerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-        if (isReadOnly) return;
-        const val = e.target.value as PublisherRole;
-        setPioneerRole(val);
-        if ((val === 'Precursor Regular' || val === 'Precursor Especial') && !inicioPrecursorMes) {
-            const today = new Date();
-            const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-            setInicioPrecursorMes(ym);
-        }
-        const updatedRol = handleRoleUpdate(val, appointment, isMisionero, customConcepts);
-        if (val.includes('Precursor') && didPreach) {
-            setDidPreach(true);
-        }
-        if (val === 'Precursor Auxiliar') {
-            onReportChange(pName, 'participo', true);
-            setDidPreach(true);
-            const currentNotes = reportEntry?.notas || '';
-            let newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
-            newNotes = `${newNotes} {{precursor_auxiliar:true}} {{rol:${updatedRol}}}`.trim();
-            onReportChange(pName, 'notas', newNotes);
-        } else if (pioneerRole === 'Precursor Auxiliar' && val === 'Publicador') {
-            const currentNotes = reportEntry?.notas || '';
-            const newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
-            onReportChange(pName, 'notas', newNotes);
-        }
-    };
+  // Inline security & confirmation panel states (no native alert/confirm/prompt)
+  const [reportLockPromptMode, setReportLockPromptMode] = useState<'lock' | 'unlock' | null>(null);
+  const [reportLockPin, setReportLockPin] = useState('');
+  const [reportLockError, setReportLockError] = useState('');
 
-    const handleAppointmentToggle = (type: 'Anciano' | 'Siervo ministerial') => {
-        if (isReadOnly) return;
-        let nextAppoint: 'None' | 'Anciano' | 'Siervo ministerial' = 'None';
-        if (appointment !== type) {
-            nextAppoint = type;
-        }
-        setAppointment(nextAppoint);
-        handleRoleUpdate(pioneerRole, nextAppoint, isMisionero, customConcepts);
-    };
+  const [notesPwdMode, setNotesPwdMode] = useState<'unlock' | 'create' | 'change' | null>(null);
+  const [notesPwdInput, setNotesPwdInput] = useState('');
+  const [notesPwdError, setNotesPwdError] = useState('');
+  const [notesPwdSuccess, setNotesPwdSuccess] = useState('');
 
-    const handleMisioneroToggle = () => {
-        if (isReadOnly) return;
-        const nextMis = !isMisionero;
-        setIsMisionero(nextMis);
-        handleRoleUpdate(pioneerRole, appointment, nextMis, customConcepts);
-    };
-    
-    // Parse initial direccion
-    const initialDirStr = publisherDetails?.direccion || '';
-    let parsedZona = '';
-    let parsedUcv = '';
-    let parsedDirStr = initialDirStr;
-    const zonaMatch = parsedDirStr.match(/\{\{zona:(.*?)\}\}/);
-    if (zonaMatch) {
-       parsedZona = zonaMatch[1];
-       parsedDirStr = parsedDirStr.replace(zonaMatch[0], '');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletePinInput, setDeletePinInput] = useState('');
+  const [deletePinError, setDeletePinError] = useState('');
+
+  const handleRoleUpdate = (
+    newPioneer: PublisherRole,
+    newAppointment: 'None' | 'Anciano' | 'Siervo ministerial',
+    newMisionero: boolean,
+    nextCustomConcepts: string[]
+  ) => {
+    const parts: string[] = [];
+
+    if (newAppointment !== 'None') parts.push(newAppointment);
+    if (newPioneer !== 'Publicador') parts.push(newPioneer);
+    if (newMisionero) parts.push('Misionero');
+
+    nextCustomConcepts.forEach((c) => {
+      if (!parts.includes(c)) parts.push(c);
+    });
+
+    let finalRol = parts.join(', ');
+    if (!finalRol) finalRol = 'Publicador';
+
+    onUpdateRole(member.id, finalRol as any);
+    return finalRol;
+  };
+
+  // Parse initial direccion
+  const initialDirStr = publisherDetails?.direccion || '';
+  let parsedZona = '';
+  let parsedUcv = '';
+  let parsedDirStr = initialDirStr;
+  const zonaMatch = parsedDirStr.match(/\{\{zona:(.*?)\}\}/);
+  if (zonaMatch) {
+    parsedZona = zonaMatch[1];
+    parsedDirStr = parsedDirStr.replace(zonaMatch[0], '');
+  }
+  const ucvMatch = parsedDirStr.match(/\{\{ucv:(.*?)\}\}/);
+  if (ucvMatch) {
+    parsedUcv = ucvMatch[1];
+    parsedDirStr = parsedDirStr.replace(ucvMatch[0], '');
+  }
+
+  const [zona, setZona] = useState<string>(parsedZona);
+  const [ucv, setUcv] = useState<string>(parsedUcv);
+  const [direccion, setDireccion] = useState<string>(parsedDirStr.trim());
+
+  const getCombinedDireccion = () => {
+    let finalStr = direccion;
+    if (ucv) finalStr = `{{ucv:${ucv}}}` + finalStr;
+    if (zona) finalStr = `{{zona:${zona}}}` + finalStr;
+    return finalStr;
+  };
+
+  const [contactoEmergencia, setContactoEmergencia] = useState<string>(
+    publisherDetails?.contacto_emergencia || ''
+  );
+  const [telefonoPersonal, setTelefonoPersonal] = useState<string>(
+    publisherDetails?.telefono_personal || ''
+  );
+  const [nombreCompleto, setNombreCompleto] = useState<string>(
+    publisherDetails?.nombre_completo || ''
+  );
+  const [inicioPrecursorMes, setInicioPrecursorMes] = useState<string>(
+    publisherDetails?.inicio_precursor_mes || ''
+  );
+  const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
+
+  // Wizard states
+  const [wizardStep, setWizardStep] = useState<
+    'initial' | 'options' | 'hours' | 'studies' | 'reason' | null
+  >(null);
+  const [wizardHours, setWizardHours] = useState('');
+  const [wizardSpecialHours, setWizardSpecialHours] = useState('');
+  const [showSpecialHours, setShowSpecialHours] = useState(false);
+  const [wizardStudies, setWizardStudies] = useState('');
+  const [wizardReason, setWizardReason] = useState('');
+
+  const [isReportUnlocked, setIsReportUnlocked] = useState(false);
+  const isReportLocked = Boolean(reportEntry?.locked && !isReportUnlocked);
+  const isReportReadOnly = isReadOnly || isReportLocked;
+
+  const [didPreach, setDidPreach] = useState<boolean>(
+    reportEntry ? reportEntry.participo !== false : true
+  );
+  const hasReport = reportEntry !== undefined;
+
+  const handlePioneerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (isReadOnly) return;
+    const val = e.target.value as PublisherRole;
+    setPioneerRole(val);
+    if ((val === 'Precursor Regular' || val === 'Precursor Especial') && !inicioPrecursorMes) {
+      const today = new Date();
+      const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+      setInicioPrecursorMes(ym);
     }
-    const ucvMatch = parsedDirStr.match(/\{\{ucv:(.*?)\}\}/);
-    if (ucvMatch) {
-       parsedUcv = ucvMatch[1];
-       parsedDirStr = parsedDirStr.replace(ucvMatch[0], '');
+    const updatedRol = handleRoleUpdate(val, appointment, isMisionero, customConcepts);
+    if (val.includes('Precursor') && didPreach) {
+      setDidPreach(true);
+    }
+    if (val === 'Precursor Auxiliar') {
+      onReportChange(pName, 'participo', true);
+      setDidPreach(true);
+      const currentNotes = reportEntry?.notas || '';
+      let newNotes = currentNotes
+        .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+        .trim();
+      newNotes = `${newNotes} {{precursor_auxiliar:true}} {{rol:${updatedRol}}}`.trim();
+      onReportChange(pName, 'notas', newNotes);
+    } else if (pioneerRole === 'Precursor Auxiliar' && val === 'Publicador') {
+      const currentNotes = reportEntry?.notas || '';
+      const newNotes = currentNotes
+        .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+        .trim();
+      onReportChange(pName, 'notas', newNotes);
+    }
+  };
+
+  const handleAppointmentToggle = (type: 'Anciano' | 'Siervo ministerial') => {
+    if (isReadOnly) return;
+    const nextAppoint: 'None' | 'Anciano' | 'Siervo ministerial' =
+      appointment !== type ? type : 'None';
+    setAppointment(nextAppoint);
+    handleRoleUpdate(pioneerRole, nextAppoint, isMisionero, customConcepts);
+  };
+
+  const handleMisioneroToggle = () => {
+    if (isReadOnly) return;
+    const nextMis = !isMisionero;
+    setIsMisionero(nextMis);
+    handleRoleUpdate(pioneerRole, appointment, nextMis, customConcepts);
+  };
+
+  useEffect(() => {
+    if (!reportEntry && !isReportReadOnly) {
+      setWizardStep('initial');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (reportEntry && reportEntry.participo !== undefined) {
+      setDidPreach(reportEntry.participo);
+    }
+  }, [reportEntry?.participo]);
+
+  const handleToggleActive = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isReportReadOnly) return;
+    if (e.target.checked) {
+      setWizardStep('options');
+    } else {
+      onRemoveReport(pName);
+    }
+  };
+
+  let visitLabel = 'N/A';
+  let visitToneClass =
+    'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  if (visitData.date) {
+    const daysSince =
+      (new Date().getTime() - new Date(visitData.date).getTime()) / (1000 * 3600 * 24);
+    if (daysSince < 90) {
+      visitLabel = 'Al día';
+      visitToneClass =
+        'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+    } else if (daysSince < 180) {
+      visitLabel = 'Atención';
+      visitToneClass =
+        'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+    } else {
+      visitLabel = 'Urgente';
+      visitToneClass =
+        'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800';
+    }
+  }
+
+  const handleNotasChange = (newVal: string) => {
+    const rawNotes = reportEntry?.notas || '';
+    const tagsMatch = rawNotes.match(/\{\{.*?\}\}/g) || [];
+    const tagsString = tagsMatch.join(' ');
+    const combined = (newVal.trim() + ' ' + tagsString).trim();
+    onReportChange(pName, 'notas', combined);
+  };
+
+  const totalHours = reportEntry
+    ? Number(reportEntry.horas || 0) + Number(reportEntry.horas_especiales || 0)
+    : 0;
+
+  const isPrecursor = pioneerRole.includes('Precursor');
+  const isPrecursorAuxiliar = pioneerRole === 'Precursor Auxiliar';
+  const isPioneerWithoutHours = isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1;
+
+  const [showPioneerValidationModal, setShowPioneerValidationModal] = useState(false);
+  const [showSinHorasConfirmModal, setShowSinHorasConfirmModal] = useState(false);
+
+  const handleChangeToPublicador = () => {
+    setPioneerRole('Publicador');
+    const finalRol = handleRoleUpdate('Publicador', appointment, isMisionero, customConcepts);
+    onReportChange(pName, 'horas', '');
+    onReportChange(pName, 'horas_especiales', '');
+    onReportChange(pName, 'participo', true);
+    setDidPreach(true);
+
+    const rawNotes = reportEntry?.notas || '';
+    let updatedNotes = rawNotes
+      .replace(/\{\{rol:.*?\}\}/g, '')
+      .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+      .trim();
+    updatedNotes = `${updatedNotes} {{rol:${finalRol}}}`.trim();
+    onReportChange(pName, 'notas', updatedNotes);
+  };
+
+  const handleDowngradeToPublicadorAndSave = () => {
+    setShowPioneerValidationModal(false);
+    setPioneerRole('Publicador');
+    const finalRol = handleRoleUpdate('Publicador', appointment, isMisionero, customConcepts);
+    onReportChange(pName, 'horas', '');
+    onReportChange(pName, 'horas_especiales', '');
+    onReportChange(pName, 'participo', true);
+    setDidPreach(true);
+
+    const rawNotes = reportEntry?.notas || '';
+    let updatedNotes = rawNotes
+      .replace(/\{\{rol:.*?\}\}/g, '')
+      .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+      .trim();
+    updatedNotes = `${updatedNotes} {{rol:${finalRol}}}`.trim();
+    onReportChange(pName, 'notas', updatedNotes);
+
+    if (onUpdatePublisherDetails) {
+      onUpdatePublisherDetails(
+        pName,
+        getCombinedDireccion(),
+        contactoEmergencia,
+        telefonoPersonal,
+        publisherDetails?.genero || '',
+        publisherDetails?.fecha_nacimiento || '',
+        publisherDetails?.fecha_bautismo || '',
+        publisherDetails?.esperanza || '',
+        inicioPrecursorMes,
+        publisherDetails?.fecha_nombramiento || '',
+        nombreCompleto
+      );
+    }
+    onSave(pName);
+    onClose();
+  };
+
+  const handleSinHorasClick = () => {
+    if (isReportReadOnly) return;
+    if (isPrecursor && !isPrecursorAuxiliar) {
+      setShowSinHorasConfirmModal(true);
+    } else {
+      onReportChange(pName, 'horas', '');
+      onReportChange(pName, 'horas_especiales', '');
+      onReportChange(pName, 'participo', true);
+      setDidPreach(true);
+    }
+  };
+
+  const handleAttemptSave = () => {
+    if (isReadOnly) {
+      onClose();
+      return;
     }
 
-    const [zona, setZona] = useState<string>(parsedZona);
-    const [ucv, setUcv] = useState<string>(parsedUcv);
-    const [direccion, setDireccion] = useState<string>(parsedDirStr.trim());
-
-    const getCombinedDireccion = () => {
-        let finalStr = direccion;
-        if (ucv) finalStr = `{{ucv:${ucv}}}` + finalStr;
-        if (zona) finalStr = `{{zona:${zona}}}` + finalStr;
-        return finalStr;
-    };
-
-    const [contactoEmergencia, setContactoEmergencia] = useState<string>(publisherDetails?.contacto_emergencia || '');
-    const [telefonoPersonal, setTelefonoPersonal] = useState<string>(publisherDetails?.telefono_personal || '');
-    const [nombreCompleto, setNombreCompleto] = useState<string>(publisherDetails?.nombre_completo || '');
-    const [inicioPrecursorMes, setInicioPrecursorMes] = useState<string>(publisherDetails?.inicio_precursor_mes || '');
-    const [isNotesUnlocked, setIsNotesUnlocked] = useState(false);
-
-    // Wizard states
-    const [wizardStep, setWizardStep] = useState<'initial' | 'options' | 'hours' | 'studies' | 'reason' | null>(null);
-    const [wizardHours, setWizardHours] = useState('');
-    const [wizardSpecialHours, setWizardSpecialHours] = useState('');
-    const [showSpecialHours, setShowSpecialHours] = useState(false);
-    const [wizardStudies, setWizardStudies] = useState('');
-    const [wizardReason, setWizardReason] = useState('');
-
-    const [isReportUnlocked, setIsReportUnlocked] = useState(false);
-    const isReportLocked = reportEntry?.locked && !isReportUnlocked;
-    const isReportReadOnly = isReadOnly || isReportLocked;
-
-    const [didPreach, setDidPreach] = useState<boolean>(
-        reportEntry ? (reportEntry.participo !== false) : true
-    );
-    const hasReport = reportEntry !== undefined;
-
-    useEffect(() => {
-        if (!reportEntry && !isReportReadOnly) {
-            setWizardStep('initial');
-        }
-    }, []);
-
-    useEffect(() => {
-        if (reportEntry && reportEntry.participo !== undefined) {
-            setDidPreach(reportEntry.participo);
-        }
-    }, [reportEntry?.participo]);
-
-    const handleToggleActive = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (isReportReadOnly) return;
-        if (e.target.checked) {
-            setWizardStep('options');
-        } else {
-            onRemoveReport(pName);
-        }
-    };
-
-    const handlePreachToggle = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (isReportReadOnly) return;
-        setDidPreach(e.target.checked);
-        if (!e.target.checked) {
-            onReportChange(pName, 'horas', '');
-            onReportChange(pName, 'horas_especiales', '');
-            onReportChange(pName, 'estudios', '');
-        }
-    };
-
-    // Role change handled via granular helper states
-
-    let visitLabel = 'N/A', visitColor = 'var(--text-color-light)', visitBg = 'var(--bg-color)';
-    if (visitData.date) {
-        const daysSince = (new Date().getTime() - new Date(visitData.date).getTime()) / (1000 * 3600 * 24);
-        if (daysSince < 90) { visitLabel = 'Al día'; visitColor = '#15803d'; visitBg = '#dcfce7'; } 
-        else if (daysSince < 180) { visitLabel = 'Atención'; visitColor = '#b45309'; visitBg = '#fef3c7'; } 
-        else { visitLabel = 'Urgente'; visitColor = '#b91c1c'; visitBg = '#fee2e2'; }
+    if (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) {
+      setShowPioneerValidationModal(true);
+      return;
     }
 
-    const handleNotasChange = (newVal: string) => {
-        const rawNotes = reportEntry?.notas || '';
-        const tagsMatch = rawNotes.match(/\{\{.*?\}\}/g) || [];
-        const tagsString = tagsMatch.join(' ');
-        const combined = (newVal.trim() + ' ' + tagsString).trim();
-        onReportChange(pName, 'notas', combined);
-    };
+    if (isPrecursorAuxiliar) {
+      const currentNotes = reportEntry?.notas || '';
+      const finalRol = handleRoleUpdate(
+        'Precursor Auxiliar',
+        appointment,
+        isMisionero,
+        customConcepts
+      );
+      let updatedNotes = currentNotes
+        .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+        .trim();
+      updatedNotes = `${updatedNotes} {{precursor_auxiliar:true}} {{rol:${finalRol}}}`.trim();
+      onReportChange(pName, 'notas', updatedNotes);
+      onReportChange(pName, 'participo', true);
+      setDidPreach(true);
+    }
 
-    const totalHours = reportEntry ? (Number(reportEntry.horas || 0) + Number(reportEntry.horas_especiales || 0)) : 0;
+    if (onUpdatePublisherDetails) {
+      onUpdatePublisherDetails(
+        pName,
+        getCombinedDireccion(),
+        contactoEmergencia,
+        telefonoPersonal,
+        publisherDetails?.genero || '',
+        publisherDetails?.fecha_nacimiento || '',
+        publisherDetails?.fecha_bautismo || '',
+        publisherDetails?.esperanza || '',
+        inicioPrecursorMes,
+        publisherDetails?.fecha_nombramiento || '',
+        nombreCompleto
+      );
+    }
+    onSave(pName);
+    onClose();
+  };
 
-    const isPrecursor = pioneerRole.includes('Precursor');
-    const isPrecursorAuxiliar = pioneerRole === 'Precursor Auxiliar';
-    const isPioneerWithoutHours = isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1;
+  const handleOpenNotesSecurity = () => {
+    const savedPwd = localStorage.getItem('vmt_notes_password');
+    setNotesPwdInput('');
+    setNotesPwdError('');
+    setNotesPwdSuccess('');
+    setNotesPwdMode(savedPwd ? 'unlock' : 'create');
+  };
 
-    const [showPioneerValidationModal, setShowPioneerValidationModal] = useState(false);
-    const [showSinHorasConfirmModal, setShowSinHorasConfirmModal] = useState(false);
+  const handleSubmitNotesSecurity = () => {
+    const PWD_KEY = 'vmt_notes_password';
+    const savedPwd = localStorage.getItem(PWD_KEY);
+    if (notesPwdMode === 'create') {
+      if (!notesPwdInput.trim()) {
+        setNotesPwdError('La clave no puede estar vacía.');
+        return;
+      }
+      localStorage.setItem(PWD_KEY, notesPwdInput);
+      setIsNotesUnlocked(true);
+      setNotesPwdMode(null);
+    } else if (notesPwdMode === 'unlock') {
+      if (notesPwdInput === savedPwd) {
+        setIsNotesUnlocked(true);
+        setNotesPwdMode(null);
+      } else {
+        setNotesPwdError('Clave incorrecta.');
+      }
+    } else if (notesPwdMode === 'change') {
+      if (!notesPwdInput.trim()) {
+        setNotesPwdError('La clave no puede estar vacía.');
+        return;
+      }
+      localStorage.setItem(PWD_KEY, notesPwdInput);
+      setNotesPwdMode(null);
+      setNotesPwdSuccess('Clave actualizada en este dispositivo.');
+      setTimeout(() => setNotesPwdSuccess(''), 3000);
+    }
+  };
 
-    const handleChangeToPublicador = () => {
-        setPioneerRole('Publicador');
-        const finalRol = handleRoleUpdate('Publicador', appointment, isMisionero, customConcepts);
-        onReportChange(pName, 'horas', '');
-        onReportChange(pName, 'horas_especiales', '');
-        onReportChange(pName, 'participo', true);
-        setDidPreach(true);
+  const sinHorasSelected =
+    (!isPrecursor || isPrecursorAuxiliar) &&
+    didPreach &&
+    Number(reportEntry?.horas || 0) === 0 &&
+    Number(reportEntry?.horas_especiales || 0) === 0;
+  const conHorasSelected =
+    didPreach &&
+    (Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0);
 
-        const rawNotes = reportEntry?.notas || '';
-        let updatedNotes = rawNotes.replace(/\{\{rol:.*?\}\}/g, '').replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
-        updatedNotes = `${updatedNotes} {{rol:${finalRol}}}`.trim();
-        onReportChange(pName, 'notas', updatedNotes);
-    };
+  return (
+    <div
+      className="fixed inset-0 z-[99999] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="ds-modal-card w-full max-w-2xl rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh] relative text-slate-900 dark:text-slate-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Wizard Overlay */}
+        {wizardStep !== null && (
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm z-20 flex items-center justify-center p-4">
+            <div className="ds-modal-card w-full max-w-md p-5 sm:p-6 shadow-2xl">
+              {wizardStep === 'initial' && (
+                <div className="text-center space-y-4">
+                  <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
+                    <FileText className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="m-0 text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                      ¿Registrar informe de predicación?
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                      Puedes ingresar la actividad de <strong>{nombreCompleto || pName}</strong>{' '}
+                      ahora o editar su ficha más tarde.
+                    </p>
+                  </div>
+                  <div className="flex gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(null)}
+                      className="ds-btn-secondary flex-1 cursor-pointer"
+                    >
+                      Más tarde
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep('options')}
+                      className="ds-btn-primary flex-1 cursor-pointer"
+                    >
+                      Sí, registrar
+                    </button>
+                  </div>
+                </div>
+              )}
 
-    const handleDowngradeToPublicadorAndSave = () => {
-        setShowPioneerValidationModal(false);
-        setPioneerRole('Publicador');
-        const finalRol = handleRoleUpdate('Publicador', appointment, isMisionero, customConcepts);
-        onReportChange(pName, 'horas', '');
-        onReportChange(pName, 'horas_especiales', '');
-        onReportChange(pName, 'participo', true);
-        setDidPreach(true);
-
-        const rawNotes = reportEntry?.notas || '';
-        let updatedNotes = rawNotes.replace(/\{\{rol:.*?\}\}/g, '').replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
-        updatedNotes = `${updatedNotes} {{rol:${finalRol}}}`.trim();
-        onReportChange(pName, 'notas', updatedNotes);
-
-        if (onUpdatePublisherDetails) {
-            onUpdatePublisherDetails(
-                pName, 
-                getCombinedDireccion(), 
-                contactoEmergencia, 
-                telefonoPersonal, 
-                publisherDetails?.genero || '', 
-                publisherDetails?.fecha_nacimiento || '', 
-                publisherDetails?.fecha_bautismo || '', 
-                publisherDetails?.esperanza || '', 
-                inicioPrecursorMes, 
-                publisherDetails?.fecha_nombramiento || '', 
-                nombreCompleto
-            );
-        }
-        onSave(pName); 
-        onClose(); 
-    };
-
-    const handleSinHorasClick = () => {
-        if (isReportReadOnly) return;
-        if (isPrecursor && !isPrecursorAuxiliar) {
-            setShowSinHorasConfirmModal(true);
-        } else {
-            onReportChange(pName, 'horas', '');
-            onReportChange(pName, 'horas_especiales', '');
-            onReportChange(pName, 'participo', true);
-            setDidPreach(true);
-        }
-    };
-
-    const handleAttemptSave = () => {
-        if (isReadOnly) {
-            onClose();
-            return;
-        }
-
-        // Validation: Only regular or special pioneers are flagged if they have 0 hours. Precursor Auxiliar can be assigned for future/current months freely without requiring hours.
-        if (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) {
-            setShowPioneerValidationModal(true);
-            return;
-        }
-
-        if (isPrecursorAuxiliar) {
-            const currentNotes = reportEntry?.notas || '';
-            const finalRol = handleRoleUpdate('Precursor Auxiliar', appointment, isMisionero, customConcepts);
-            let updatedNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').trim();
-            updatedNotes = `${updatedNotes} {{precursor_auxiliar:true}} {{rol:${finalRol}}}`.trim();
-            onReportChange(pName, 'notas', updatedNotes);
-            onReportChange(pName, 'participo', true);
-            setDidPreach(true);
-        }
-
-        if (onUpdatePublisherDetails) {
-            onUpdatePublisherDetails(
-                pName, 
-                getCombinedDireccion(), 
-                contactoEmergencia, 
-                telefonoPersonal, 
-                publisherDetails?.genero || '', 
-                publisherDetails?.fecha_nacimiento || '', 
-                publisherDetails?.fecha_bautismo || '', 
-                publisherDetails?.esperanza || '', 
-                inicioPrecursorMes, 
-                publisherDetails?.fecha_nombramiento || '', 
-                nombreCompleto
-            );
-        }
-        onSave(pName); 
-        onClose(); 
-    };
-
-    return (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 99999, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={onClose}>
-            <div style={{ backgroundColor: 'var(--card-bg-color)', width: '100%', maxWidth: '500px', borderTopLeftRadius: '20px', borderTopRightRadius: '20px', overflow: 'hidden', display: 'flex', flexDirection: 'column', height: '95vh', maxHeight: '95vh', animation: 'slideUp 0.3s ease-out', color: 'var(--text-color)', position: 'relative' }} onClick={e => e.stopPropagation()}>
-                
-                {/* Wizard Overlay */}
-                {wizardStep !== null && (
-                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', backdropFilter: 'blur(2px)' }}>
-                        <div style={{ backgroundColor: 'var(--card-bg-color)', width: '100%', borderRadius: '16px', padding: '25px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', animation: 'fadeIn 0.2s ease-out' }}>
-                            {wizardStep === 'initial' && (
-                                <div style={{ textAlign: 'center' }}>
-                                    <div style={{ backgroundColor: '#e0e7ff', width: '60px', height: '60px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 15px' }}>
-                                        <i className="fas fa-file-alt" style={{ fontSize: '24px', color: '#4f46e5' }}></i>
-                                    </div>
-                                    <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem', color: 'var(--text-color)' }}>¿Desea registrar informe de predicación?</h3>
-                                    <p style={{ fontSize: '0.9rem', color: 'var(--text-color-light)', marginBottom: '20px' }}>Puede registrar la actividad de {pName} ahora o hacerlo más tarde.</p>
-                                    <div style={{ display: 'flex', gap: '10px' }}>
-                                        <button onClick={() => setWizardStep(null)} style={{ flex: 1, padding: '12px', border: '1px solid var(--border-color)', borderRadius: '10px', backgroundColor: 'var(--bg-color)', color: 'var(--text-color)', fontWeight: 'bold' }}>Más tarde</button>
-                                        <button onClick={() => setWizardStep('options')} style={{ flex: 1, padding: '12px', border: 'none', borderRadius: '10px', backgroundColor: '#4f46e5', color: 'white', fontWeight: 'bold' }}>Sí, registrar</button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {wizardStep === 'options' && (
-                                <div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                                        <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-color)' }}>Opciones de Informe</h3>
-                                        <button onClick={() => setWizardStep(null)} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', fontSize: '1.2rem', cursor: 'pointer' }}><i className="fas fa-times"></i></button>
-                                    </div>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                        <button onClick={() => {
-                                            setWizardStep('reason');
-                                        }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '15px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', textAlign: 'left', cursor: 'pointer' }}>
-                                            <i className="fas fa-times-circle" style={{ fontSize: '1.4rem', color: '#ef4444' }}></i>
-                                            <div>
-                                                <div style={{ fontWeight: 'bold', color: 'var(--text-color)' }}>No participó</div>
-                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-color-light)' }}>No tuvo actividad este mes</div>
-                                            </div>
-                                        </button>
-                                        
-                                        <button onClick={() => {
-                                            if (isPrecursor && !isPrecursorAuxiliar) {
-                                                setShowSinHorasConfirmModal(true);
-                                            } else {
-                                                setWizardStep('studies');
-                                            }
-                                        }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '15px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', textAlign: 'left', cursor: 'pointer' }}>
-                                            <i className="fas fa-check-circle" style={{ fontSize: '1.4rem', color: '#10b981' }}></i>
-                                            <div>
-                                                <div style={{ fontWeight: 'bold', color: 'var(--text-color)' }}>
-                                                    {isPrecursorAuxiliar ? 'Auxiliar (Sin horas obligatorias)' : 'Participó (Sin horas)'}
-                                                </div>
-                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-color-light)' }}>
-                                                    {isPrecursor && !isPrecursorAuxiliar ? 'Solo publicadores (requiere cambiar estado)' : isPrecursorAuxiliar ? 'Inscrito como auxiliar para mes actual o futuro (sin horas obligatorias)' : 'Informa participación y cursos bíblicos'}
-                                                </div>
-                                            </div>
-                                        </button>
-                                        
-                                        <button onClick={() => {
-                                            setWizardStep('hours');
-                                        }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '15px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: '#eff6ff', textAlign: 'left', cursor: 'pointer' }}>
-                                            <i className="fas fa-clock" style={{ fontSize: '1.4rem', color: '#3b82f6' }}></i>
-                                            <div>
-                                                <div style={{ fontWeight: 'bold', color: '#1e40af' }}>Participó (Con horas)</div>
-                                                <div style={{ fontSize: '0.8rem', color: '#3b82f6' }}>Informa horas, participación y cursos</div>
-                                            </div>
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {wizardStep === 'reason' && (
-                                <div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                                        <button onClick={() => setWizardStep('options')} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', cursor: 'pointer' }}><i className="fas fa-arrow-left"></i> Volver</button>
-                                        <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-color)' }}>Motivo (Opcional)</h3>
-                                        <button onClick={() => setWizardStep(null)} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', cursor: 'pointer' }}><i className="fas fa-times"></i></button>
-                                    </div>
-                                    
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                                        <div>
-                                            <select 
-                                                value={wizardReason} 
-                                                onChange={(e) => setWizardReason(e.target.value)} 
-                                                style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', color:'var(--text-color)', boxSizing: 'border-box', fontSize:'1.05rem', cursor: 'pointer' }}
-                                            >
-                                                <option value="">Seleccione o deje en blanco...</option>
-                                                <option value="Salud">Salud</option>
-                                                <option value="Embarazo">Embarazo</option>
-                                                <option value="Viaje">Viaje</option>
-                                                <option value="Otros">Otros</option>
-                                            </select>
-                                        </div>
-                                        
-                                        <button onClick={() => {
-                                            onReportChange(pName, 'horas', '');
-                                            onReportChange(pName, 'horas_especiales', '');
-                                            onReportChange(pName, 'estudios', '');
-                                            onReportChange(pName, 'participo', false);
-                                            onReportChange(pName, 'notas', wizardReason);
-                                            setDidPreach(false);
-                                            
-                                            // Final Guardar
-                                            if (onUpdatePublisherDetails) onUpdatePublisherDetails(pName, getCombinedDireccion(), contactoEmergencia, telefonoPersonal); 
-                                            onSave(pName); 
-                                            onClose();
-                                        }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', backgroundColor: '#2563eb', color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '1.05rem', marginTop: '10px' }}>
-                                            Guardar Informe
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {wizardStep === 'studies' && (
-                                <div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                                        <button onClick={() => setWizardStep('options')} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', cursor: 'pointer' }}><i className="fas fa-arrow-left"></i> Volver</button>
-                                        <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-color)' }}>Cursos Bíblicos</h3>
-                                        <button onClick={() => setWizardStep(null)} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', cursor: 'pointer' }}><i className="fas fa-times"></i></button>
-                                    </div>
-                                    
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                                        <div>
-                                            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-color-light)', marginBottom: '8px' }}>Cursos Bíblicos</label>
-                                            <input type="number" min="0" placeholder="0" value={wizardStudies} onChange={e => setWizardStudies(e.target.value)} style={{ width: '100%', padding: '12px', fontSize: '1.1rem', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', color: 'var(--text-color)', textAlign: 'center' }} />
-                                        </div>
-                                        
-                                        <button onClick={() => {
-                                            if (isPrecursor && !isPrecursorAuxiliar) {
-                                                setShowPioneerValidationModal(true);
-                                                return;
-                                            }
-                                            onReportChange(pName, 'horas', '');
-                                            if (wizardSpecialHours) onReportChange(pName, 'horas_especiales', '');
-                                            onReportChange(pName, 'estudios', wizardStudies);
-                                            onReportChange(pName, 'participo', true);
-                                            setDidPreach(true);
-                                            
-                                            // Final Guardar
-                                            if (onUpdatePublisherDetails) onUpdatePublisherDetails(pName, getCombinedDireccion(), contactoEmergencia, telefonoPersonal); 
-                                            onSave(pName); 
-                                            onClose();
-                                        }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', backgroundColor: '#2563eb', color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '1.05rem', marginTop: '10px' }}>
-                                            Guardar Informe
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
-
-                            {wizardStep === 'hours' && (
-                                <div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                                        <button onClick={() => setWizardStep('options')} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', cursor: 'pointer' }}><i className="fas fa-arrow-left"></i> Volver</button>
-                                        <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-color)' }}>Registro de Actividad</h3>
-                                        <button onClick={() => setWizardStep(null)} style={{ border: 'none', background: 'transparent', color: 'var(--text-color-light)', cursor: 'pointer' }}><i className="fas fa-times"></i></button>
-                                    </div>
-                                    
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                                        <div>
-                                            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-color-light)', marginBottom: '8px' }}>Horas de Predicación</label>
-                                            <input type="number" step="0.5" min="0" placeholder="0" value={wizardHours} onChange={e => setWizardHours(e.target.value)} style={{ width: '100%', padding: '12px', fontSize: '1.1rem', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', color: 'var(--text-color)', textAlign: 'center' }} />
-                                        </div>
-                                        
-                                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '10px', backgroundColor: 'var(--bg-color)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
-                                            <input type="checkbox" checked={showSpecialHours} onChange={e => setShowSpecialHours(e.target.checked)} style={{ width: '18px', height: '18px', cursor: 'pointer' }} />
-                                            <span style={{ fontSize: '0.9rem', color: 'var(--text-color)', fontWeight: '500' }}>Añadir horas especiales</span>
-                                        </label>
-                                        
-                                        {showSpecialHours && (
-                                            <div style={{ animation: 'fadeIn 0.2s' }}>
-                                                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-color-light)', marginBottom: '8px' }}>Horas Especiales</label>
-                                                <input type="number" step="0.5" min="0" placeholder="0" value={wizardSpecialHours} onChange={e => setWizardSpecialHours(e.target.value)} style={{ width: '100%', padding: '12px', fontSize: '1.1rem', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', color: 'var(--text-color)', textAlign: 'center' }} />
-                                            </div>
-                                        )}
-                                        
-                                        <div>
-                                            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 'bold', color: 'var(--text-color-light)', marginBottom: '8px' }}>Cursos Bíblicos</label>
-                                            <input type="number" min="0" placeholder="0" value={wizardStudies} onChange={e => setWizardStudies(e.target.value)} style={{ width: '100%', padding: '12px', fontSize: '1.1rem', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-color)', color: 'var(--text-color)', textAlign: 'center' }} />
-                                        </div>
-                                        
-                                        <button onClick={() => {
-                                            const totalWizardHours = Number(wizardHours || 0) + (showSpecialHours ? Number(wizardSpecialHours || 0) : 0);
-                                            if (isPrecursor && !isPrecursorAuxiliar && totalWizardHours < 1) {
-                                                setShowPioneerValidationModal(true);
-                                                return;
-                                            }
-                                            onReportChange(pName, 'horas', wizardHours);
-                                            if (showSpecialHours) onReportChange(pName, 'horas_especiales', wizardSpecialHours);
-                                            onReportChange(pName, 'estudios', wizardStudies);
-                                            onReportChange(pName, 'participo', true);
-                                            setDidPreach(true);
-                                            
-                                            // Final Guardar
-                                            if (onUpdatePublisherDetails) onUpdatePublisherDetails(pName, getCombinedDireccion(), contactoEmergencia, telefonoPersonal); 
-                                            onSave(pName); 
-                                            onClose();
-                                        }} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: 'none', backgroundColor: '#2563eb', color: 'white', fontWeight: 'bold', cursor: 'pointer', fontSize: '1.05rem', marginTop: '10px' }}>
-                                            Guardar Informe
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
+              {wizardStep === 'options' && (
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="m-0 text-base font-extrabold text-slate-900 dark:text-white">
+                      Opciones de Informe
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep('reason')}
+                      className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-rose-300 dark:hover:border-rose-700 text-left cursor-pointer transition-colors"
+                    >
+                      <XCircle className="w-5 h-5 text-rose-500 shrink-0" />
+                      <div>
+                        <div className="font-bold text-sm text-slate-900 dark:text-white">
+                          No participó
                         </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          No tuvo actividad este mes
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isPrecursor && !isPrecursorAuxiliar) {
+                          setShowSinHorasConfirmModal(true);
+                        } else {
+                          setWizardStep('studies');
+                        }
+                      }}
+                      className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:border-emerald-300 dark:hover:border-emerald-700 text-left cursor-pointer transition-colors"
+                    >
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
+                      <div>
+                        <div className="font-bold text-sm text-slate-900 dark:text-white">
+                          {isPrecursorAuxiliar
+                            ? 'Auxiliar (Sin horas obligatorias)'
+                            : 'Participó (Sin horas)'}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {isPrecursor && !isPrecursorAuxiliar
+                            ? 'Solo publicadores (requiere cambiar estado)'
+                            : isPrecursorAuxiliar
+                            ? 'Inscrito como auxiliar para mes actual o futuro'
+                            : 'Informa participación y cursos bíblicos'}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep('hours')}
+                      className="flex items-center gap-3 p-3.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-950/60 text-left cursor-pointer transition-colors"
+                    >
+                      <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <div>
+                        <div className="font-bold text-sm text-blue-900 dark:text-blue-200">
+                          Participó (Con horas)
+                        </div>
+                        <div className="text-xs text-blue-700 dark:text-blue-300">
+                          Informa horas, participación y cursos
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {wizardStep === 'reason' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep('options')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> Volver
+                    </button>
+                    <h3 className="m-0 text-sm sm:text-base font-extrabold">Motivo (Opcional)</h3>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(null)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="ds-label">Seleccionar observación</label>
+                    <select
+                      value={wizardReason}
+                      onChange={(e) => setWizardReason(e.target.value)}
+                      className="ds-select cursor-pointer"
+                    >
+                      <option value="">Seleccione o deje en blanco...</option>
+                      <option value="Salud">Salud</option>
+                      <option value="Embarazo">Embarazo</option>
+                      <option value="Viaje">Viaje</option>
+                      <option value="Otros">Otros</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onReportChange(pName, 'horas', '');
+                      onReportChange(pName, 'horas_especiales', '');
+                      onReportChange(pName, 'estudios', '');
+                      onReportChange(pName, 'participo', false);
+                      onReportChange(pName, 'notas', wizardReason);
+                      setDidPreach(false);
+
+                      if (onUpdatePublisherDetails) {
+                        onUpdatePublisherDetails(
+                          pName,
+                          getCombinedDireccion(),
+                          contactoEmergencia,
+                          telefonoPersonal
+                        );
+                      }
+                      onSave(pName);
+                      onClose();
+                    }}
+                    className="ds-btn-primary w-full py-2.5 cursor-pointer"
+                  >
+                    Guardar Informe
+                  </button>
+                </div>
+              )}
+
+              {wizardStep === 'studies' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep('options')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> Volver
+                    </button>
+                    <h3 className="m-0 text-sm sm:text-base font-extrabold">Cursos Bíblicos</h3>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(null)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="ds-label">Cantidad de cursos bíblicos</label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={wizardStudies}
+                      onChange={(e) => setWizardStudies(e.target.value)}
+                      className="ds-input text-center text-lg font-mono font-bold"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isPrecursor && !isPrecursorAuxiliar) {
+                        setShowPioneerValidationModal(true);
+                        return;
+                      }
+                      onReportChange(pName, 'horas', '');
+                      if (wizardSpecialHours) onReportChange(pName, 'horas_especiales', '');
+                      onReportChange(pName, 'estudios', wizardStudies);
+                      onReportChange(pName, 'participo', true);
+                      setDidPreach(true);
+
+                      if (onUpdatePublisherDetails) {
+                        onUpdatePublisherDetails(
+                          pName,
+                          getCombinedDireccion(),
+                          contactoEmergencia,
+                          telefonoPersonal
+                        );
+                      }
+                      onSave(pName);
+                      onClose();
+                    }}
+                    className="ds-btn-primary w-full py-2.5 cursor-pointer"
+                  >
+                    Guardar Informe
+                  </button>
+                </div>
+              )}
+
+              {wizardStep === 'hours' && (
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep('options')}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> Volver
+                    </button>
+                    <h3 className="m-0 text-sm sm:text-base font-extrabold">Registro de Actividad</h3>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(null)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="ds-form-grid">
+                    <div>
+                      <label className="ds-label">Horas de Predicación</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        placeholder="0"
+                        value={wizardHours}
+                        onChange={(e) => setWizardHours(e.target.value)}
+                        className="ds-input text-center text-lg font-mono tabular-nums font-bold"
+                      />
                     </div>
+
+                    <div>
+                      <label className="ds-label">Cursos Bíblicos</label>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="0"
+                        value={wizardStudies}
+                        onChange={(e) => setWizardStudies(e.target.value)}
+                        className="ds-input text-center text-lg font-mono tabular-nums font-bold"
+                      />
+                    </div>
+
+                    <label className="ds-form-full flex items-center gap-2.5 cursor-pointer p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={showSpecialHours}
+                        onChange={(e) => setShowSpecialHours(e.target.checked)}
+                        className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
+                      />
+                      <span>Añadir horas especiales (LDC / Betel / Construcción)</span>
+                    </label>
+
+                    {showSpecialHours && (
+                      <div className="ds-form-full">
+                        <label className="ds-label">Horas Especiales</label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min="0"
+                          placeholder="0"
+                          value={wizardSpecialHours}
+                          onChange={(e) => setWizardSpecialHours(e.target.value)}
+                          className="ds-input text-center text-lg font-mono tabular-nums font-bold"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const totalWizardHours =
+                        Number(wizardHours || 0) +
+                        (showSpecialHours ? Number(wizardSpecialHours || 0) : 0);
+                      if (isPrecursor && !isPrecursorAuxiliar && totalWizardHours < 1) {
+                        setShowPioneerValidationModal(true);
+                        return;
+                      }
+                      onReportChange(pName, 'horas', wizardHours);
+                      if (showSpecialHours)
+                        onReportChange(pName, 'horas_especiales', wizardSpecialHours);
+                      onReportChange(pName, 'estudios', wizardStudies);
+                      onReportChange(pName, 'participo', true);
+                      setDidPreach(true);
+
+                      if (onUpdatePublisherDetails) {
+                        onUpdatePublisherDetails(
+                          pName,
+                          getCombinedDireccion(),
+                          contactoEmergencia,
+                          telefonoPersonal
+                        );
+                      }
+                      onSave(pName);
+                      onClose();
+                    }}
+                    className="ds-btn-primary w-full py-2.5 cursor-pointer"
+                  >
+                    Guardar Informe
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Modal de Validación para Precursor Regular/Especial sin horas */}
+        {showPioneerValidationModal && (
+          <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="ds-card w-full max-w-md p-5 space-y-4 shadow-2xl">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-6 h-6 text-amber-600 dark:text-amber-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="m-0 text-base font-extrabold text-slate-900 dark:text-white">
+                    {pioneerRole} requiere horas
+                  </h3>
+                  <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    <strong>{nombreCompleto || pName}</strong> está registrado como{' '}
+                    <strong>{pioneerRole}</strong> pero no tiene horas ingresadas (0 hrs).
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                <div className="font-bold mb-1">Regla de informe de precursores:</div>
+                Los precursores regulares y especiales deben informar como mínimo 1 hora al mes. Si
+                no tuvo horas o solo participó sin horas, debe cambiarse su rol a{' '}
+                <strong>Publicador</strong>.
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={handleDowngradeToPublicadorAndSave}
+                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <User className="w-4 h-4" />
+                  <span>Cambiar estado a Publicador y Guardar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPioneerValidationModal(false);
+                    if (
+                      Number(reportEntry?.horas || 0) === 0 &&
+                      Number(reportEntry?.horas_especiales || 0) === 0
+                    ) {
+                      onReportChange(pName, 'horas', 1);
+                    }
+                    if (wizardStep !== null) {
+                      setWizardStep('hours');
+                    }
+                  }}
+                  className="ds-btn-secondary w-full border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 cursor-pointer"
+                >
+                  <Clock className="w-4 h-4" />
+                  <span>Ingresar horas (Mínimo 1 hr)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPioneerValidationModal(false)}
+                  className="py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+                >
+                  Cancelar y seguir editando
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Confirm Modal when selecting Sin Horas as Pioneer */}
+        {showSinHorasConfirmModal && (
+          <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div className="ds-card w-full max-w-md p-5 space-y-4 shadow-2xl">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 flex items-center justify-center shrink-0">
+                  <User className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="m-0 text-base font-extrabold">Cambiar estado a Publicador</h3>
+                  <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                    Los precursores deben registrar horas. Para informar solo participación{' '}
+                    <strong>sin horas</strong>, el estado de{' '}
+                    <strong>{nombreCompleto || pName}</strong> debe ser <strong>Publicador</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowSinHorasConfirmModal(false)}
+                  className="ds-btn-secondary flex-1 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSinHorasConfirmModal(false);
+                    handleChangeToPublicador();
+                    if (wizardStep === 'options') {
+                      setWizardStep('studies');
+                    }
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm cursor-pointer transition-colors"
+                >
+                  Sí, cambiar a Publicador
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Compact Sticky Modal Header */}
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div
+              style={{ backgroundColor: getAvatarColor(nombreCompleto || pName) }}
+              className="w-9 h-9 rounded-xl text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0 ring-1 ring-white/20"
+            >
+              {(nombreCompleto || pName).charAt(0)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="m-0 text-sm sm:text-base font-extrabold text-white truncate leading-tight">
+                {nombreCompleto || pName}
+              </h3>
+              <p className="m-0 text-[11px] font-medium text-slate-300 truncate mt-0.5">
+                {[pioneerRole, appointment !== 'None' ? appointment : null, isMisionero ? 'Misionero' : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 p-0 rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            aria-label="Cerrar"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 sm:space-y-4 bg-slate-50 dark:bg-slate-950">
+          {/* Nombramiento y Privilegios Card (Inside Scrollable Body for Mobile Fit) */}
+          <div className="ds-card p-3 sm:p-4 space-y-2.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                aria-label="Nombramiento de servicio"
+                value={pioneerRole}
+                onChange={handlePioneerChange}
+                disabled={isReadOnly}
+                className="ds-select flex-1 min-w-[150px] h-9 min-h-9 py-1 px-2.5 text-xs font-bold cursor-pointer"
+              >
+                <option value="Publicador">Publicador</option>
+                <option value="Precursor Auxiliar">Precursor Auxiliar</option>
+                <option value="Precursor Regular">Precursor Regular</option>
+                <option value="Precursor Especial">Precursor Especial</option>
+              </select>
+
+              {!isReadOnly && pioneerRole !== 'Precursor Auxiliar' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPioneerRole('Precursor Auxiliar');
+                    const updatedRol = handleRoleUpdate(
+                      'Precursor Auxiliar',
+                      appointment,
+                      isMisionero,
+                      customConcepts
+                    );
+                    onReportChange(pName, 'participo', true);
+                    setDidPreach(true);
+                    const currentNotes = reportEntry?.notas || '';
+                    let newNotes = currentNotes
+                      .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+                      .replace(/\{\{rol:.*?\}\}/g, '')
+                      .trim();
+                    newNotes = `${newNotes} {{precursor_auxiliar:true}} {{rol:${updatedRol}}}`.trim();
+                    onReportChange(pName, 'notas', newNotes);
+                  }}
+                  className="h-9 px-2.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors whitespace-nowrap shrink-0"
+                  title="Poner como Precursor Auxiliar"
+                >
+                  <Star className="w-3.5 h-3.5" />
+                  <span>+ Auxiliar</span>
+                </button>
+              )}
+
+              {!isReadOnly && pioneerRole !== 'Publicador' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPioneerRole('Publicador');
+                    const updatedRol = handleRoleUpdate(
+                      'Publicador',
+                      appointment,
+                      isMisionero,
+                      customConcepts
+                    );
+                    const currentNotes = reportEntry?.notas || '';
+                    let newNotes = currentNotes
+                      .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+                      .replace(/\{\{rol:.*?\}\}/g, '')
+                      .trim();
+                    newNotes = `${newNotes} {{rol:${updatedRol}}}`.trim();
+                    onReportChange(pName, 'notas', newNotes);
+                  }}
+                  className="h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+                  title="Pasar a Publicador regular"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>A Publicador</span>
+                </button>
+              )}
+            </div>
+
+            {/* Privileges Checkboxes */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <label
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border select-none ${
+                  publisherDetails?.genero === 'Mujer' ? 'opacity-45 cursor-default' : 'cursor-pointer'
+                } ${
+                  appointment === 'Anciano'
+                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-700 text-blue-800 dark:text-blue-200'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                }`}
+                title={publisherDetails?.genero === 'Mujer' ? 'Solo para varones' : ''}
+              >
+                <input
+                  type="checkbox"
+                  checked={appointment === 'Anciano'}
+                  disabled={isReadOnly || publisherDetails?.genero === 'Mujer'}
+                  onChange={() => handleAppointmentToggle('Anciano')}
+                  className="accent-blue-600"
+                />
+                Anciano
+              </label>
+
+              <label
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border select-none ${
+                  publisherDetails?.genero === 'Mujer' ? 'opacity-45 cursor-default' : 'cursor-pointer'
+                } ${
+                  appointment === 'Siervo ministerial'
+                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-700 text-blue-800 dark:text-blue-200'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                }`}
+                title={publisherDetails?.genero === 'Mujer' ? 'Solo para varones' : ''}
+              >
+                <input
+                  type="checkbox"
+                  checked={appointment === 'Siervo ministerial'}
+                  disabled={isReadOnly || publisherDetails?.genero === 'Mujer'}
+                  onChange={() => handleAppointmentToggle('Siervo ministerial')}
+                  className="accent-blue-600"
+                />
+                Siervo min.
+              </label>
+
+              <label
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border select-none cursor-pointer ${
+                  isMisionero
+                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-400 dark:border-blue-700 text-blue-800 dark:text-blue-200'
+                    : 'border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isMisionero}
+                  disabled={isReadOnly}
+                  onChange={handleMisioneroToggle}
+                  className="accent-blue-600"
+                />
+                Misionero
+              </label>
+            </div>
+
+            {(pioneerRole === 'Precursor Regular' || pioneerRole === 'Precursor Especial') && (
+              <div className="flex flex-wrap sm:inline-flex items-center gap-2 w-full sm:w-auto max-w-full min-w-0 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300 whitespace-nowrap shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  Inicio precursor:
+                </span>
+                <input
+                  type="month"
+                  value={
+                    inicioPrecursorMes
+                      ? inicioPrecursorMes.includes('-') && inicioPrecursorMes.length >= 7
+                        ? inicioPrecursorMes.substring(0, 7)
+                        : inicioPrecursorMes
+                      : ''
+                  }
+                  disabled={isReadOnly}
+                  onChange={(e) => setInicioPrecursorMes(e.target.value)}
+                  className="ds-input h-8 min-h-8 py-1 px-2 text-xs font-semibold w-auto min-w-0 flex-1 sm:flex-initial"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Informe Card */}
+          <div className="ds-card p-3 sm:p-4 space-y-3">
+            <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h4 className="m-0 text-sm font-extrabold text-blue-600 dark:text-blue-400">
+                  Informe del Mes
+                </h4>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportLockPin('');
+                      setReportLockError('');
+                      setReportLockPromptMode(isReportLocked ? 'unlock' : 'lock');
+                    }}
+                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    title={isReportLocked ? 'Desbloquear informe' : 'Bloquear informe'}
+                  >
+                    {isReportLocked ? (
+                      <Lock className="w-3.5 h-3.5 text-rose-500" />
+                    ) : (
+                      <Unlock className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <label
+                className={`flex items-center gap-2.5 ${
+                  isReportReadOnly ? 'cursor-default' : 'cursor-pointer'
+                }`}
+              >
+                <span
+                  className={`text-xs font-bold ${
+                    hasReport
+                      ? 'text-blue-600 dark:text-blue-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                >
+                  {hasReport ? 'Entregado' : 'Sin entregar'}
+                </span>
+                <div className="relative w-10 h-6">
+                  <input
+                    type="checkbox"
+                    checked={hasReport}
+                    onChange={handleToggleActive}
+                    disabled={isReportReadOnly}
+                    className="sr-only"
+                  />
+                  <span
+                    className={`block w-10 h-6 rounded-full transition-colors ${
+                      hasReport ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                    } ${isReportReadOnly ? 'opacity-60' : ''}`}
+                  />
+                  <span
+                    className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${
+                      hasReport ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </div>
+              </label>
+            </div>
+
+            {/* Inline Report Lock / Unlock Form */}
+            {reportLockPromptMode && (
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span>
+                    {reportLockPromptMode === 'lock'
+                      ? '¿Bloquear registro de este mes?'
+                      : 'Ingresar clave para desbloquear informe'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReportLockPromptMode(null)}
+                    className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {reportLockPromptMode === 'unlock' && (
+                  <input
+                    type="password"
+                    autoFocus
+                    value={reportLockPin}
+                    onChange={(e) => {
+                      setReportLockPin(e.target.value);
+                      setReportLockError('');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        if (reportLockPin === '9803') {
+                          setIsReportUnlocked(true);
+                          setReportLockPromptMode(null);
+                        } else {
+                          setReportLockError('Clave incorrecta.');
+                        }
+                      }
+                    }}
+                    placeholder="Clave de desbloqueo..."
+                    className="ds-input min-h-8 py-1.5 text-xs font-mono"
+                  />
                 )}
 
-                {/* Modal de Validación para Precursor Auxiliar sin horas */}
-                {showPioneerValidationModal && (
-                    <div style={{
-                        position: 'absolute',
-                        top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                        backdropFilter: 'blur(4px)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 50,
-                        padding: '20px',
-                        animation: 'fadeIn 0.2s ease-out'
-                    }}>
-                        <div style={{
-                            backgroundColor: 'var(--card-bg-color)',
-                            borderRadius: '20px',
-                            border: '1px solid var(--border-color)',
-                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-                            width: '100%',
-                            maxWidth: '430px',
-                            padding: '22px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '15px'
-                        }}>
-                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
-                                <div style={{
-                                    width: '46px', height: '46px', borderRadius: '14px',
-                                    backgroundColor: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    flexShrink: 0
-                                }}>
-                                    <AlertTriangle size={26} color="#d97706" />
-                                </div>
-                                <div style={{ flex: 1 }}>
-                                    <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-color)', letterSpacing: '-0.02em' }}>
-                                        {pioneerRole} requiere horas
-                                    </h3>
-                                    <p style={{ margin: '5px 0 0', fontSize: '0.86rem', color: 'var(--text-color-light)', lineHeight: '1.4' }}>
-                                        <strong>{nombreCompleto || pName}</strong> está registrado como <strong>{pioneerRole}</strong> pero no tiene horas ingresadas (0 hrs).
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div style={{
-                                backgroundColor: '#fffbeb',
-                                border: '1px solid #fde68a',
-                                borderRadius: '12px',
-                                padding: '12px 14px',
-                                fontSize: '0.82rem',
-                                color: '#92400e',
-                                lineHeight: '1.45'
-                            }}>
-                                <div style={{ fontWeight: '700', marginBottom: '3px' }}>Regla de informe de precursores:</div>
-                                Los precursores regulares y especiales deben informar como mínimo 1 hora de servicio al mes. Si este mes no tuvo horas (0 hrs) o solo participó sin horas, debe cambiarse su rol a <strong>Publicador</strong> (los precursores auxiliares sí pueden programarse con anticipación para meses actuales o futuros sin horas previas obligatorias).
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '2px' }}>
-                                <button
-                                    type="button"
-                                    onClick={handleDowngradeToPublicadorAndSave}
-                                    style={{
-                                        width: '100%',
-                                        padding: '13px 16px',
-                                        borderRadius: '12px',
-                                        border: 'none',
-                                        backgroundColor: '#10b981',
-                                        color: '#ffffff',
-                                        fontWeight: '700',
-                                        fontSize: '0.92rem',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: '8px',
-                                        boxShadow: '0 4px 6px -1px rgba(16, 185, 129, 0.25)'
-                                    }}
-                                >
-                                    <User size={18} />
-                                    Cambiar estado a Publicador y Guardar
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowPioneerValidationModal(false);
-                                        if (Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) {
-                                            onReportChange(pName, 'horas', 1);
-                                        }
-                                        if (wizardStep === null) {
-                                            // Focus on normal modal hours
-                                        } else {
-                                            setWizardStep('hours');
-                                        }
-                                    }}
-                                    style={{
-                                        width: '100%',
-                                        padding: '12px 16px',
-                                        borderRadius: '12px',
-                                        border: '1.5px solid #3b82f6',
-                                        backgroundColor: '#eff6ff',
-                                        color: '#1d4ed8',
-                                        fontWeight: '700',
-                                        fontSize: '0.9rem',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: '8px'
-                                    }}
-                                >
-                                    <Clock size={17} />
-                                    Ingresar horas (Mínimo 1 hr)
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPioneerValidationModal(false)}
-                                    style={{
-                                        width: '100%',
-                                        padding: '9px 16px',
-                                        borderRadius: '10px',
-                                        border: 'none',
-                                        backgroundColor: 'transparent',
-                                        color: 'var(--text-color-light)',
-                                        fontWeight: '600',
-                                        fontSize: '0.85rem',
-                                        cursor: 'pointer'
-                                    }}
-                                >
-                                    Cancelar y seguir editando
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                {reportLockError && (
+                  <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    {reportLockError}
+                  </p>
                 )}
 
-                {/* Confirm Modal when selecting Sin Horas as Pioneer */}
-                {showSinHorasConfirmModal && (
-                    <div style={{
-                        position: 'absolute',
-                        top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                        backdropFilter: 'blur(4px)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 50,
-                        padding: '20px',
-                        animation: 'fadeIn 0.2s ease-out'
-                    }}>
-                        <div style={{
-                            backgroundColor: 'var(--card-bg-color)',
-                            borderRadius: '20px',
-                            border: '1px solid var(--border-color)',
-                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-                            width: '100%',
-                            maxWidth: '430px',
-                            padding: '22px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '15px'
-                        }}>
-                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
-                                <div style={{
-                                    width: '46px', height: '46px', borderRadius: '14px',
-                                    backgroundColor: '#dbeafe', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    flexShrink: 0
-                                }}>
-                                    <User size={24} color="#2563eb" />
-                                </div>
-                                <div style={{ flex: 1 }}>
-                                    <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-color)' }}>
-                                        Cambiar estado a Publicador
-                                    </h3>
-                                    <p style={{ margin: '5px 0 0', fontSize: '0.85rem', color: 'var(--text-color-light)', lineHeight: '1.4' }}>
-                                        Los precursores deben registrar horas. Para informar solo participación <strong>sin horas</strong>, el estado de <strong>{nombreCompleto || pName}</strong> debe ser <strong>Publicador</strong>.
-                                    </p>
-                                </div>
-                            </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportLockPromptMode(null)}
+                    className="ds-btn-secondary py-1.5 px-3 text-xs cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (reportLockPromptMode === 'lock') {
+                        onReportChange(pName, 'locked', true);
+                        setIsReportUnlocked(false);
+                        setReportLockPromptMode(null);
+                      } else if (reportLockPin === '9803') {
+                        setIsReportUnlocked(true);
+                        setReportLockPromptMode(null);
+                      } else {
+                        setReportLockError('Clave incorrecta.');
+                      }
+                    }}
+                    className="ds-btn-primary py-1.5 px-3 text-xs cursor-pointer"
+                  >
+                    {reportLockPromptMode === 'lock' ? 'Bloquear' : 'Desbloquear'}
+                  </button>
+                </div>
+              </div>
+            )}
 
-                            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-color)', lineHeight: '1.45' }}>
-                                ¿Desea cambiar el estado a <strong>Publicador</strong> y registrar que participó sin horas?
-                            </p>
-
-                            <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
-                                <button
-                                    type="button"
-                                    onClick={() => setShowSinHorasConfirmModal(false)}
-                                    style={{
-                                        flex: 1,
-                                        padding: '12px',
-                                        borderRadius: '10px',
-                                        border: '1px solid var(--border-color)',
-                                        backgroundColor: 'var(--bg-color)',
-                                        color: 'var(--text-color)',
-                                        fontWeight: '600',
-                                        fontSize: '0.88rem',
-                                        cursor: 'pointer'
-                                    }}
-                                >
-                                    Cancelar
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowSinHorasConfirmModal(false);
-                                        handleChangeToPublicador();
-                                        if (wizardStep === 'options') {
-                                            setWizardStep('studies');
-                                        }
-                                    }}
-                                    style={{
-                                        flex: 1,
-                                        padding: '12px',
-                                        borderRadius: '10px',
-                                        border: 'none',
-                                        backgroundColor: '#10b981',
-                                        color: 'white',
-                                        fontWeight: '700',
-                                        fontSize: '0.88rem',
-                                        cursor: 'pointer',
-                                        boxShadow: '0 4px 6px -1px rgba(16, 185, 129, 0.25)'
-                                    }}
-                                >
-                                    Sí, cambiar a Publicador
-                                </button>
-                            </div>
-                        </div>
+            {hasReport ? (
+              <div className="space-y-3.5">
+                {isPrecursor && !isPrecursorAuxiliar && totalHours < 1 && (
+                  <div className="rounded-xl p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <div>
+                      <strong>Aviso de Precursor:</strong> Como {pioneerRole}, debe informar{' '}
+                      <strong>mínimo 1 hora</strong> o cambiarse a <strong>Publicador</strong>.
                     </div>
+                  </div>
                 )}
 
-                {/* Header iOS Style */}
-                <div style={{ 
-                    padding: '16px 20px', 
-                    borderBottom: '1px solid var(--border-color)', 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    alignItems: 'center', 
-                    flexShrink: 0,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif"
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                        <div style={{ 
-                            width: '42px', 
-                            height: '42px', 
-                            borderRadius: '12px', 
-                            backgroundColor: getAvatarColor(nombreCompleto || pName), 
-                            color: 'white', 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            fontWeight: '700', 
-                            fontSize: '1.2rem',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.12)' 
-                        }}>
-                            {(nombreCompleto || pName).charAt(0)}
+                {isPrecursorAuxiliar && totalHours < 1 && (
+                  <div className="rounded-xl p-3 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-center gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                    <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <div>
+                      <strong>Precursor Auxiliar:</strong> Registrado sin obligación de horas por
+                      adelantado. Las horas se pueden ingresar luego.
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="ds-label">
+                    Actividad del Mes
+                  </label>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isReportReadOnly) {
+                          onReportChange(pName, 'horas', '');
+                          onReportChange(pName, 'horas_especiales', '');
+                          onReportChange(pName, 'estudios', '');
+                          onReportChange(pName, 'participo', false);
+                          setDidPreach(false);
+                        }
+                      }}
+                      className={`flex items-center gap-3 p-2.5 px-3.5 rounded-xl border text-left transition-colors ${
+                        isReportReadOnly ? 'cursor-default' : 'cursor-pointer'
+                      } ${
+                        !didPreach
+                          ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-500 text-rose-700 dark:text-rose-200'
+                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <XCircle
+                        className={`w-5 h-5 shrink-0 ${
+                          !didPreach ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                        }`}
+                      />
+                      <div>
+                        <div className="text-sm font-bold">No participó</div>
+                        <div className="text-xs opacity-80">
+                          No tuvo actividad en la predicación este mes
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSinHorasClick}
+                      className={`flex items-center gap-3 p-2.5 px-3.5 rounded-xl border text-left transition-colors ${
+                        isReportReadOnly ? 'cursor-default' : 'cursor-pointer'
+                      } ${
+                        sinHorasSelected
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-800 dark:text-emerald-200'
+                          : isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1
+                          ? 'bg-slate-50 dark:bg-slate-800/60 border-dashed border-amber-500 text-slate-800 dark:text-slate-200'
+                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`w-5 h-5 shrink-0 ${
+                          sinHorasSelected
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1
+                            ? 'text-amber-500'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold">
+                            {isPrecursorAuxiliar
+                              ? 'Auxiliar (Sin horas aún)'
+                              : 'Participó (Sin horas)'}
+                          </span>
+                          {isPrecursor && !isPrecursorAuxiliar && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              Solo Publicadores
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs opacity-80">
+                          {isPrecursorAuxiliar
+                            ? 'Válido para meses futuros o informes en curso.'
+                            : isPrecursor
+                            ? 'Precursor requiere horas. Clic para cambiar a Publicador.'
+                            : 'Informa participación y cursos bíblicos'}
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isReportReadOnly) {
+                          setDidPreach(true);
+                          onReportChange(pName, 'participo', true);
+                          if (
+                            Number(reportEntry?.horas || 0) === 0 &&
+                            Number(reportEntry?.horas_especiales || 0) === 0
+                          ) {
+                            onReportChange(pName, 'horas', 1);
+                          }
+                        }
+                      }}
+                      className={`flex items-center gap-3 p-2.5 px-3.5 rounded-xl border text-left transition-colors ${
+                        isReportReadOnly ? 'cursor-default' : 'cursor-pointer'
+                      } ${
+                        conHorasSelected
+                          ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-600 text-blue-800 dark:text-blue-200'
+                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Clock
+                        className={`w-5 h-5 shrink-0 ${
+                          conHorasSelected ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'
+                        }`}
+                      />
+                      <div>
+                        <div className="text-sm font-bold">Participó (Con horas)</div>
+                        <div className="text-xs opacity-80">
+                          Informa horas dedicadas, participación y cursos
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {isPioneerWithoutHours && (
+                  <div className="rounded-xl p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 space-y-2.5">
+                    <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold text-xs sm:text-sm">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>{pioneerRole} debe tener al menos 1 hora</span>
+                    </div>
+                    <p className="m-0 text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
+                      Está registrado como <strong>{pioneerRole}</strong> y no ha puesto horas.
+                      Cambia su estado a <strong>Publicador</strong> o asigna al menos 1 hora.
+                    </p>
+                    <div className="flex gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={handleChangeToPublicador}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <User className="w-3.5 h-3.5" />
+                        <span>Cambiar a Publicador</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReportChange(pName, 'horas', 1)}
+                        className="px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Asignar 1 hr</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {didPreach && (
+                  <div className="ds-form-grid">
+                    {(Number(reportEntry?.horas || 0) > 0 ||
+                      Number(reportEntry?.horas_especiales || 0) > 0 ||
+                      pioneerRole.includes('Precursor')) && (
+                      <>
+                        <div>
+                          <label className="ds-label">Horas de Predicación</label>
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            disabled={isReportReadOnly}
+                            value={
+                              reportEntry?.horas === 0 ||
+                              reportEntry?.horas === '0' ||
+                              reportEntry?.horas === ''
+                                ? ''
+                                : reportEntry?.horas
+                            }
+                            onChange={(e) => onReportChange(pName, 'horas', e.target.value)}
+                            placeholder="0"
+                            className="ds-input text-center text-base font-mono tabular-nums font-bold"
+                          />
                         </div>
                         <div>
-                            <h3 style={{ margin: '0 0 4px 0', fontSize: '1.15rem', fontWeight: '700', color: 'var(--text-color)', letterSpacing: '-0.01em' }}>
-                                {nombreCompleto || pName}
-                            </h3>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                <select 
-                                    value={pioneerRole} 
-                                    onChange={handlePioneerChange}
-                                    disabled={isReadOnly} 
-                                    style={{ 
-                                        fontSize: '0.78rem', 
-                                        border: '1px solid var(--border-color)', 
-                                        borderRadius: '8px',
-                                        background: 'var(--card-bg-color)', 
-                                        color: 'var(--text-color)', 
-                                        fontWeight: '600', 
-                                        padding: '3px 8px',
-                                        cursor: isReadOnly ? 'default' : 'pointer',
-                                        outline: 'none',
-                                        boxShadow: '0 1px 2px rgba(0,0,0,0.03)'
-                                    }}
-                                >
-                                    <option value="Publicador">Publicador</option>
-                                    <option value="Precursor Auxiliar">Precursor Auxiliar</option>
-                                    <option value="Precursor Regular">Precursor Regular</option>
-                                    <option value="Precursor Especial">Precursor Especial</option>
-                                </select>
-
-                                {!isReadOnly && pioneerRole !== 'Precursor Auxiliar' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setPioneerRole('Precursor Auxiliar');
-                                            const updatedRol = handleRoleUpdate('Precursor Auxiliar', appointment, isMisionero, customConcepts);
-                                            onReportChange(pName, 'participo', true);
-                                            setDidPreach(true);
-                                            const currentNotes = reportEntry?.notas || '';
-                                            let newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').replace(/\{\{rol:.*?\}\}/g, '').trim();
-                                            newNotes = `${newNotes} {{precursor_auxiliar:true}} {{rol:${updatedRol}}}`.trim();
-                                            onReportChange(pName, 'notas', newNotes);
-                                        }}
-                                        style={{
-                                            fontSize: '0.72rem',
-                                            padding: '3px 8px',
-                                            borderRadius: '8px',
-                                            border: '1px solid #fde68a',
-                                            backgroundColor: '#fffbeb',
-                                            color: '#b45309',
-                                            fontWeight: '700',
-                                            cursor: 'pointer',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '4px',
-                                            boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-                                        }}
-                                        title="Poner como Precursor Auxiliar para este mes o meses futuros (fácil y sin requisito de horas)"
-                                    >
-                                        <span>⭐ + Auxiliar</span>
-                                    </button>
-                                )}
-
-                                {!isReadOnly && pioneerRole !== 'Publicador' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setPioneerRole('Publicador');
-                                            const updatedRol = handleRoleUpdate('Publicador', appointment, isMisionero, customConcepts);
-                                            const currentNotes = reportEntry?.notas || '';
-                                            let newNotes = currentNotes.replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '').replace(/\{\{rol:.*?\}\}/g, '').trim();
-                                            newNotes = `${newNotes} {{rol:${updatedRol}}}`.trim();
-                                            onReportChange(pName, 'notas', newNotes);
-                                        }}
-                                        style={{
-                                            fontSize: '0.72rem',
-                                            padding: '3px 8px',
-                                            borderRadius: '8px',
-                                            border: '1px solid #cbd5e1',
-                                            backgroundColor: '#f1f5f9',
-                                            color: '#334155',
-                                            fontWeight: '700',
-                                            cursor: 'pointer',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '4px',
-                                            boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-                                        }}
-                                        title="Pasar a Publicador regular"
-                                    >
-                                        <span>🔄 Pasar a Publicador</span>
-                                    </button>
-                                )}
-
-                                {!isReadOnly && pioneerRole === 'Precursor Auxiliar' && (
-                                    <span 
-                                        style={{
-                                            fontSize: '0.72rem',
-                                            padding: '2px 8px',
-                                            borderRadius: '8px',
-                                            backgroundColor: '#fef3c7',
-                                            color: '#92400e',
-                                            fontWeight: '800',
-                                            border: '1px solid #fcd34d',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '4px'
-                                        }}
-                                        title="Precursor Auxiliar activo este mes (sin requisito previo de horas)"
-                                    >
-                                        <span>⭐ Auxiliar Activo</span>
-                                    </span>
-                                )}
-
-                                {/* Privileges Checkboxes */}
-                                <label style={{ 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px', 
-                                    fontSize: '0.75rem', 
-                                    color: (publisherDetails?.genero === 'Mujer') ? 'var(--text-color-light)' : 'var(--text-color)', 
-                                    fontWeight: '600', 
-                                    cursor: (isReadOnly || (publisherDetails?.genero === 'Mujer')) ? 'default' : 'pointer',
-                                    opacity: (publisherDetails?.genero === 'Mujer') ? 0.45 : 1,
-                                    userSelect: 'none',
-                                    backgroundColor: appointment === 'Anciano' ? '#eff6ff' : 'transparent',
-                                    padding: '2px 6px',
-                                    borderRadius: '6px',
-                                    border: appointment === 'Anciano' ? '1px solid #bfdbfe' : '1px solid transparent'
-                                }} title={(publisherDetails?.genero === 'Mujer') ? 'Solo para varones' : ''}>
-                                    <input 
-                                        type="checkbox" 
-                                        checked={appointment === 'Anciano'} 
-                                        disabled={isReadOnly || (publisherDetails?.genero === 'Mujer')}
-                                        onChange={() => handleAppointmentToggle('Anciano')}
-                                        style={{ accentColor: '#2563eb' }}
-                                    />
-                                    Anciano
-                                </label>
-
-                                <label style={{ 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px', 
-                                    fontSize: '0.75rem', 
-                                    color: (publisherDetails?.genero === 'Mujer') ? 'var(--text-color-light)' : 'var(--text-color)', 
-                                    fontWeight: '600', 
-                                    cursor: (isReadOnly || (publisherDetails?.genero === 'Mujer')) ? 'default' : 'pointer',
-                                    opacity: (publisherDetails?.genero === 'Mujer') ? 0.45 : 1,
-                                    userSelect: 'none',
-                                    backgroundColor: appointment === 'Siervo ministerial' ? '#eff6ff' : 'transparent',
-                                    padding: '2px 6px',
-                                    borderRadius: '6px',
-                                    border: appointment === 'Siervo ministerial' ? '1px solid #bfdbfe' : '1px solid transparent'
-                                }} title={(publisherDetails?.genero === 'Mujer') ? 'Solo para varones' : ''}>
-                                    <input 
-                                        type="checkbox" 
-                                        checked={appointment === 'Siervo ministerial'} 
-                                        disabled={isReadOnly || (publisherDetails?.genero === 'Mujer')}
-                                        onChange={() => handleAppointmentToggle('Siervo ministerial')}
-                                        style={{ accentColor: '#2563eb' }}
-                                    />
-                                    Siervo min.
-                                </label>
-
-                                <label style={{ 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '4px', 
-                                    fontSize: '0.75rem', 
-                                    color: 'var(--text-color)', 
-                                    fontWeight: '600', 
-                                    cursor: isReadOnly ? 'default' : 'pointer',
-                                    userSelect: 'none',
-                                    backgroundColor: isMisionero ? '#fdf2f8' : 'transparent',
-                                    padding: '2px 6px',
-                                    borderRadius: '6px',
-                                    border: isMisionero ? '1px solid #fbcfe8' : '1px solid transparent'
-                                }}>
-                                    <input 
-                                        type="checkbox" 
-                                        checked={isMisionero} 
-                                        disabled={isReadOnly}
-                                        onChange={handleMisioneroToggle}
-                                        style={{ accentColor: '#db2777' }}
-                                    />
-                                    Misionero
-                                </label>
-                            </div>
-                            {(pioneerRole === 'Precursor Regular' || pioneerRole === 'Precursor Especial') && (
-                                <div style={{ 
-                                    marginTop: '8px', 
-                                    display: 'inline-flex', 
-                                    alignItems: 'center', 
-                                    gap: '6px', 
-                                    backgroundColor: 'var(--bg-color)', 
-                                    padding: '4px 10px', 
-                                    borderRadius: '8px', 
-                                    border: '1px solid var(--border-color)', 
-                                    boxShadow: '0 1px 2px rgba(0,0,0,0.02)' 
-                                }}>
-                                    <Sparkles size={13} color="#d97706" />
-                                    <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-color)', letterSpacing: '0.02em' }}>Inicio precursor:</span>
-                                    <input 
-                                        type="month"
-                                        value={inicioPrecursorMes ? (inicioPrecursorMes.includes('-') && inicioPrecursorMes.length >= 7 ? inicioPrecursorMes.substring(0, 7) : inicioPrecursorMes) : ''}
-                                        disabled={isReadOnly}
-                                        onChange={(e) => setInicioPrecursorMes(e.target.value)}
-                                        style={{
-                                            fontSize: '0.78rem',
-                                            padding: '2px 6px',
-                                            borderRadius: '6px',
-                                            border: '1px solid var(--border-color)',
-                                            backgroundColor: 'var(--card-bg-color)',
-                                            color: 'var(--text-color)',
-                                            fontWeight: '600',
-                                            outline: 'none'
-                                        }}
-                                    />
-                                </div>
-                            )}
+                          <label className="ds-label">Horas Especiales (LDC)</label>
+                          <input
+                            type="number"
+                            step="0.5"
+                            min="0"
+                            disabled={isReportReadOnly}
+                            value={
+                              reportEntry?.horas_especiales === 0 ||
+                              reportEntry?.horas_especiales === '0' ||
+                              reportEntry?.horas_especiales === ''
+                                ? ''
+                                : reportEntry?.horas_especiales
+                            }
+                            onChange={(e) =>
+                              onReportChange(pName, 'horas_especiales', e.target.value)
+                            }
+                            placeholder="0"
+                            className="ds-input text-center text-base font-mono tabular-nums font-bold"
+                          />
                         </div>
+                      </>
+                    )}
+                    <div>
+                      <label className="ds-label">Cursos Bíblicos</label>
+                      <input
+                        type="number"
+                        min="0"
+                        disabled={isReportReadOnly}
+                        value={
+                          reportEntry?.estudios === 0 ||
+                          reportEntry?.estudios === '0' ||
+                          reportEntry?.estudios === ''
+                            ? ''
+                            : reportEntry?.estudios
+                        }
+                        onChange={(e) => onReportChange(pName, 'estudios', e.target.value)}
+                        placeholder="0"
+                        className="ds-input text-center text-base font-mono tabular-nums font-bold"
+                      />
                     </div>
-                    <button 
-                        onClick={onClose} 
-                        style={{ 
-                            border: 'none', 
-                            background: 'var(--bg-color)', 
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '50%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: 'var(--text-color-light)', 
-                            cursor: 'pointer',
-                            transition: 'all 0.15s'
-                        }}
+                    <div
+                      className={
+                        Number(reportEntry?.horas || 0) > 0 ||
+                        Number(reportEntry?.horas_especiales || 0) > 0 ||
+                        pioneerRole.includes('Precursor')
+                          ? ''
+                          : ''
+                      }
                     >
-                        <X size={18} strokeWidth={2.5} />
-                    </button>
-                </div>
-
-                <div style={{ padding: '16px 20px', overflowY: 'auto', backgroundColor: 'var(--bg-color)', fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif" }}>
-                    {/* Informe */}
-                    <div style={{ backgroundColor: 'var(--card-bg-color)', padding: '18px 20px', borderRadius: '16px', marginBottom: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)', border: '1px solid var(--border-color)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', paddingBottom:'10px', borderBottom:'1px solid var(--border-color)' }}>
-                            <h4 style={{ margin: 0, color: '#2563eb', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.95rem', fontWeight: '700' }}>
-                                <Briefcase size={16} strokeWidth={2.2} /> Informe del Mes
-                                {!isReadOnly && (
-                                    <button
-                                        onClick={() => {
-                                            if (isReportLocked) {
-                                                const pwd = window.prompt('Ingrese clave para desbloquear:');
-                                                if (pwd === '9803') {
-                                                    setIsReportUnlocked(true);
-                                                } else if (pwd !== null) {
-                                                    alert('Clave incorrecta');
-                                                }
-                                            } else {
-                                                if (window.confirm('¿Bloquear registro de este mes?')) {
-                                                    onReportChange(pName, 'locked', true);
-                                                    setIsReportUnlocked(false);
-                                                }
-                                            }
-                                        }}
-                                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', opacity: 0.5, padding: '0 4px', display: 'inline-flex', alignItems: 'center' }}
-                                    >
-                                        {isReportLocked ? <Lock size={14} color="#dc2626" /> : <Unlock size={14} color="#64748b" />}
-                                    </button>
-                                )}
-                            </h4>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: isReportReadOnly ? 'default' : 'pointer' }}>
-                                <span style={{ fontSize: '0.82rem', color: hasReport ? '#2563eb' : 'var(--text-color-light)', fontWeight: '700' }}>{hasReport ? 'Entregado' : 'Sin entregar'}</span>
-                                <div style={{ position: 'relative', width: '42px', height: '24px' }}>
-                                    <input type="checkbox" checked={hasReport} onChange={handleToggleActive} disabled={isReportReadOnly} style={{ opacity: 0, width: 0, height: 0 }} />
-                                    <span style={{ position: 'absolute', cursor: isReportReadOnly ? 'default' : 'pointer', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: hasReport ? '#2563eb' : 'var(--border-color)', transition: '.3s', borderRadius: '34px', opacity: isReportReadOnly ? 0.6 : 1 }}></span>
-                                    <span style={{ position: 'absolute', content: '""', height: '18px', width: '18px', left: hasReport ? '20px' : '3px', bottom: '3px', backgroundColor: 'white', transition: '.3s', borderRadius: '50%', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}></span>
-                                </div>
-                            </label>
-                        </div>
-                        {hasReport ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', animation: 'fadeIn 0.3s ease-in' }}>
-                                {isPrecursor && !isPrecursorAuxiliar && totalHours < 1 && (
-                                    <div style={{
-                                        backgroundColor: '#fffbeb',
-                                        border: '1px solid #fde68a',
-                                        borderRadius: '12px',
-                                        padding: '10px 14px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '10px',
-                                        fontSize: '0.82rem',
-                                        color: '#92400e',
-                                        lineHeight: '1.4'
-                                    }}>
-                                        <AlertTriangle size={18} color="#d97706" style={{ flexShrink: 0 }} />
-                                        <div>
-                                            <strong>Aviso de Precursor:</strong> Como {pioneerRole}, debe informar <strong>mínimo 1 hora</strong>. Si no predicó este mes o solo participó sin horas, debe cambiarse a <strong>Publicador</strong> para guardar.
-                                        </div>
-                                    </div>
-                                )}
-                                {isPrecursorAuxiliar && totalHours < 1 && (
-                                    <div style={{
-                                        backgroundColor: '#fef3c7',
-                                        border: '1px solid #fde68a',
-                                        borderRadius: '12px',
-                                        padding: '10px 14px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '10px',
-                                        fontSize: '0.82rem',
-                                        color: '#92400e',
-                                        lineHeight: '1.4'
-                                    }}>
-                                        <Sparkles size={18} color="#d97706" style={{ flexShrink: 0 }} />
-                                        <div>
-                                            <strong>Precursor Auxiliar:</strong> Registrado para este mes sin obligación de horas por adelantado (ideal para solicitudes de meses futuros). Las horas se pueden ingresar luego.
-                                        </div>
-                                    </div>
-                                )}
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-color-light)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Actividad del Mes</label>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                        <button 
-                                            onClick={() => { if(!isReportReadOnly) { onReportChange(pName, 'horas', ''); onReportChange(pName, 'horas_especiales', ''); onReportChange(pName, 'estudios', ''); onReportChange(pName, 'participo', false); setDidPreach(false); } }}
-                                            style={{ 
-                                                display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', 
-                                                backgroundColor: !didPreach ? '#fee2e2' : 'var(--bg-color)', 
-                                                border: !didPreach ? '1.5px solid #ef4444' : '1px solid var(--border-color)', 
-                                                borderRadius: '12px', cursor: isReportReadOnly ? 'default' : 'pointer', textAlign: 'left',
-                                                transition: 'all 0.15s',
-                                                color: !didPreach ? '#dc2626' : 'var(--text-color)'
-                                            }}
-                                        >
-                                            <XCircle size={20} color={!didPreach ? '#dc2626' : '#94a3b8'} strokeWidth={2.2} />
-                                            <div>
-                                                <div style={{ fontSize: '0.9rem', fontWeight: '700' }}>No participó</div>
-                                                <div style={{ fontSize: '0.73rem', color: !didPreach ? '#dc2626' : 'var(--text-color-light)', opacity: 0.85 }}>No tuvo actividad en la predicación este mes</div>
-                                            </div>
-                                        </button>
-
-                                        <button 
-                                            onClick={handleSinHorasClick}
-                                            style={{ 
-                                                display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', 
-                                                backgroundColor: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#dcfce7' : 'var(--bg-color)', 
-                                                border: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '1.5px solid #10b981' : (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) ? '1.5px dashed #f59e0b' : '1px solid var(--border-color)', 
-                                                borderRadius: '12px', cursor: isReportReadOnly ? 'default' : 'pointer', textAlign: 'left',
-                                                transition: 'all 0.15s',
-                                                color: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : 'var(--text-color)'
-                                            }}
-                                        >
-                                            <CheckCircle2 size={20} color={((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : (isPrecursor && !isPrecursorAuxiliar && didPreach && totalHours < 1) ? '#d97706' : '#94a3b8'} strokeWidth={2.2} />
-                                            <div style={{ flex: 1 }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                                    <div style={{ fontSize: '0.9rem', fontWeight: '700' }}>
-                                                        {isPrecursorAuxiliar ? 'Auxiliar (Sin horas aún)' : 'Participó (Sin horas)'}
-                                                    </div>
-                                                    {isPrecursor && !isPrecursorAuxiliar && (
-                                                        <span style={{ fontSize: '0.68rem', backgroundColor: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: '999px', fontWeight: '700' }}>
-                                                            Solo Publicadores
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div style={{ fontSize: '0.73rem', color: ((!isPrecursor || isPrecursorAuxiliar) && didPreach && Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) ? '#047857' : 'var(--text-color-light)', opacity: 0.85 }}>
-                                                    {isPrecursorAuxiliar ? 'Válido para meses futuros o informes en curso.' : isPrecursor ? 'Precursor requiere horas. Clic para cambiar a Publicador.' : 'Informa participación y cursos bíblicos'}
-                                                </div>
-                                            </div>
-                                        </button>
-
-                                        <button 
-                                            onClick={() => { if(!isReportReadOnly) { setDidPreach(true); onReportChange(pName, 'participo', true); if(Number(reportEntry?.horas || 0) === 0 && Number(reportEntry?.horas_especiales || 0) === 0) { onReportChange(pName, 'horas', 1); } } }}
-                                            style={{ 
-                                                display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', 
-                                                backgroundColor: didPreach && (Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0) ? '#dbeafe' : 'var(--bg-color)', 
-                                                border: didPreach && (Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0) ? '1.5px solid #2563eb' : '1px solid var(--border-color)', 
-                                                borderRadius: '12px', cursor: isReportReadOnly ? 'default' : 'pointer', textAlign: 'left',
-                                                transition: 'all 0.15s',
-                                                color: didPreach && (Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0) ? '#1d4ed8' : 'var(--text-color)'
-                                            }}
-                                        >
-                                            <Clock size={20} color={didPreach && (Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0) ? '#1d4ed8' : '#94a3b8'} strokeWidth={2.2} />
-                                            <div>
-                                                <div style={{ fontSize: '0.9rem', fontWeight: '700' }}>Participó (Con horas)</div>
-                                                <div style={{ fontSize: '0.73rem', color: didPreach && (Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0) ? '#1d4ed8' : 'var(--text-color-light)', opacity: 0.85 }}>Informa horas dedicadas, participación y cursos</div>
-                                            </div>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {isPioneerWithoutHours && (
-                                    <div style={{
-                                        backgroundColor: '#fffbeb',
-                                        border: '1.5px solid #f59e0b',
-                                        borderRadius: '12px',
-                                        padding: '12px 14px',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '8px',
-                                        animation: 'fadeIn 0.2s ease-in'
-                                    }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: '700', fontSize: '0.86rem' }}>
-                                            <AlertTriangle size={18} color="#d97706" style={{ flexShrink: 0 }} />
-                                            <span>{pioneerRole} debe tener al menos 1 hora</span>
-                                        </div>
-                                        <p style={{ margin: 0, fontSize: '0.78rem', color: '#92400e', lineHeight: '1.45' }}>
-                                            Está registrado como <strong>{pioneerRole}</strong> y no ha puesto horas. No puede agregarse sin antes cambiar su estado a <strong>Publicador</strong> (los publicadores sí pueden poner si predicaron sin horas).
-                                        </p>
-                                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
-                                            <button
-                                                type="button"
-                                                onClick={handleChangeToPublicador}
-                                                style={{
-                                                    backgroundColor: '#10b981',
-                                                    color: 'white',
-                                                    border: 'none',
-                                                    borderRadius: '8px',
-                                                    padding: '8px 12px',
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: '700',
-                                                    cursor: 'pointer',
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px',
-                                                    boxShadow: '0 2px 4px rgba(16, 185, 129, 0.2)'
-                                                }}
-                                            >
-                                                <User size={14} />
-                                                Cambiar estado a Publicador
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    onReportChange(pName, 'horas', 1);
-                                                }}
-                                                style={{
-                                                    backgroundColor: '#eff6ff',
-                                                    color: '#1d4ed8',
-                                                    border: '1px solid #bfdbfe',
-                                                    borderRadius: '8px',
-                                                    padding: '8px 12px',
-                                                    fontSize: '0.8rem',
-                                                    fontWeight: '700',
-                                                    cursor: 'pointer',
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px'
-                                                }}
-                                            >
-                                                <Clock size={14} />
-                                                Asignar horas (mínimo 1 hr)
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
-                                
-                                {didPreach && (
-                                    <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
-                                        {(Number(reportEntry?.horas || 0) > 0 || Number(reportEntry?.horas_especiales || 0) > 0 || pioneerRole.includes('Precursor')) && (
-                                            <>
-                                                <div style={{ flex: 1, minWidth: '100px', animation: 'fadeIn 0.2s' }}>
-                                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Horas Pred.</label>
-                                                    <input type="number" step="0.5" min="0" disabled={isReportReadOnly} value={reportEntry?.horas === 0 || reportEntry?.horas === '0' || reportEntry?.horas === '' ? '' : reportEntry?.horas} onChange={(e) => onReportChange(pName, 'horas', e.target.value)} placeholder="0" style={{ width: '100%', padding: '12px', fontSize: '1.2rem', fontWeight:'bold', borderRadius: '10px', border: '2px solid var(--border-color)', backgroundColor:'var(--bg-color)', color:'var(--text-color)', textAlign: 'center' }} />
-                                                </div>
-                                                <div style={{ flex: 1, minWidth: '100px', animation: 'fadeIn 0.2s' }}>
-                                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Horas Esp.</label>
-                                                    <input type="number" step="0.5" min="0" disabled={isReportReadOnly} value={reportEntry?.horas_especiales === 0 || reportEntry?.horas_especiales === '0' || reportEntry?.horas_especiales === '' ? '' : reportEntry?.horas_especiales} onChange={(e) => onReportChange(pName, 'horas_especiales', e.target.value)} placeholder="0" style={{ width: '100%', padding: '12px', fontSize: '1.2rem', fontWeight:'bold', borderRadius: '10px', border: '2px solid var(--border-color)', backgroundColor:'var(--bg-color)', color:'var(--text-color)', textAlign: 'center' }} />
-                                                </div>
-                                            </>
-                                        )}
-                                        <div style={{ flex: 1, minWidth: '100px', animation: 'fadeIn 0.2s' }}>
-                                            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Cursos</label>
-                                            <input type="number" min="0" disabled={isReportReadOnly} value={reportEntry?.estudios === 0 || reportEntry?.estudios === '0' || reportEntry?.estudios === '' ? '' : reportEntry?.estudios} onChange={(e) => onReportChange(pName, 'estudios', e.target.value)} placeholder="0" style={{ width: '100%', padding: '12px', fontSize: '1.2rem', fontWeight:'bold', borderRadius: '10px', border: '2px solid var(--border-color)', backgroundColor:'var(--bg-color)', color:'var(--text-color)', textAlign: 'center' }} />
-                                        </div>
-                                    </div>
-                                )}
-
-                                {didPreach && totalHours > 0 && (
-                                    <div style={{ textAlign: 'right', fontSize: '0.9rem', color: 'var(--primary-color)', fontWeight: 'bold' }}>
-                                        Total Horas: {totalHours}
-                                    </div>
-                                )}
-
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Notas</label>
-                                    <input type="text" disabled={isReportReadOnly} value={cleanNotes(reportEntry?.notas || '')} onChange={(e) => handleNotasChange(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', color:'var(--text-color)', boxSizing: 'border-box', fontSize:'0.95rem' }} placeholder="Observaciones..." />
-                                </div>
-                            </div>
-                        ) : (
-                            <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-color-light)', backgroundColor: 'var(--bg-color)', borderRadius: '10px', fontSize:'0.9rem' }}>Sin actividad registrada.</div>
-                        )}
+                      <label className="ds-label">Notas / Observaciones</label>
+                      <input
+                        type="text"
+                        disabled={isReportReadOnly}
+                        value={cleanNotes(reportEntry?.notas || '')}
+                        onChange={(e) => handleNotasChange(e.target.value)}
+                        placeholder="Observaciones..."
+                        className="ds-input"
+                      />
                     </div>
-                    {/* Pastoreo */}
-                    <div style={{ backgroundColor: 'var(--card-bg-color)', padding: '20px', borderRadius: '16px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                            <h4 style={{ margin: 0, color: '#ec4899', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem' }}>🐑 Pastoreo</h4>
-                            <span style={{ backgroundColor: visitBg, color: visitColor, padding: '4px 10px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: '700', textTransform:'uppercase', letterSpacing:'0.05em' }}>{visitLabel}</span>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Última Visita</label>
-                                <input type="date" disabled={isReadOnly} value={visitData.date} onChange={(e) => onVisitChange(pName, 'date', e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', color:'var(--text-color)', fontWeight:'500' }} />
-                            </div>
-                            <div>
-                                <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>
-                                    <span>Apuntes Privados</span>
-                                    {!isNotesUnlocked && (
-                                        <button 
-                                            onClick={() => {
-                                                const PWD_KEY = 'vmt_notes_password';
-                                                const savedPwd = localStorage.getItem(PWD_KEY);
-                                                const promptMsg = savedPwd ? "Ingrese la clave para ver/editar apuntes privados:" : "Cree una clave nueva para sus apuntes privados (se guardará en este dispositivo):";
-                                                const pwd = window.prompt(promptMsg);
-                                                
-                                                if (pwd !== null) {
-                                                    if (!savedPwd) {
-                                                        if (pwd.trim().length > 0) {
-                                                            localStorage.setItem(PWD_KEY, pwd);
-                                                            setIsNotesUnlocked(true);
-                                                        } else {
-                                                            alert("La clave no puede estar vacía.");
-                                                        }
-                                                    } else if (pwd === savedPwd) {
-                                                        setIsNotesUnlocked(true);
-                                                    } else {
-                                                        alert("Clave incorrecta.");
-                                                    }
-                                                }
-                                            }}
-                                            style={{ background: 'none', border: 'none', color: '#ec4899', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold', padding: 0 }}
-                                        >
-                                            <i className="fas fa-lock"></i> Desbloquear
-                                        </button>
-                                    )}
-                                    {isNotesUnlocked && (
-                                        <div style={{ display: 'flex', gap: '12px' }}>
-                                            <button 
-                                                onClick={() => {
-                                                    const newPwd = window.prompt("Ingrese nueva clave:");
-                                                    if (newPwd !== null) {
-                                                        if (newPwd.trim().length > 0) {
-                                                            localStorage.setItem('vmt_notes_password', newPwd);
-                                                            alert("Clave cambiada con éxito.");
-                                                        } else {
-                                                            alert("La clave no puede estar vacía.");
-                                                        }
-                                                    }
-                                                }}
-                                                style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold', padding: 0 }}
-                                            >
-                                                <i className="fas fa-key"></i> Cambiar clave
-                                            </button>
-                                            <button 
-                                                onClick={() => setIsNotesUnlocked(false)}
-                                                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 'bold', padding: 0 }}
-                                            >
-                                                <i className="fas fa-unlock"></i> Ocultar
-                                            </button>
-                                        </div>
-                                    )}
-                                </label>
-                                {!isNotesUnlocked ? (
-                                    <div style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: '#94a3b8', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <i className="fas fa-eye-slash"></i> Contenido oculto
-                                    </div>
-                                ) : (
-                                    <input type="text" disabled={isReadOnly} value={visitData.notes || ''} onChange={(e) => onVisitChange(pName, 'notes', e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Nota de visita..." />
-                                )}
-                            </div>
-                        </div>
-                    </div>
+                  </div>
+                )}
 
-                    {/* Conceptos y Estados */}
-                    <div style={{ backgroundColor: 'var(--card-bg-color)', padding: '20px', borderRadius: '16px', marginBottom: '15px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                        <div style={{ marginBottom: '15px' }}>
-                            <h4 style={{ margin: 0, color: '#a855f7', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem' }}>
-                                <i className="fas fa-tags"></i> Conceptos y Estados de Grupo
-                            </h4>
-                            <p style={{ margin: '4px 0 0 0', fontSize: '0.75rem', color: 'var(--text-color-light)' }}>
-                                Agrega conceptos personalizados (ej. inactivos, no bautizados, etc.) de manera individual o grupal.
-                            </p>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            {/* Standard Quick Tags */}
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '8px', textTransform:'uppercase' }}>
-                                    Sugerencias básicas
-                                </label>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                                    {suggestedConcepts.map(concept => {
-                                        const isSelected = customConcepts.includes(concept);
-                                        return (
-                                            <button
-                                                key={concept}
-                                                disabled={isReadOnly}
-                                                onClick={() => {
-                                                    let nextConcepts;
-                                                    if (isSelected) {
-                                                        nextConcepts = customConcepts.filter(c => c !== concept);
-                                                    } else {
-                                                        nextConcepts = [...customConcepts, concept];
-                                                    }
-                                                    setCustomConcepts(nextConcepts);
-                                                    handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
-                                                }}
-                                                style={{
-                                                    padding: '5px 12px',
-                                                    fontSize: '0.75rem',
-                                                    borderRadius: '20px',
-                                                    border: isSelected ? '1px solid #c084fc' : '1px solid var(--border-color)',
-                                                    backgroundColor: isSelected ? '#faf5ff' : 'var(--bg-color)',
-                                                    color: isSelected ? '#a855f7' : 'var(--text-color)',
-                                                    fontWeight: isSelected ? '700' : '500',
-                                                    cursor: isReadOnly ? 'default' : 'pointer',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '4px',
-                                                    transition: 'all 0.15s ease'
-                                                }}
-                                            >
-                                                {isSelected ? <i className="fas fa-check" style={{ fontSize: '0.7rem' }}></i> : <i className="fas fa-plus" style={{ fontSize: '0.7rem', opacity: 0.5 }}></i>}
-                                                {concept}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
+                {!didPreach && (
+                  <div>
+                    <label className="ds-label">Notas / Observaciones</label>
+                    <input
+                      type="text"
+                      disabled={isReportReadOnly}
+                      value={cleanNotes(reportEntry?.notas || '')}
+                      onChange={(e) => handleNotasChange(e.target.value)}
+                      placeholder="Observaciones..."
+                      className="ds-input"
+                    />
+                  </div>
+                )}
 
-                            {/* Add Custom Concept */}
-                            {!isReadOnly && (
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <input
-                                        type="text"
-                                        value={newConceptInput}
-                                        onChange={(e) => setNewConceptInput(e.target.value)}
-                                        placeholder="Escribir otro concepto..."
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                const val = newConceptInput.trim();
-                                                if (val && !customConcepts.includes(val)) {
-                                                    const nextConcepts = [...customConcepts, val];
-                                                    setCustomConcepts(nextConcepts);
-                                                    handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
-                                                    setNewConceptInput('');
-                                                }
-                                            }
-                                        }}
-                                        style={{
-                                            flex: 1,
-                                            padding: '8px 12px',
-                                            borderRadius: '8px',
-                                            border: '1px solid var(--border-color)',
-                                            backgroundColor: 'var(--bg-color)',
-                                            color: 'var(--text-color)',
-                                            fontSize: '0.85rem',
-                                            outline: 'none'
-                                        }}
-                                    />
-                                    <button
-                                        onClick={() => {
-                                            const val = newConceptInput.trim();
-                                            if (val && !customConcepts.includes(val)) {
-                                                const nextConcepts = [...customConcepts, val];
-                                                setCustomConcepts(nextConcepts);
-                                                handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
-                                                setNewConceptInput('');
-                                            }
-                                        }}
-                                        style={{
-                                            padding: '8px 16px',
-                                            backgroundColor: '#a855f7',
-                                            color: 'white',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            fontSize: '0.85rem',
-                                            fontWeight: 'bold',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        Agregar
-                                    </button>
-                                </div>
-                            )}
+                {didPreach && totalHours > 0 && (
+                  <div className="text-right text-xs font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400">
+                    Total Horas: {totalHours}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="py-5 px-4 text-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                Sin actividad registrada.
+              </div>
+            )}
+          </div>
 
-                            {/* Active Custom Concepts */}
-                            {customConcepts.length > 0 && (
-                                <div>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>
-                                        Conceptos asignados
-                                    </label>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                                        {customConcepts.map(c => (
-                                            <span
-                                                key={c}
-                                                style={{
-                                                    display: 'inline-flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px',
-                                                    fontSize: '0.75rem',
-                                                    fontWeight: '700',
-                                                    padding: '3px 8px',
-                                                    borderRadius: '6px',
-                                                    backgroundColor: '#fff5f5',
-                                                    color: '#c53030',
-                                                    border: '1px solid #feb2b2'
-                                                }}
-                                            >
-                                                {c}
-                                                {!isReadOnly && (
-                                                    <button
-                                                        onClick={() => {
-                                                            const nextConcepts = customConcepts.filter(x => x !== c);
-                                                            setCustomConcepts(nextConcepts);
-                                                            handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
-                                                        }}
-                                                        style={{
-                                                            border: 'none',
-                                                            background: 'transparent',
-                                                            color: '#c53030',
-                                                            cursor: 'pointer',
-                                                            padding: 0,
-                                                            fontSize: '0.85rem',
-                                                            display: 'inline-flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center'
-                                                        }}
-                                                    >
-                                                        &times;
-                                                    </button>
-                                                )}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Datos Personales */}
-                    <div style={{ backgroundColor: 'var(--card-bg-color)', padding: '20px', borderRadius: '16px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                            <h4 style={{ margin: 0, color: '#6366f1', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem' }}><i className="fas fa-address-card"></i> Datos Personales</h4>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Nombre Completo (Oculta el nombre corto)</label>
-                                <input type="text" disabled={isReadOnly} value={nombreCompleto} onChange={(e) => setNombreCompleto(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Ej: Aaron Quispe Coronado Lara" />
-                            </div>
-                            <div style={{ display: 'flex', gap: '10px' }}>
-                                <div style={{ flex: 1 }}>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Zona</label>
-                                    <input type="text" disabled={isReadOnly} value={zona} onChange={(e) => setZona(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Ej: 1" />
-                                </div>
-                                <div style={{ flex: 1 }}>
-                                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>UCV</label>
-                                    <input type="text" disabled={isReadOnly} value={ucv} onChange={(e) => setUcv(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Ej: A" />
-                                </div>
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Lote</label>
-                                <input type="text" disabled={isReadOnly} value={direccion} onChange={(e) => setDireccion(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Ej: Lote 14..." />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Número de contacto personal</label>
-                                <input type="text" disabled={isReadOnly} value={telefonoPersonal} onChange={(e) => setTelefonoPersonal(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Ej: +123456789..." />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight:'700', color: 'var(--text-color-light)', marginBottom: '6px', textTransform:'uppercase' }}>Contacto en caso de emergencia</label>
-                                <input type="text" disabled={isReadOnly} value={contactoEmergencia} onChange={(e) => setContactoEmergencia(e.target.value)} style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor:'var(--bg-color)', boxSizing: 'border-box', fontSize:'0.95rem', color: 'var(--text-color)' }} placeholder="Nombre y celular..." />
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-                <div style={{ padding: '15px 20px', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '15px', backgroundColor:'var(--card-bg-color)' }}>
-                    {!isReadOnly && (
-                        <button onClick={() => { 
-                            if(window.confirm('¿Eliminar del grupo?')) { 
-                                const pin = window.prompt('Ingrese la contraseña para edición (9803):');
-                                if (pin === '9803') {
-                                    onDelete(member.id, pName); 
-                                    onClose(); 
-                                } else if (pin !== null) {
-                                    alert('Contraseña incorrecta');
-                                }
-                            } 
-                        }} style={{ width:'50px', display:'flex', alignItems:'center', justifyContent:'center', borderRadius: '12px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#ef4444', cursor: 'pointer' }}><i className="fas fa-trash-alt" style={{fontSize:'1.1rem'}}></i></button>
-                    )}
-                    {isReadOnly ? (
-                        <button onClick={onClose} style={{ flex: 1, padding: '14px', borderRadius: '12px', border: 'none', backgroundColor: '#64748b', color: 'white', fontWeight: '600', cursor: 'pointer', fontSize: '1rem', boxShadow:'0 4px 6px -1px rgba(0,0,0,0.1)' }}>Cerrar</button>
-                    ) : (
-                        <button 
-                            onClick={handleAttemptSave} 
-                            style={{ 
-                                flex: 1, 
-                                padding: '14px', 
-                                borderRadius: '12px', 
-                                border: 'none', 
-                                backgroundColor: isPioneerWithoutHours ? '#d97706' : '#2563eb', 
-                                color: 'white', 
-                                fontWeight: '700', 
-                                cursor: 'pointer', 
-                                fontSize: '1rem', 
-                                boxShadow: isPioneerWithoutHours ? '0 4px 6px -1px rgba(217, 119, 6, 0.3)' : '0 4px 6px -1px rgba(37, 99, 235, 0.2)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '8px',
-                                transition: 'all 0.2s'
-                            }}
-                        >
-                            {isPioneerWithoutHours && <AlertTriangle size={18} />}
-                            <span>{isPioneerWithoutHours ? 'Guardar (Requiere horas o Publicador)' : 'Guardar'}</span>
-                        </button>
-                    )}
-                </div>
+          {/* Pastoreo Card */}
+          <div className="ds-card p-3 sm:p-4 space-y-3">
+            <div className="ds-section-title">
+              <h4 className="m-0 text-slate-800 dark:text-slate-100 flex items-center gap-2 text-xs font-extrabold">
+                <HeartHandshake className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>Pastoreo</span>
+              </h4>
+              <span
+                className={`px-2.5 py-0.5 rounded-md border text-[11px] font-bold uppercase tracking-wide ${visitToneClass}`}
+              >
+                {visitLabel}
+              </span>
             </div>
+
+            <div className="ds-form-grid">
+              <div>
+                <label className="ds-label">Última Visita</label>
+                <input
+                  type="date"
+                  disabled={isReadOnly}
+                  value={visitData.date}
+                  onChange={(e) => onVisitChange(pName, 'date', e.target.value)}
+                  className="ds-input font-medium"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="ds-label m-0">Apuntes Privados</label>
+                  {!isNotesUnlocked ? (
+                    <button
+                      type="button"
+                      onClick={handleOpenNotesSecurity}
+                      className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>Desbloquear</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotesPwdInput('');
+                          setNotesPwdError('');
+                          setNotesPwdMode('change');
+                        }}
+                        className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <KeyRound className="w-3 h-3" />
+                        <span>Cambiar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsNotesUnlocked(false);
+                          setNotesPwdMode(null);
+                        }}
+                        className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Unlock className="w-3 h-3" />
+                        <span>Ocultar</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {notesPwdSuccess && (
+                  <p className="mb-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    {notesPwdSuccess}
+                  </p>
+                )}
+
+                {notesPwdMode && (
+                  <div className="mb-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span>
+                        {notesPwdMode === 'create'
+                          ? 'Crear clave nueva para apuntes'
+                          : notesPwdMode === 'change'
+                          ? 'Nueva clave de apuntes'
+                          : 'Ingresar clave de apuntes'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setNotesPwdMode(null)}
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        autoFocus
+                        value={notesPwdInput}
+                        onChange={(e) => {
+                          setNotesPwdInput(e.target.value);
+                          setNotesPwdError('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSubmitNotesSecurity();
+                        }}
+                        placeholder="Clave..."
+                        className="ds-input min-h-8 py-1.5 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSubmitNotesSecurity}
+                        className="ds-btn-primary py-1.5 px-3 text-xs cursor-pointer"
+                      >
+                        Confirmar
+                      </button>
+                    </div>
+                    {notesPwdError && (
+                      <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                        {notesPwdError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {!isNotesUnlocked ? (
+                  <div className="w-full h-10 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-400 italic flex items-center gap-2">
+                    <EyeOff className="w-4 h-4" />
+                    <span>Contenido oculto</span>
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    disabled={isReadOnly}
+                    value={visitData.notes || ''}
+                    onChange={(e) => onVisitChange(pName, 'notes', e.target.value)}
+                    placeholder="Nota de visita..."
+                    className="ds-input"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Conceptos y Estados */}
+          <div className="ds-card p-3 sm:p-4 space-y-3">
+            <div>
+              <div className="ds-section-title mb-1">
+                <h4 className="m-0 text-slate-800 dark:text-slate-100 flex items-center gap-2 text-xs font-extrabold">
+                  <Tag className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>Conceptos y Estados de Grupo</span>
+                </h4>
+              </div>
+              <p className="mt-1 mb-0 text-xs text-slate-500 dark:text-slate-400">
+                Agrega etiquetas de estado (ej. inactivo, no bautizado, apoyo).
+              </p>
+            </div>
+
+            <div>
+              <label className="ds-label">Sugerencias básicas</label>
+              <div className="flex flex-wrap gap-1.5">
+                {suggestedConcepts.map((concept) => {
+                  const isSelected = customConcepts.includes(concept);
+                  return (
+                    <button
+                      key={concept}
+                      type="button"
+                      disabled={isReadOnly}
+                      onClick={() => {
+                        const nextConcepts = isSelected
+                          ? customConcepts.filter((c) => c !== concept)
+                          : [...customConcepts, concept];
+                        setCustomConcepts(nextConcepts);
+                        handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
+                      }}
+                      className={`px-2.5 py-1 text-xs rounded-lg border inline-flex items-center gap-1 transition-colors ${
+                        isReadOnly ? 'cursor-default' : 'cursor-pointer'
+                      } ${
+                        isSelected
+                          ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 font-bold'
+                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {isSelected ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <Plus className="w-3 h-3 opacity-60" />
+                      )}
+                      <span>{concept}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {!isReadOnly && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newConceptInput}
+                  onChange={(e) => setNewConceptInput(e.target.value)}
+                  placeholder="Escribir otro concepto..."
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const val = newConceptInput.trim();
+                      if (val && !customConcepts.includes(val)) {
+                        const nextConcepts = [...customConcepts, val];
+                        setCustomConcepts(nextConcepts);
+                        handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
+                        setNewConceptInput('');
+                      }
+                    }
+                  }}
+                  className="ds-input flex-1 min-h-9 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = newConceptInput.trim();
+                    if (val && !customConcepts.includes(val)) {
+                      const nextConcepts = [...customConcepts, val];
+                      setCustomConcepts(nextConcepts);
+                      handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
+                      setNewConceptInput('');
+                    }
+                  }}
+                  className="ds-btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
+                >
+                  Agregar
+                </button>
+              </div>
+            )}
+
+            {customConcepts.length > 0 && (
+              <div>
+                <label className="ds-label">Conceptos asignados</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {customConcepts.map((c) => (
+                    <span
+                      key={c}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                    >
+                      <span>{c}</span>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextConcepts = customConcepts.filter((x) => x !== c);
+                            setCustomConcepts(nextConcepts);
+                            handleRoleUpdate(pioneerRole, appointment, isMisionero, nextConcepts);
+                          }}
+                          className="hover:opacity-75 cursor-pointer flex items-center"
+                          title="Quitar concepto"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Datos Personales */}
+          <div className="ds-card p-3 sm:p-4 space-y-3">
+            <div className="ds-section-title">
+              <h4 className="m-0 text-slate-800 dark:text-slate-100 flex items-center gap-2 text-xs font-extrabold">
+                <IdCard className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>Datos Personales</span>
+              </h4>
+            </div>
+
+            <div className="ds-form-grid">
+              <div className="ds-form-full">
+                <label className="ds-label">
+                  Nombre Completo (Oculta el nombre corto)
+                </label>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={nombreCompleto}
+                  onChange={(e) => setNombreCompleto(e.target.value)}
+                  placeholder="Ej: Aaron Quispe Coronado Lara"
+                  className="ds-input"
+                />
+              </div>
+
+              <div>
+                <label className="ds-label">
+                  Teléfono Personal
+                </label>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={telefonoPersonal}
+                  onChange={(e) => setTelefonoPersonal(e.target.value)}
+                  placeholder="Ej: +51 999 999 999"
+                  className="ds-input font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="ds-label">
+                  Contacto de Emergencia
+                </label>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={contactoEmergencia}
+                  onChange={(e) => setContactoEmergencia(e.target.value)}
+                  placeholder="Nombre y celular..."
+                  className="ds-input"
+                />
+              </div>
+
+              <div>
+                <label className="ds-label">Zona</label>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={zona}
+                  onChange={(e) => setZona(e.target.value)}
+                  placeholder="Ej: 1"
+                  className="ds-input"
+                />
+              </div>
+
+              <div>
+                <label className="ds-label">UCV</label>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={ucv}
+                  onChange={(e) => setUcv(e.target.value)}
+                  placeholder="Ej: A"
+                  className="ds-input"
+                />
+              </div>
+
+              <div className="ds-form-full">
+                <label className="ds-label">Lote / Dirección</label>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={direccion}
+                  onChange={(e) => setDireccion(e.target.value)}
+                  placeholder="Ej: Lote 14..."
+                  className="ds-input"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Inline Delete Confirmation Panel */}
+          {deleteConfirmOpen && !isReadOnly && (
+            <div className="ds-card p-4 border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-extrabold text-rose-800 dark:text-rose-200">
+                <span>Confirmar eliminación del grupo</span>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmOpen(false)}
+                  className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="m-0 text-xs text-rose-700 dark:text-rose-300">
+                Ingresa la contraseña de edición para quitar a{' '}
+                <strong>{nombreCompleto || pName}</strong> de este grupo.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  autoFocus
+                  value={deletePinInput}
+                  onChange={(e) => {
+                    setDeletePinInput(e.target.value);
+                    setDeletePinError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      if (deletePinInput === '9803') {
+                        onDelete(member.id, pName);
+                        onClose();
+                      } else {
+                        setDeletePinError('Contraseña incorrecta.');
+                      }
+                    }
+                  }}
+                  placeholder="Contraseña de edición..."
+                  className="ds-input min-h-8 py-1.5 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (deletePinInput === '9803') {
+                      onDelete(member.id, pName);
+                      onClose();
+                    } else {
+                      setDeletePinError('Contraseña incorrecta.');
+                    }
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Eliminar
+                </button>
+              </div>
+              {deletePinError && (
+                <p className="m-0 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {deletePinError}
+                </p>
+              )}
+            </div>
+          )}
         </div>
-    );
+
+        {/* Modal Footer */}
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2.5 bg-white dark:bg-slate-900 shrink-0 pb-[max(10px,env(safe-area-inset-bottom))]">
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeletePinInput('');
+                setDeletePinError('');
+                setDeleteConfirmOpen((prev) => !prev);
+              }}
+              className="w-10 h-10 p-0 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              title="Quitar publicador del grupo"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+
+          {isReadOnly ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="ds-btn-secondary flex-1 py-2.5 cursor-pointer"
+            >
+              Cerrar
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAttemptSave}
+              className={`flex-1 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-1.5 cursor-pointer transition-colors min-w-0 ${
+                isPioneerWithoutHours
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              {isPioneerWithoutHours && <AlertTriangle className="w-4 h-4 shrink-0" />}
+              <span className="truncate">
+                {isPioneerWithoutHours ? (
+                  <>
+                    <span className="sm:hidden">Guardar (Falta 1h o Publicador)</span>
+                    <span className="hidden sm:inline">Guardar (Requiere horas o Publicador)</span>
+                  </>
+                ) : (
+                  'Guardar'
+                )}
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default EditMemberModal;

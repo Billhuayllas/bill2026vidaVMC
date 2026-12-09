@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { Calendar, Lock, Unlock, Save, Eye, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
+import { Calendar, Lock, Unlock, Save, Eye, CheckCircle2, AlertTriangle, Info, ChevronDown, X, Printer, Loader2 } from 'lucide-react';
 import { useProgramaLogic } from './programa/useProgramaLogic';
 import DesktopProgramView from './programa/DesktopProgramView';
 import MobileProgramView from './programa/MobileProgramView';
@@ -179,8 +179,21 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [effectiveIsReadOnly, programData, settings, duplicatedParticipants]);
 
-    if (loading) return <div className="p-10 text-center">Cargando programa...</div>;
-    if (error) return <div className="p-10 text-center text-red-600">Error al cargar: {error}</div>;
+    if (loading) {
+        return (
+            <div className="p-12 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
+                <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
+                <span className="text-xs font-semibold">Cargando programa...</span>
+            </div>
+        );
+    }
+    if (error) {
+        return (
+            <div className="max-w-lg mx-auto my-8 ds-card p-6 text-center border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-sm font-semibold">
+                Error al cargar: {error}
+            </div>
+        );
+    }
 
     const handlePrintClick = () => {
         // Ensure defaults are set when opening modal
@@ -260,12 +273,11 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
 
     return (
         <div className="container mx-auto px-2 sm:px-4 py-2 sm:py-3 max-w-4xl programa-page relative">
-            {/* Top Toolbar: Clean, Compact, Integrated */}
-            <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 sm:p-3 border border-slate-200 dark:border-slate-800 shadow-xs mb-2">
+            {/* Top Toolbar */}
+            <div className="ds-card p-2.5 sm:p-3 mb-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    {/* Title and Category */}
-                    <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-100 dark:border-blue-900/50">
                             <Calendar className="w-4 h-4" />
                         </div>
                         <div>
@@ -278,28 +290,22 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                         </div>
                     </div>
 
-                    {/* Week Selector & Desktop Action Buttons */}
                     <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                        <div className="relative flex-1 sm:w-60">
+                        <div className="relative flex-1 sm:w-64">
                             <select
                                 id="week-selector"
                                 value={selectedWeek}
                                 onChange={e => setSelectedWeek(e.target.value)}
-                                className="w-full text-xs font-semibold py-1.5 px-2.5 pr-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer appearance-none truncate"
+                                className="ds-select pr-8 text-xs font-semibold py-1.5 truncate cursor-pointer"
                             >
                                 {renderGroupedWeekOptions(filteredAndSortedPrograms)}
                             </select>
-                            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-400">
-                                <svg className="fill-current h-3.5 w-3.5" viewBox="0 0 20 20">
-                                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"/>
-                                </svg>
-                            </div>
+                            <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
                         </div>
 
-                        {/* Preview button for desktop */}
                         <button
                             onClick={handlePrintClick}
-                            className="hidden sm:inline-flex text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750 transition-all items-center gap-1.5 shrink-0 cursor-pointer"
+                            className="hidden sm:inline-flex ds-btn-secondary py-1.5 px-2.5 text-xs gap-1.5 shrink-0"
                             title="Vista previa e impresión"
                         >
                             <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -311,15 +317,15 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                                 onClick={() => setIsEditMode(!isEditMode)}
                                 className={`text-xs font-bold px-2.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
                                     isEditMode
-                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750'
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                                        : 'ds-btn-secondary py-1.5 px-2.5'
                                 }`}
                             >
                                 {isEditMode ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                                 <span>{isEditMode ? 'Edición Activa' : 'Modo Edición'}</span>
                             </button>
                         ) : (
-                            <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
                                 Modo Lectura
                             </span>
                         )}
@@ -328,7 +334,7 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                             <button
                                 onClick={onSaveClick}
                                 disabled={saveStatus?.type === 'loading'}
-                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-all flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer"
+                                className="ds-btn-primary py-1.5 px-3 text-xs gap-1.5 shrink-0"
                             >
                                 <Save className="w-3.5 h-3.5" />
                                 <span>Guardar</span>
@@ -341,9 +347,8 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
             {/* Compact Warning/Status Badges */}
             {!effectiveIsReadOnly && programData && (
                 <div className="flex flex-col gap-1.5 mb-2">
-                    {/* Advertencia de Duplicación */}
                     {duplicatedParticipants.length > 0 && (
-                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-2xs">
+                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-sm">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                             <div className="leading-tight">
                                 <span className="font-bold">Duplicados: </span>
@@ -352,9 +357,8 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                         </div>
                     )}
 
-                    {/* Advertencia de Participantes Faltantes / Campos Vacíos */}
                     {currentWeekUnassigned.length > 0 ? (
-                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-2xs">
+                        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-sm">
                             <Info className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                             <div className="leading-tight truncate">
                                 <span className="font-bold">Faltan ({currentWeekUnassigned.length}): </span>
@@ -363,9 +367,9 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                         </div>
                     ) : (
                         duplicatedParticipants.length === 0 && (
-                            <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-2xs">
+                            <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 shadow-sm">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span className="font-semibold">¡Todo completo! Sin duplicados.</span>
+                                <span className="font-semibold">Todo completo y sin duplicados.</span>
                             </div>
                         )
                     )}
@@ -373,7 +377,7 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
             )}
 
             {saveStatus && (
-                <div className={`text-center font-semibold p-2.5 mb-2 rounded-lg text-xs ${saveStatus.type === 'error' ? 'bg-red-100 dark:bg-red-950/50 text-red-800 dark:text-red-200 border border-red-200' : saveStatus.type === 'success' ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200' : 'bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 border border-blue-200'}`}>
+                <div className={`text-center font-semibold p-2.5 mb-2 rounded-lg text-xs border ${saveStatus.type === 'error' ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' : saveStatus.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800' : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'}`}>
                     {saveStatus.message}
                 </div>
             )}
@@ -408,12 +412,11 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                     {!isReadOnly && (
                         <button 
                             onClick={() => setIsEditMode(!isEditMode)} 
-                            className="cursor-pointer"
-                            style={{ 
-                                backgroundColor: isEditMode ? '#10b981' : 'var(--input-bg)',
-                                color: isEditMode ? 'white' : 'var(--text-color)',
-                                border: `1px solid ${isEditMode ? '#059669' : 'var(--border-color)'}`
-                            }}
+                            className={`cursor-pointer border transition-colors ${
+                                isEditMode
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            }`}
                         >
                             {isEditMode ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                             <span>{isEditMode ? 'Editando' : 'Editar'}</span>
@@ -433,194 +436,161 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
             
             {/* Modal de Opciones de Impresión */}
             {showPrintModal && (
-                <div className="print-modal-overlay">
-                    <div className="print-modal">
-                        <div className="print-modal-header">
-                            <h3>Opciones de Vista Previa</h3>
-                            <button onClick={() => setShowPrintModal(false)} className="close-btn">&times;</button>
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                    <div className="ds-card w-full max-w-md overflow-hidden shadow-2xl">
+                        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/50">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">Opciones de Vista Previa</h3>
+                            <button
+                                onClick={() => setShowPrintModal(false)}
+                                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+                                aria-label="Cerrar"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
                         </div>
-                        <div className="print-modal-body">
-                            <div className="form-group">
-                                <label>Desde:</label>
-                                <select 
-                                    value={printStartWeek} 
-                                    onChange={e => {
-                                        const newStart = e.target.value;
-                                        setPrintStartWeek(newStart);
-                                        if (printEndWeek < newStart) setPrintEndWeek(newStart);
-                                    }}
-                                >
-                                    {programs.map((p, idx) => <option key={`print-opt-start-${p.week_id}-${idx}`} value={p.week_id}>{p.data?.titulo || p.week_id}</option>)}
-                                </select>
+
+                        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="ds-label">Desde</label>
+                                    <select
+                                        value={printStartWeek}
+                                        onChange={e => {
+                                            const newStart = e.target.value;
+                                            setPrintStartWeek(newStart);
+                                            if (printEndWeek < newStart) setPrintEndWeek(newStart);
+                                        }}
+                                        className="ds-select"
+                                    >
+                                        {programs.map((p, idx) => <option key={`print-opt-start-${p.week_id}-${idx}`} value={p.week_id}>{p.data?.titulo || p.week_id}</option>)}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="ds-label">Hasta</label>
+                                    <select
+                                        value={printEndWeek}
+                                        onChange={e => setPrintEndWeek(e.target.value)}
+                                        className="ds-select"
+                                    >
+                                        {programs.filter(p => p.week_id >= printStartWeek).map((p, idx) => <option key={`print-opt-end-${p.week_id}-${idx}`} value={p.week_id}>{p.data?.titulo || p.week_id}</option>)}
+                                    </select>
+                                </div>
                             </div>
-                            <div className="form-group">
-                                <label>Hasta:</label>
-                                <select 
-                                    value={printEndWeek} 
-                                    onChange={e => setPrintEndWeek(e.target.value)}
-                                >
-                                    {programs.filter(p => p.week_id >= printStartWeek).map((p, idx) => <option key={`print-opt-end-${p.week_id}-${idx}`} value={p.week_id}>{p.data?.titulo || p.week_id}</option>)}
-                                </select>
-                            </div>
-                            
+
                             {!effectiveIsReadOnly && (
-                                <div style={{ borderTop: '1px solid #eee', marginTop: '15px', paddingTop: '15px' }}>
-                                    <div style={{fontSize:'0.9rem', fontWeight:'bold', color:'#333', marginBottom:'10px'}}>Configuración de Visualización</div>
-                                    
-                                    <div style={{backgroundColor: '#eef2ff', padding: '12px', borderRadius: '8px', fontSize: '0.85rem', color: '#3730a3', marginBottom: '15px', border: '1px solid #c7d2fe'}}>
-                                        <i className="fas fa-info-circle mr-1"></i>
-                                        Editando opciones para la semana:<br/>
-                                        <strong style={{fontSize:'0.95rem', display:'block', marginTop:'4px'}}>{programData?.titulo || selectedWeek}</strong>
+                                <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3">
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                                        Configuración de Visualización
                                     </div>
- 
-                                    <div className="form-group">
-                                        <label>Marca de agua:</label>
-                                        <input 
-                                            type="text" 
-                                            value={programData?.watermark ?? 'PRELIMINAR'} 
-                                            onChange={e => handleDataChange(selectedWeek, 'watermark', e.target.value)} 
+
+                                    <div className="bg-blue-50 dark:bg-blue-950/40 p-3 rounded-lg border border-blue-200 dark:border-blue-800/70 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2">
+                                        <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                                        <div>
+                                            <span>Editando opciones para la semana:</span>
+                                            <strong className="block text-sm mt-0.5">{programData?.titulo || selectedWeek}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="ds-label">Marca de agua</label>
+                                        <input
+                                            type="text"
+                                            value={programData?.watermark ?? 'PRELIMINAR'}
+                                            onChange={e => handleDataChange(selectedWeek, 'watermark', e.target.value)}
+                                            className="ds-input"
                                         />
                                     </div>
-                                    <div className="form-group checkbox-group" style={{ marginBottom: '15px' }}>
-                                        <label>
-                                            <input 
-                                                type="checkbox" 
-                                                checked={programData?.isBlurred ?? false} 
-                                                onChange={e => handleDataChange(selectedWeek, 'isBlurred', e.target.checked)} 
-                                            />
+
+                                    <label className="flex items-center gap-2.5 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={programData?.isBlurred ?? false}
+                                            onChange={e => handleDataChange(selectedWeek, 'isBlurred', e.target.checked)}
+                                            className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
+                                        />
+                                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                                             Difuminar contenido (Privacidad)
-                                        </label>
-                                    </div>
-                                    <button 
-                                        onClick={onSaveClick} 
-                                        className="button-save"
-                                        style={{ width: '100%', fontSize: '0.9rem', padding: '10px' }}
+                                        </span>
+                                    </label>
+
+                                    <button
+                                        onClick={onSaveClick}
+                                        className="w-full ds-btn-primary justify-center py-2"
                                         disabled={saveStatus?.type === 'loading'}
                                     >
-                                        {saveStatus?.type === 'loading' ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-save mr-2"></i>} 
-                                        Guardar Configuración
+                                        {saveStatus?.type === 'loading' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                        <span>Guardar Configuración</span>
                                     </button>
-                                    {saveStatus && <div style={{marginTop:'8px', fontSize:'0.85rem', color: saveStatus.type === 'success' ? 'green' : 'red', textAlign:'center', fontWeight:'600'}}>{saveStatus.message}</div>}
+                                    {saveStatus && (
+                                        <div className={`text-xs text-center font-semibold ${saveStatus.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                                            {saveStatus.message}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
-                        <div className="print-modal-footer">
-                            <button onClick={() => setShowPrintModal(false)} className="cancel-btn">Cancelar</button>
-                            <button onClick={confirmPrint} className="confirm-btn">
-                                <i className="fas fa-print mr-2"></i> Generar
+
+                        <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex justify-end gap-2">
+                            <button onClick={() => setShowPrintModal(false)} className="ds-btn-secondary">Cancelar</button>
+                            <button onClick={confirmPrint} className="ds-btn-primary">
+                                <Printer className="w-4 h-4" />
+                                <span>Generar</span>
                             </button>
                         </div>
                     </div>
                 </div>
             )}
- 
+
             {/* Modal de Advertencia de Participantes Faltantes */}
             {showMissingAlertModal && (
-                <div style={{
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    zIndex: 2000,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '16px',
-                    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                    backdropFilter: 'blur(4px)'
-                }}>
-                    <div style={{
-                        backgroundColor: '#fff',
-                        borderRadius: '12px',
-                        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-                        maxWidth: '450px',
-                        width: '100%',
-                        overflow: 'hidden',
-                        animation: 'fadeIn 0.2s ease-out'
-                    }}>
-                        <div style={{ padding: '24px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#d97706', marginBottom: '16px' }}>
-                                <span style={{ padding: '8px', backgroundColor: '#fef3c7', borderRadius: '9999px', display: 'inline-flex' }}>
-                                    <svg style={{ width: '24px', height: '24px' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                    </svg>
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                    <div className="ds-card w-full max-w-md overflow-hidden shadow-2xl">
+                        <div className="p-5 sm:p-6">
+                            <div className="flex items-center gap-3 mb-3">
+                                <span className="p-2 bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 rounded-full inline-flex shrink-0">
+                                    <AlertTriangle className="w-5 h-5" />
                                 </span>
-                                <h3 style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#111827', margin: 0 }}>Hay observaciones</h3>
+                                <h3 className="text-base font-bold text-slate-900 dark:text-white m-0">Hay observaciones</h3>
                             </div>
-                            
-                            <p style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.5', marginBottom: '16px' }}>
-                                Por favor revisa lo siguiente para la semana <strong>{formatWeekLabel(programData?.titulo, selectedWeek)}</strong> antes de guardar:
+
+                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-3">
+                                Por favor revisa lo siguiente para la semana <strong className="text-slate-900 dark:text-white">{formatWeekLabel(programData?.titulo, selectedWeek)}</strong> antes de guardar:
                             </p>
-                            
-                            <div style={{
-                                maxHeight: '200px',
-                                overflowY: 'auto',
-                                marginBottom: '24px',
-                                backgroundColor: '#f9fafb',
-                                border: '1px solid #f3f4f6',
-                                borderRadius: '8px',
-                                padding: '12px',
-                                fontSize: '0.8rem',
-                                color: '#374151'
-                            }}>
+
+                            <div className="max-h-48 overflow-y-auto mb-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs text-slate-700 dark:text-slate-300">
                                 {unassignedList.length > 0 && (
                                     <>
-                                        <strong style={{display: 'block', marginBottom: '8px', color: '#d97706'}}>Falta asignar:</strong>
+                                        <strong className="block mb-1.5 text-amber-700 dark:text-amber-400">Falta asignar:</strong>
                                         {unassignedList.map((item, index) => (
-                                            <div key={index} style={{
-                                                padding: '6px 0',
-                                                borderBottom: index < unassignedList.length - 1 ? '1px solid #e5e7eb' : 'none',
-                                                display: 'flex',
-                                                alignItems: 'flex-start',
-                                                gap: '8px'
-                                            }}>
-                                                <span style={{ color: '#9ca3af', marginTop: '2px' }}>•</span>
-                                                <span style={{flex: 1}}>{item}</span>
+                                            <div key={index} className="py-1.5 border-b border-slate-200 dark:border-slate-700/70 last:border-b-0 flex items-start gap-2">
+                                                <span className="text-slate-400">-</span>
+                                                <span className="flex-1">{item}</span>
                                             </div>
                                         ))}
                                     </>
                                 )}
-                                
+
                                 {duplicatedParticipants.length > 0 && (
                                     <>
-                                        <strong style={{display: 'block', marginTop: unassignedList.length > 0 ? '16px' : '0', marginBottom: '8px', color: '#dc2626'}}>Participantes asignados varias veces:</strong>
+                                        <strong className={`block mb-1.5 text-red-600 dark:text-red-400 ${unassignedList.length > 0 ? 'mt-3' : ''}`}>Participantes asignados varias veces:</strong>
                                         {duplicatedParticipants.map((item, index) => (
-                                            <div key={index} style={{
-                                                padding: '6px 0',
-                                                borderBottom: index < duplicatedParticipants.length - 1 ? '1px solid #e5e7eb' : 'none',
-                                                display: 'flex',
-                                                alignItems: 'flex-start',
-                                                gap: '8px'
-                                            }}>
-                                                <span style={{ color: '#9ca3af', marginTop: '2px' }}>•</span>
-                                                <span style={{flex: 1}}>{item}</span>
+                                            <div key={index} className="py-1.5 border-b border-slate-200 dark:border-slate-700/70 last:border-b-0 flex items-start gap-2">
+                                                <span className="text-slate-400">-</span>
+                                                <span className="flex-1">{item}</span>
                                             </div>
                                         ))}
                                     </>
                                 )}
                             </div>
-                            
-                            <p style={{ fontSize: '0.8rem', color: '#6b7280', fontWeight: '500', marginBottom: '24px' }}>
+
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-4">
                                 ¿Deseas guardar el programa de todos modos o prefieres completarlo ahora?
                             </p>
-                            
-                            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+
+                            <div className="flex gap-2 justify-end flex-wrap">
                                 <button
                                     onClick={() => setShowMissingAlertModal(false)}
-                                    style={{
-                                        padding: '10px 16px',
-                                        fontSize: '0.9rem',
-                                        fontWeight: '600',
-                                        color: '#374151',
-                                        backgroundColor: '#f3f4f6',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        cursor: 'pointer',
-                                        transition: 'background-color 0.2s'
-                                    }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = '#e5e7eb'}
-                                    onMouseLeave={e => e.currentTarget.style.backgroundColor = '#f3f4f6'}
+                                    className="ds-btn-secondary"
                                 >
                                     Completar ahora
                                 </button>
@@ -629,18 +599,7 @@ const Programa: React.FC<ProgramaProps> = ({ isReadOnly = false, isActive = fals
                                         setShowMissingAlertModal(false);
                                         handleSave();
                                     }}
-                                    className="button-save"
-                                    style={{
-                                        padding: '10px 16px',
-                                        fontSize: '0.9rem',
-                                        fontWeight: '600',
-                                        color: '#fff',
-                                        backgroundColor: '#d97706',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        cursor: 'pointer',
-                                        boxShadow: '0 4px 6px -1px rgba(217, 119, 6, 0.4)'
-                                    }}
+                                    className="px-4 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm transition-colors cursor-pointer"
                                 >
                                     Guardar de todos modos
                                 </button>

@@ -17,6 +17,26 @@ export interface TursoRolGrupos {
     updated_at: string;
 }
 
+export interface ArchivoDocumento {
+    id: string;
+    congregation_id: string;
+    titulo: string;
+    categoria: string;
+    descripcion: string;
+    file_name: string;
+    mime_type: string;
+    file_size: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ArchivoContenido {
+    id: string;
+    file_name: string;
+    mime_type: string;
+    file_data: string;
+}
+
 const DIRECT_TURSO_URL = "https://congregacion-15-de-julio-15dejulio.aws-us-east-1.turso.io/v2/pipeline";
 const DIRECT_TURSO_TOKEN = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3ODA1NDQxNzYsImlkIjoiMDE5ZTkwYjMtOWMwMS03MDgzLTk3OWYtNDhiZjcxOGIwNzM0IiwicmlkIjoiZGM1MDhlYTYtNTc4OS00MGM1LWEzNDItMmQ5ZDVhY2Q4MjZhIn0.kp_b_-2WU82L3Ypa_fKJ01BO0bDyBFc8dXyJ4waTDfuyBUl_OnucnOO9Eh6gVwqxGws4llbp8BqkEHZJUQknCA";
 
@@ -277,3 +297,209 @@ export async function getRolGruposFromTurso(congregationId: string | number): Pr
     }
     return null;
 }
+
+async function ensureArchivosTableDirect(): Promise<void> {
+    await queryTursoDirect(`
+        CREATE TABLE IF NOT EXISTS archivos_importantes (
+            id TEXT PRIMARY KEY,
+            congregation_id TEXT,
+            titulo TEXT,
+            categoria TEXT,
+            descripcion TEXT,
+            file_name TEXT,
+            mime_type TEXT,
+            file_size INTEGER,
+            file_data TEXT,
+            created_at TEXT,
+            updated_at TEXT
+        )
+    `);
+}
+
+export async function getArchivosFromTurso(congregationId: string | number): Promise<ArchivoDocumento[]> {
+    try {
+        const response = await fetch(`/api/archivos/${congregationId}`);
+        if (response.ok) {
+            const data = await response.json();
+            if (Array.isArray(data)) return data as ArchivoDocumento[];
+        }
+    } catch {
+        // Fallback directo a Turso
+    }
+
+    try {
+        await ensureArchivosTableDirect();
+        const rows = await queryTursoDirect(
+            `SELECT id, congregation_id, titulo, categoria, descripcion, file_name, mime_type, file_size, created_at, updated_at
+             FROM archivos_importantes
+             WHERE congregation_id = ?
+             ORDER BY created_at DESC`,
+            [String(congregationId)]
+        );
+        if (Array.isArray(rows)) {
+            return rows.map((r: any) => ({
+                id: String(r.id),
+                congregation_id: String(r.congregation_id),
+                titulo: String(r.titulo || ""),
+                categoria: String(r.categoria || "Otro"),
+                descripcion: String(r.descripcion || ""),
+                file_name: String(r.file_name || "archivo"),
+                mime_type: String(r.mime_type || "application/octet-stream"),
+                file_size: Number(r.file_size || 0),
+                created_at: String(r.created_at || ""),
+                updated_at: String(r.updated_at || ""),
+            }));
+        }
+    } catch (err) {
+        console.warn("No se pudieron cargar archivos desde Turso:", err);
+    }
+    return [];
+}
+
+export async function getArchivoContentFromTurso(id: string): Promise<ArchivoContenido | null> {
+    try {
+        const response = await fetch(`/api/archivos/file/${encodeURIComponent(id)}`);
+        if (response.ok) {
+            const data = await response.json();
+            if (data && data.file_data) return data as ArchivoContenido;
+        }
+    } catch {
+        // Fallback directo a Turso
+    }
+
+    try {
+        const rows = await queryTursoDirect(
+            `SELECT id, file_name, mime_type, file_data FROM archivos_importantes WHERE id = ?`,
+            [String(id)]
+        );
+        if (Array.isArray(rows) && rows.length > 0) {
+            const r = rows[0];
+            return {
+                id: String(r.id),
+                file_name: String(r.file_name || "archivo"),
+                mime_type: String(r.mime_type || "application/octet-stream"),
+                file_data: String(r.file_data || ""),
+            };
+        }
+    } catch (err) {
+        console.warn("No se pudo obtener contenido del archivo:", err);
+    }
+    return null;
+}
+
+export async function saveArchivoToTurso(payload: {
+    id: string;
+    congregationId: string | number;
+    titulo: string;
+    categoria: string;
+    descripcion: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+    fileData: string;
+    createdAt?: string;
+    updatedAt?: string;
+}): Promise<boolean> {
+    const now = new Date().toISOString();
+    const createdAt = payload.createdAt || now;
+    const updatedAt = payload.updatedAt || now;
+
+    try {
+        const response = await fetch("/api/archivos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, createdAt, updatedAt }),
+        });
+        if (response.ok) {
+            const resJson = await response.json().catch(() => ({ success: true }));
+            return !!resJson.success;
+        }
+    } catch {
+        // Fallback directo a Turso
+    }
+
+    try {
+        await ensureArchivosTableDirect();
+        const directRes = await queryTursoDirect(
+            `INSERT OR REPLACE INTO archivos_importantes
+             (id, congregation_id, titulo, categoria, descripcion, file_name, mime_type, file_size, file_data, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                String(payload.id),
+                String(payload.congregationId),
+                String(payload.titulo),
+                String(payload.categoria || "Otro"),
+                String(payload.descripcion || ""),
+                String(payload.fileName),
+                String(payload.mimeType || "application/octet-stream"),
+                Number(payload.fileSize || 0),
+                String(payload.fileData),
+                createdAt,
+                updatedAt,
+            ]
+        );
+        return directRes !== null;
+    } catch (err) {
+        console.warn("No se pudo guardar archivo en Turso:", err);
+        return false;
+    }
+}
+
+export async function updateArchivoMetaInTurso(
+    id: string,
+    titulo: string,
+    categoria: string,
+    descripcion: string
+): Promise<boolean> {
+    const updatedAt = new Date().toISOString();
+    try {
+        const response = await fetch(`/api/archivos/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ titulo, categoria, descripcion }),
+        });
+        if (response.ok) {
+            const resJson = await response.json().catch(() => ({ success: true }));
+            return !!resJson.success;
+        }
+    } catch {
+        // Fallback directo
+    }
+
+    try {
+        const directRes = await queryTursoDirect(
+            `UPDATE archivos_importantes SET titulo = ?, categoria = ?, descripcion = ?, updated_at = ? WHERE id = ?`,
+            [String(titulo), String(categoria || "Otro"), String(descripcion || ""), updatedAt, String(id)]
+        );
+        return directRes !== null;
+    } catch (err) {
+        console.warn("No se pudo actualizar metadata del archivo:", err);
+        return false;
+    }
+}
+
+export async function deleteArchivoFromTurso(id: string): Promise<boolean> {
+    try {
+        const response = await fetch(`/api/archivos/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+        });
+        if (response.ok) {
+            const resJson = await response.json().catch(() => ({ success: true }));
+            return !!resJson.success;
+        }
+    } catch {
+        // Fallback directo
+    }
+
+    try {
+        const directRes = await queryTursoDirect(
+            `DELETE FROM archivos_importantes WHERE id = ?`,
+            [String(id)]
+        );
+        return directRes !== null;
+    } catch (err) {
+        console.warn("No se pudo eliminar archivo en Turso:", err);
+        return false;
+    }
+}
+

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { fetchAllMinistryReports } from '../lib/supabasePagination';
 import { cleanNotes, isReportAuxiliar, calculateDefaultServiceYear } from './congregation/utils';
+import { convertToYm } from './congregation/s21CardGenerator';
 import { 
   Users, 
   Calendar, 
@@ -18,7 +19,9 @@ import {
   Share2, 
   Sliders, 
   Download,
-  Info
+  Info,
+  X,
+  ArrowLeftRight
 } from 'lucide-react';
 
 interface SharedPublisherReportProps {
@@ -352,8 +355,8 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 text-slate-600 gap-3">
-                <div className="w-10 h-10 border-4 border-slate-200 border-t-indigo-600 rounded-full animate-spin"></div>
+            <div className="flex flex-col items-center justify-center min-h-screen bg-[#d3deec] dark:bg-slate-950 text-slate-700 dark:text-slate-300 gap-3">
+                <div className="w-10 h-10 border-4 border-slate-300 dark:border-slate-800 border-t-blue-600 rounded-full animate-spin"></div>
                 <span className="text-sm font-semibold">Cargando reporte compartido...</span>
             </div>
         );
@@ -361,13 +364,13 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
 
     if (errorMsg) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 text-slate-800 p-6 text-center">
-                <AlertCircle className="w-16 h-16 text-rose-500 mb-4 animate-bounce" />
+            <div className="flex flex-col items-center justify-center min-h-screen bg-[#d3deec] dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-6 text-center">
+                <AlertCircle className="w-14 h-14 text-rose-500 mb-4" />
                 <h3 className="text-lg font-bold">Error de Acceso</h3>
-                <p className="text-slate-500 max-w-md mt-2 mb-6">{errorMsg}</p>
+                <p className="text-slate-600 dark:text-slate-400 max-w-md mt-2 mb-6 text-sm">{errorMsg}</p>
                 <button 
                     onClick={handleExitShared}
-                    className="bg-slate-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow hover:bg-slate-900 transition-all"
+                    className="ds-btn-primary px-5 py-2.5"
                 >
                     Volver al Inicio
                 </button>
@@ -376,18 +379,18 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
     }
 
     return (
-        <div className="min-h-screen bg-slate-50/50 text-slate-800 pb-12 font-sans" id="shared_report_box">
+        <div className="min-h-screen bg-[#d3deec] dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-12" id="shared_report_box">
             {/* STICKY ACCENT TOP NAV */}
-            <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3.5 flex items-center justify-between shadow-sm">
+            <header className="sticky top-0 z-30 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-300 dark:border-slate-800 px-4 py-3.5 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-3">
-                    <div className="bg-indigo-600 p-2 rounded-xl text-white shadow-md shadow-indigo-150">
+                    <div className="bg-blue-600 p-2 rounded-xl text-white shadow-sm">
                         <Users className="w-5 h-5" />
                     </div>
                     <div>
-                        <h1 className="text-md sm:text-lg font-black text-slate-800 tracking-tight flex items-center gap-1.5 leading-tight">
+                        <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 leading-tight m-0">
                             {congregation?.name}
                         </h1>
-                        <p className="text-[10px] sm:text-xs text-indigo-600 font-bold uppercase tracking-wider">
+                        <p className="text-[10px] sm:text-xs text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider m-0">
                             Reporte Compartido de Precursores
                         </p>
                     </div>
@@ -395,43 +398,43 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
             </header>
 
             {/* MAIN CONTAINER */}
-            <div className="max-w-6xl mx-auto px-4 mt-6">
+            <div className="max-w-6xl mx-auto px-3 sm:px-4 mt-6">
                 {/* PIONEER HOURS GAP REPORT PANEL */}
-                <div className="bg-white p-5 sm:p-8 rounded-3xl border border-slate-200/90 shadow-md space-y-6">
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-b border-slate-100 pb-5 gap-4">
+                <div className="ds-card p-5 sm:p-7 space-y-5">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 gap-4">
                         <div>
-                            <h3 className="text-xl font-black text-slate-800 tracking-tight">Corte de Horas de los Precursores</h3>
-                            <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">Ordenado por urgencia de horas requeridas</p>
+                            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight m-0">Corte de Horas de los Precursores</h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5 mb-0">Ordenado por urgencia de horas requeridas</p>
                         </div>
                         
                         {/* MINI FILTER CONTROLS */}
                         <div className="flex flex-wrap items-center gap-2">
                             <button 
                                 onClick={() => setFilterType('todos')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
                                     filterType === 'todos' 
-                                    ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' 
-                                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                    ? 'bg-blue-600 border-blue-600 text-white shadow-sm' 
+                                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                                 }`}
                             >
                                 Todos
                             </button>
                             <button 
                                 onClick={() => setFilterType('precursor regular')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
                                     filterType === 'precursor regular' 
-                                    ? 'bg-indigo-650 border-indigo-650 bg-indigo-600 text-white shadow-sm' 
-                                    : 'bg-indigo-50/50 border-indigo-150 text-indigo-700 hover:bg-indigo-50'
+                                    ? 'bg-blue-600 border-blue-600 text-white shadow-sm' 
+                                    : 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100/70 dark:hover:bg-blue-900/40'
                                 }`}
                             >
                                 Precursor Reg.
                             </button>
                             <button 
                                 onClick={() => setFilterType('precursor especial')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
                                     filterType === 'precursor especial' 
-                                    ? 'bg-indigo-650 border-indigo-650 bg-indigo-600 text-white shadow-sm' 
-                                    : 'bg-purple-50/50 border-purple-150 text-purple-700 hover:bg-purple-50'
+                                    ? 'bg-slate-900 dark:bg-blue-600 border-slate-900 dark:border-blue-600 text-white shadow-sm' 
+                                    : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                                 }`}
                             >
                                 Precursor Esp.
@@ -441,30 +444,43 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
 
                     {/* SEARCH FIELD */}
                     <div className="relative w-full max-w-md">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5 pointer-events-none" />
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4 pointer-events-none" />
                         <input 
                             type="text"
                             placeholder="Buscar precursor..."
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
-                            className="w-full pl-11 pr-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none transition-all text-sm font-semibold placeholder-slate-400"
+                            className="ds-input pl-10"
                         />
                     </div>
 
-                    {/* TABLA ESTILO LIMPIO Y SUAVE */}
-                    <div className="w-full overflow-x-auto bg-white border border-slate-200 rounded-lg shadow-sm mt-4">
-                        <table className="w-full min-w-[700px] border-collapse text-xs sm:text-sm">
+                    {/* TABLA CON COLUMNAS FIJAS Y ESTILO EDITORIAL AZUL PIZARRA */}
+                    <div className="mt-4 space-y-1.5 min-w-0">
+                        <div className="flex items-center justify-between px-3 py-1.5 bg-slate-200/80 dark:bg-slate-800/70 rounded-lg border border-slate-300 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 sm:hidden">
+                            <span>Desliza la tabla para ver todas las columnas</span>
+                            <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        </div>
+                        <div className="ds-table-wrap">
+                            <table className="ds-table-fixed min-w-[600px] md:min-w-[700px]">
+                            <colgroup>
+                                <col className="w-[28%]" />
+                                <col className="w-[12%]" />
+                                <col className="w-[15%]" />
+                                <col className="w-[15%]" />
+                                <col className="w-[15%]" />
+                                <col className="w-[15%]" />
+                            </colgroup>
                             <thead>
-                                <tr className="bg-slate-50 border-b border-slate-200">
-                                    <th className="p-4 text-left font-bold text-slate-500 uppercase text-[10px] sm:text-[11px] tracking-wider w-[25%]">NOMBRE</th>
-                                    <th className="p-4 text-center font-bold text-slate-500 uppercase text-[10px] sm:text-[11px] tracking-wider w-[15%]">ROL</th>
-                                    <th className="p-4 text-right font-bold text-slate-500 uppercase text-[10px] sm:text-[11px] tracking-wider w-[15%]">HRS. HECHAS</th>
-                                    <th className="p-4 text-right font-bold text-slate-500 uppercase text-[10px] sm:text-[11px] tracking-wider w-[15%]">HRS. FALTA</th>
-                                    <th className="p-4 text-center font-bold text-slate-500 uppercase text-[10px] sm:text-[11px] tracking-wider w-[15%]">ESTADO</th>
-                                    <th className="p-4 text-center font-bold text-slate-500 uppercase text-[10px] sm:text-[11px] tracking-wider w-[15%]">ACCIÓN</th>
+                                <tr>
+                                    <th className="ds-th text-left">Nombre</th>
+                                    <th className="ds-th text-center">Rol</th>
+                                    <th className="ds-th text-right">Hrs. Hechas</th>
+                                    <th className="ds-th text-right">Hrs. Falta</th>
+                                    <th className="ds-th text-center">Estado</th>
+                                    <th className="ds-th text-center">Acción</th>
                                 </tr>
                             </thead>
-                            <tbody className="bg-white">
+                            <tbody>
                                 {pioneersData.map((row, idx) => {
                                     const stats = row.stats;
                                     if (!stats) return null;
@@ -472,39 +488,39 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
                                     const missingHrs = isLate ? Math.abs(stats.diff).toFixed(1) : '0.0';
                                     
                                     return (
-                                        <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                                            <td className="p-4 align-middle font-bold text-slate-800 text-[11px] sm:text-xs border-b border-slate-200">
+                                        <tr key={idx} className={`transition-colors ${idx % 2 === 1 ? 'bg-slate-100/90 dark:bg-slate-800/25 hover:bg-blue-100/60 dark:hover:bg-slate-800/50' : 'bg-white dark:bg-transparent hover:bg-blue-100/60 dark:hover:bg-slate-800/50'}`}>
+                                            <td className="ds-td font-bold text-slate-800 dark:text-slate-100 text-xs truncate" title={row.publisher.nombre_completo || row.publisher.nombre}>
                                                 {row.publisher.nombre_completo || row.publisher.nombre}
                                             </td>
-                                            <td className="p-4 align-middle text-center border-b border-slate-200">
-                                                <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${row.role.toLowerCase().includes('especial') ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}`}>
+                                            <td className="ds-td text-center">
+                                                <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${row.role.toLowerCase().includes('especial') ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700' : 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'}`}>
                                                     {row.role.toLowerCase().includes('especial') ? 'Esp.' : 'Reg.'}
                                                 </span>
                                             </td>
-                                            <td className="p-4 align-middle text-right font-mono font-bold text-slate-800 border-b border-slate-200">
+                                            <td className="ds-td text-right font-mono tabular-nums font-bold text-slate-800 dark:text-slate-100">
                                                 {stats.actual.toFixed(1)}
                                             </td>
-                                            <td className={`p-4 align-middle text-right font-mono font-bold border-b border-slate-200 ${stats.isExempt ? 'text-teal-600' : isLate ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                            <td className={`ds-td text-right font-mono tabular-nums font-bold ${stats.isExempt ? 'text-teal-600 dark:text-teal-400' : isLate ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                                                 {stats.isExempt ? 'Exim.' : isLate ? missingHrs : '0.0'}
                                             </td>
-                                            <td className="p-4 align-middle text-center border-b border-slate-200">
+                                            <td className="ds-td text-center">
                                                 {stats.isExempt ? (
-                                                    <span className="inline-flex items-center bg-teal-50 text-teal-700 px-2 py-1 rounded text-[10px] font-bold border border-teal-200">Eximido</span>
+                                                    <span className="inline-flex items-center bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded text-[10px] font-bold border border-teal-200 dark:border-teal-800">Eximido</span>
                                                 ) : isLate ? (
-                                                    <span className="inline-flex items-center bg-rose-50 text-rose-700 px-2 py-1 rounded text-[10px] font-bold border border-rose-200">Falta</span>
+                                                    <span className="inline-flex items-center bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 px-2 py-0.5 rounded text-[10px] font-bold border border-rose-200 dark:border-rose-800">Falta</span>
                                                 ) : (
-                                                    <span className="inline-flex items-center bg-emerald-50 text-emerald-700 px-2 py-1 rounded text-[10px] font-bold border border-emerald-200">Al día</span>
+                                                    <span className="inline-flex items-center bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-200 dark:border-emerald-800">Al día</span>
                                                 )}
                                             </td>
-                                            <td className="p-4 align-middle text-center border-b border-slate-200">
+                                            <td className="ds-td text-center">
                                                 <button
                                                     onClick={() => {
                                                         setSelectedPublisher(row.publisher.nombre);
                                                         setIsCardModalOpen(true);
                                                     }}
-                                                    className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-indigo-600 hover:text-white hover:bg-indigo-600 border border-indigo-200 hover:border-indigo-600 rounded font-bold text-[10px] sm:text-[11px] transition-colors w-full sm:w-auto"
+                                                    className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-blue-600 dark:text-blue-400 hover:text-white hover:bg-blue-600 border border-blue-200 dark:border-blue-800 hover:border-blue-600 rounded-md font-bold text-[11px] transition-colors w-full sm:w-auto cursor-pointer whitespace-nowrap"
                                                 >
-                                                    <FileText className="w-3 h-3" /> PDF
+                                                    <FileText className="w-3 h-3" /> Tarjeta
                                                 </button>
                                             </td>
                                         </tr>
@@ -513,9 +529,9 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
                                 
                                 {pioneersData.length === 0 && (
                                     <tr>
-                                        <td colSpan={6} className="p-8 text-center text-slate-400">
+                                        <td colSpan={6} className="p-8 text-center text-slate-400 dark:text-slate-500">
                                             <div className="flex flex-col gap-2 items-center">
-                                                <AlertCircle className="w-8 h-8 text-slate-300" />
+                                                <AlertCircle className="w-8 h-8 text-slate-300 dark:text-slate-600" />
                                                 <span className="font-semibold text-sm">No se encontraron precursores con los criterios especificados.</span>
                                             </div>
                                         </td>
@@ -523,6 +539,7 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
                                 )}
                             </tbody>
                         </table>
+                        </div>
                     </div>
 
                 </div>
@@ -530,45 +547,46 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
 
             {/* FULLY RESPONSIVE S-21 CARD MODAL DIALOG - ZERO SIDE SCROLLING */}
             {isCardModalOpen && selectedPublisher && currentPublisherDetails && (
-                <div className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-sm overflow-y-auto">
-                    <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-scale-up">
+                <div className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm overflow-y-auto">
+                    <div className="ds-modal-card w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
                         
                         {/* Modal Header */}
-                        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/50">
+                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-900 dark:bg-slate-950 text-white">
                             <div className="flex items-center gap-2.5">
-                                <div className="bg-indigo-100 p-2 rounded-xl text-indigo-700 shrink-0">
-                                    <FileText className="w-5 h-5" />
+                                <div className="bg-blue-500/20 border border-blue-400/30 p-2 rounded-lg text-blue-300 shrink-0">
+                                    <FileText className="w-4 h-4" />
                                 </div>
                                 <div className="text-left">
-                                    <h3 className="font-extrabold text-slate-800 text-sm sm:text-base leading-tight">Ficha Registro S-21</h3>
+                                    <h3 className="font-extrabold text-white text-sm sm:text-base leading-tight m-0">Ficha Registro S-21</h3>
                                 </div>
                             </div>
                             <button
                                 onClick={() => setIsCardModalOpen(false)}
-                                className="bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 font-extrabold px-3 py-1.5 rounded-xl text-xs transition-all active:scale-95"
+                                className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                             >
-                                Cerrar [✕]
+                                <X className="w-3.5 h-3.5" />
+                                <span>Cerrar</span>
                             </button>
                         </div>
                         
                         {/* Modal Scrollable Body */}
-                        <div className="p-4 sm:p-6 overflow-y-auto flex-grow space-y-6">
+                        <div className="p-4 sm:p-6 overflow-y-auto flex-grow space-y-5 bg-white dark:bg-slate-900">
                             
                             {/* Selector controls in Modal */}
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/60">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                                  <div className="flex flex-col gap-0.5 text-left">
-                                      <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Hermano Seleccionado</span>
-                                      <span className="font-extrabold text-slate-800 text-sm sm:text-base">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-400 font-bold uppercase tracking-wider">Hermano Seleccionado</span>
+                                      <span className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
                                           {currentPublisherDetails.nombre_completo || currentPublisherDetails.nombre}
                                       </span>
                                  </div>
                                  
                                  <div className="flex items-center gap-2">
-                                      <label className="text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">Año de Servicio:</label>
+                                      <label className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Año de Servicio:</label>
                                       <select 
                                           value={selectedServiceYear}
                                           onChange={e => setSelectedServiceYear(Number(e.target.value))}
-                                          className="bg-white border border-slate-250 hover:border-slate-350 px-3 py-1.5 rounded-xl outline-none font-extrabold text-xs transition-all focus:border-indigo-500"
+                                          className="ds-select font-bold text-xs py-1.5"
                                       >
                                           {serviceYears.map((y, idx) => (
                                               <option key={idx} value={y}>
@@ -652,7 +670,14 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
                                                          ? `${selectedServiceYear - 1}-${m.key}` 
                                                          : `${selectedServiceYear}-${m.key}`;
 
-                                                     const r = serviceYearReports.find(report => {
+                                                     const isRegularPioneer = Boolean(
+                                                        currentPublisherRole?.toLowerCase().includes("precursor regular") || 
+                                                        (currentPublisherDetails?.inicio_precursor_mes && !currentPublisherRole?.toLowerCase().includes("especial") && !currentPublisherRole?.toLowerCase().includes("misionero"))
+                                                    );
+                                                    const startPioneerYm = currentPublisherDetails?.inicio_precursor_mes ? convertToYm(currentPublisherDetails.inicio_precursor_mes) : "";
+                                                    const isStartRegularPioneerMonth = isRegularPioneer && Boolean(startPioneerYm && targetMonthString === startPioneerYm);
+
+                                                    const r = serviceYearReports.find(report => {
                                                          const matchesMonth = report.mes?.trim() === targetMonthString;
                                                          const matchesName = report.publicador_nombre 
                                                              ? report.publicador_nombre.trim().toLowerCase() === selectedPublisher.trim().toLowerCase()
@@ -734,10 +759,10 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
                         </div>
                         
                         {/* Modal Footer */}
-                        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex justify-end">
+                        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 flex justify-end">
                             <button
                                 onClick={() => setIsCardModalOpen(false)}
-                                className="bg-indigo-655 hover:bg-indigo-755 bg-indigo-600 text-white font-extrabold px-6 py-2.5 rounded-xl text-sm transition-all shadow hover:shadow-indigo-150 active:scale-95"
+                                className="ds-btn-primary px-6 py-2"
                             >
                                 Entendido
                             </button>
@@ -747,7 +772,7 @@ const SharedPublisherReport: React.FC<SharedPublisherReportProps> = ({ congregat
             )}
             
             {/* FOOTER */}
-            <footer className="mt-12 text-center text-slate-400 text-[11px] max-w-md mx-auto px-6 border-t border-slate-200/60 pt-6">
+            <footer className="mt-12 text-center text-slate-400 dark:text-slate-500 text-[11px] max-w-md mx-auto px-6 border-t border-slate-200 dark:border-slate-800 pt-6">
                 <p className="font-semibold">{congregation?.name} - Sistema VMT</p>
                 <p className="mt-0.5">Publicación de horas y tarjetas analíticas optimizada de forma segura.</p>
             </footer>

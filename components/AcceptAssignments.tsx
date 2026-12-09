@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { getFridayFromWeekId, getStartOfWeek } from '../lib/utils';
+import { Check, X, MapPin, Calendar, RefreshCw, CheckCircle2 } from 'lucide-react';
 
 type AssignmentStatus = 'pending' | 'accepted' | 'rejected';
 
@@ -177,305 +178,129 @@ const AcceptAssignments: React.FC<{ participant: string }> = ({ participant }) =
     };
     
     return (
-        <div className="accept-assignments-container">
-            <style>{`
-                .accept-assignments-container {
-                    max-width: 1200px;
-                    margin: 0 auto;
-                    padding: 20px;
-                    padding-bottom: 100px; /* Space for fixed footer */
-                }
-                .accept-header {
-                    text-align: center;
-                    margin-bottom: 30px;
-                }
-                .accept-header h1 {
-                    font-size: 1.2rem;
-                    color: var(--text-color-light);
-                    margin: 0;
-                    text-transform: uppercase;
-                    letter-spacing: 1px;
-                    font-weight: 700;
-                }
-                .accept-header h2 {
-                    font-size: 2.2rem;
-                    color: var(--primary-color);
-                    margin: 5px 0 0;
-                    font-weight: 900;
-                }
-                
-                /* Horizontal Scroll Slider Styles */
-                .assignments-list {
-                    display: flex;
-                    gap: 20px;
-                    overflow-x: auto;
-                    padding: 10px 5px 25px 5px;
-                    scroll-snap-type: x mandatory;
-                    -webkit-overflow-scrolling: touch;
-                    scrollbar-width: thin;
-                }
-                
-                .assignments-list::-webkit-scrollbar {
-                    height: 8px;
-                }
-                .assignments-list::-webkit-scrollbar-track {
-                    background: var(--bg-color);
-                    border-radius: 4px;
-                }
-                .assignments-list::-webkit-scrollbar-thumb {
-                    background: var(--border-color);
-                    border-radius: 4px;
-                }
-                .assignments-list::-webkit-scrollbar-thumb:hover {
-                    background: var(--text-color-light);
-                }
-
-                .assignment-card-public {
-                    flex: 0 0 320px; /* Fixed width for desktop */
-                    scroll-snap-align: center;
-                    background-color: var(--card-bg-color);
-                    border-radius: 16px;
-                    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
-                    border: 1px solid var(--border-color);
-                    overflow: hidden;
-                    display: flex;
-                    flex-direction: column;
-                    transition: transform 0.2s, box-shadow 0.2s;
-                }
-                
-                .assignment-card-public:hover {
-                    transform: translateY(-5px);
-                    box-shadow: 0 15px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1);
-                    border-color: var(--primary-color);
-                }
-
-                /* Mobile Adjustment */
-                @media (max-width: 640px) {
-                    .assignment-card-public {
-                        flex: 0 0 85%; /* Hint at next card */
-                        min-width: 280px;
-                    }
-                }
-
-                .assignment-card-public__header {
-                    padding: 15px 20px;
-                    background-color: var(--bg-color);
-                    border-bottom: 1px solid var(--border-color);
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                }
-                .assignment-card-public__date {
-                    font-weight: 800;
-                    color: var(--text-color);
-                    font-size: 0.9rem;
-                    text-transform: uppercase;
-                }
-                .assignment-card-public__status {
-                    font-size: 0.7rem;
-                    padding: 4px 8px;
-                    border-radius: 6px;
-                    font-weight: 800;
-                    text-transform: uppercase;
-                    letter-spacing: 0.5px;
-                }
-                /* Use opacity or variables for adaptable colors */
-                .status-badge--pending { 
-                    background-color: var(--light-gray); 
-                    color: var(--text-color-light); 
-                }
-                .status-badge--accepted { 
-                    background-color: rgba(34, 197, 94, 0.15); 
-                    color: var(--positive-color); 
-                }
-                .status-badge--rejected { 
-                    background-color: rgba(239, 68, 68, 0.15); 
-                    color: var(--destructive-color); 
-                }
-
-                .assignment-card-public__body {
-                    padding: 20px;
-                    flex: 1;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: center;
-                }
-                .assignment-card-public__role {
-                    font-size: 1.3rem;
-                    font-weight: 800;
-                    color: var(--text-color);
-                    margin-bottom: 10px;
-                    line-height: 1.2;
-                }
-                .assignment-card-public__details {
-                    color: var(--text-color); /* Ensure visible text */
-                    font-size: 0.95rem;
-                    background-color: var(--bg-color);
-                    padding: 8px 12px;
-                    border-radius: 8px;
-                    display: inline-block;
-                    align-self: flex-start;
-                    border: 1px solid var(--primary-color); /* Add visible border as requested */
-                    opacity: 0.9;
-                }
-
-                .assignment-card-public__actions {
-                    padding: 15px 20px;
-                    border-top: 1px solid var(--border-color);
-                    display: flex;
-                    gap: 10px;
-                    background-color: var(--card-bg-color);
-                }
-                .action-btn {
-                    flex: 1;
-                    padding: 10px;
-                    border-radius: 8px;
-                    font-weight: 700;
-                    cursor: pointer;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 8px;
-                    transition: all 0.2s;
-                    font-size: 0.9rem;
-                    border: 1px solid transparent;
-                }
-                
-                .accept-btn {
-                    background-color: rgba(34, 197, 94, 0.1);
-                    color: var(--positive-color);
-                    border: 1px solid transparent;
-                }
-                .accept-btn:hover { 
-                    background-color: rgba(34, 197, 94, 0.2); 
-                }
-                .accept-btn.selected { 
-                    background-color: var(--positive-color);
-                    color: white; 
-                    box-shadow: 0 4px 6px -1px rgba(22, 101, 52, 0.3);
-                }
-
-                .reject-btn {
-                    background-color: rgba(239, 68, 68, 0.1);
-                    color: var(--destructive-color);
-                    border: 1px solid transparent;
-                }
-                .reject-btn:hover { 
-                    background-color: rgba(239, 68, 68, 0.2);
-                }
-                .reject-btn.selected { 
-                    background-color: var(--destructive-color); 
-                    color: white; 
-                    box-shadow: 0 4px 6px -1px rgba(185, 28, 28, 0.3);
-                }
-
-                .accept-footer {
-                    position: fixed;
-                    bottom: 0;
-                    left: 0;
-                    right: 0;
-                    background-color: var(--card-bg-color);
-                    padding: 15px 20px;
-                    box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
-                    display: flex;
-                    justify-content: flex-end;
-                    align-items: center;
-                    gap: 20px;
-                    z-index: 45;
-                    border-top: 1px solid var(--border-color);
-                }
-                .save-status-message { font-weight: 600; font-size: 0.9rem; }
-                .save-status-message.type--success { color: var(--positive-color); }
-                .save-status-message.type--error { color: var(--destructive-color); }
-                
-                .save-all-btn {
-                    background-color: var(--primary-color);
-                    color: white;
-                    padding: 12px 30px;
-                    border-radius: 30px;
-                    font-weight: 700;
-                    border: none;
-                    cursor: pointer;
-                    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
-                    transition: all 0.2s;
-                    font-size: 1rem;
-                }
-                .save-all-btn:hover { 
-                    background-color: var(--primary-color-hover);
-                    transform: translateY(-2px);
-                    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
-                }
-                .save-all-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
-                
-                .no-assignments-message {
-                    text-align: center;
-                    padding: 40px;
-                    background-color: var(--bg-color);
-                    border-radius: 16px;
-                    color: var(--text-color-light);
-                    font-size: 1.1rem;
-                    border: 2px dashed var(--border-color);
-                }
-            `}</style>
-
-            <header className="accept-header">
-                <h1>Asignaciones para</h1>
-                <h2>{participant}</h2>
+        <div className="max-w-5xl mx-auto px-4 py-6 sm:py-10 pb-28 space-y-6">
+            <header className="text-center space-y-1.5">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 m-0">
+                    Confirmación de asignaciones
+                </p>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight m-0">
+                    {participant}
+                </h1>
             </header>
             
-            {loading && <div style={{textAlign:'center', padding:'40px', color:'var(--text-color-light)'}}>Cargando asignaciones...</div>}
+            {loading && (
+                <div className="text-center py-12 text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2">
+                    <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
+                    <span className="text-sm font-medium">Cargando asignaciones...</span>
+                </div>
+            )}
 
             {!loading && assignments.length === 0 && (
-                <p className="no-assignments-message">No tienes asignaciones futuras pendientes.</p>
+                <div className="ds-card p-10 text-center text-slate-500 dark:text-slate-400 text-sm font-medium">
+                    No tienes asignaciones futuras pendientes.
+                </div>
             )}
             
             {!loading && assignments.length > 0 && (
-                <div className="assignments-list">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {assignments.map(assign => {
                         const userResponse = statuses[assign.id];
                         const finalStatus = userResponse || assign.currentStatus;
                         
+                        const statusLabel = finalStatus === 'accepted' ? 'Aceptada' : finalStatus === 'rejected' ? 'Rechazada' : 'Pendiente';
+                        const statusColor = finalStatus === 'accepted'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : finalStatus === 'rejected'
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-slate-500 dark:text-slate-400';
+
                         return (
-                            <div key={assign.id} className={`assignment-card-public`}>
-                                <div className="assignment-card-public__header">
-                                    <div className="assignment-card-public__date">{assign.date}</div>
-                                    <div className={`assignment-card-public__status status-badge--${finalStatus}`}>
-                                        {finalStatus === 'accepted' ? 'Aceptada' : (finalStatus === 'rejected' ? 'Rechazada' : 'Pendiente')}
+                            <div key={assign.id} className="ds-card flex flex-col justify-between overflow-hidden">
+                                <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 capitalize tabular-nums">
+                                        <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                        {assign.date}
+                                    </span>
+                                    <span className={`text-xs font-bold ${statusColor}`}>
+                                        {statusLabel}
+                                    </span>
+                                </div>
+
+                                <div className="p-4 flex-1 space-y-2.5">
+                                    <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug m-0">
+                                        {assign.role}
+                                    </h3>
+                                    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
+                                        <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                        <span>{assign.room}</span>
+                                        {assign.subRole && (
+                                            <>
+                                                <span aria-hidden="true">·</span>
+                                                <span>{assign.subRole === 'E' ? 'Encargado' : 'Ayudante'}</span>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
-                                <div className="assignment-card-public__body">
-                                    <div className="assignment-card-public__role">{assign.role}</div>
-                                    <div className="assignment-card-public__details">
-                                        <i className="fas fa-map-marker-alt mr-1"></i> {assign.room}
-                                        {assign.subRole && ` • ${assign.subRole === 'E' ? 'Encargado' : 'Ayudante'}`}
-                                    </div>
-                                </div>
-                                <div className="assignment-card-public__actions">
+
+                                <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex gap-2">
                                     <button 
+                                        type="button"
                                         onClick={() => handleStatusChange(assign.id, 'accepted')} 
-                                        className={`action-btn accept-btn ${userResponse === 'accepted' ? 'selected' : ''}`}
+                                        className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                                            userResponse === 'accepted'
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
+                                        }`}
                                     >
-                                        <i className="fas fa-check"></i> Aceptar
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Aceptar</span>
                                     </button>
                                     <button 
+                                        type="button"
                                         onClick={() => handleStatusChange(assign.id, 'rejected')}
-                                        className={`action-btn reject-btn ${userResponse === 'rejected' ? 'selected' : ''}`}
+                                        className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                                            userResponse === 'rejected'
+                                                ? 'bg-rose-600 text-white shadow-sm'
+                                                : 'bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60'
+                                        }`}
                                     >
-                                        <i className="fas fa-times"></i> Rechazar
+                                        <X className="w-3.5 h-3.5" />
+                                        <span>Rechazar</span>
                                     </button>
                                 </div>
                             </div>
-                        )
+                        );
                     })}
                 </div>
             )}
             
             {Object.keys(statuses).length > 0 && (
-                <footer className="accept-footer">
-                    {saveStatus && <div className={`save-status-message type--${saveStatus.type}`}>{saveStatus.message}</div>}
-                    <button onClick={handleSaveChanges} className="save-all-btn" disabled={saveStatus?.type === 'loading'}>
-                        {saveStatus?.type === 'loading' ? <><i className="fas fa-spinner fa-spin mr-2"></i> Guardando...</> : 'Guardar Respuestas'}
-                    </button>
+                <footer className="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-3 z-40 shadow-lg">
+                    <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-end gap-3">
+                        {saveStatus && (
+                            <div className={`text-xs sm:text-sm font-semibold flex items-center gap-1.5 ${
+                                saveStatus.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : saveStatus.type === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'
+                            }`}>
+                                {saveStatus.type === 'success' && <CheckCircle2 className="w-4 h-4" />}
+                                <span>{saveStatus.message}</span>
+                            </div>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleSaveChanges}
+                            className="ds-btn-primary px-6 py-2.5"
+                            disabled={saveStatus?.type === 'loading'}
+                        >
+                            {saveStatus?.type === 'loading' ? (
+                                <>
+                                    <RefreshCw className="w-4 h-4 animate-spin" />
+                                    <span>Guardando...</span>
+                                </>
+                            ) : (
+                                <span>Guardar respuestas ({Object.keys(statuses).length})</span>
+                            )}
+                        </button>
+                    </div>
                 </footer>
             )}
         </div>

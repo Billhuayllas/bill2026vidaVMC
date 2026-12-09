@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { CheckCircle2, XCircle, HelpCircle, Search, FileText, Share2, CalendarCheck, Loader2, Check, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getFridayFromWeekId } from '../lib/utils';
 import { useCongregation } from '../lib/CongregationContext';
@@ -28,6 +29,12 @@ const FiltrosAvanzados: React.FC = () => {
 
     const [loading, setLoading] = useState(true);
     const [isDownloading, setIsDownloading] = useState(false);
+    const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+
+    const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+        setToastMsg({ text, type });
+        setTimeout(() => setToastMsg(null), 3500);
+    };
 
     // Calculate current week Monday for filtering
     const currentWeekStart = useMemo(() => {
@@ -152,7 +159,7 @@ const FiltrosAvanzados: React.FC = () => {
 
     const handleDownloadPDF = () => {
         if (typeof html2pdf === 'undefined') {
-            alert('La función de descarga no está disponible. Por favor, recargue la página.');
+            showToast('La función de descarga no está disponible. Por favor, recargue la página.', 'error');
             return;
         }
         const element = document.getElementById('future-agenda-container');
@@ -174,19 +181,22 @@ const FiltrosAvanzados: React.FC = () => {
                 });
             } else {
                 await navigator.clipboard.writeText(url);
-                alert('Enlace copiado al portapapeles.');
+                showToast(`Enlace copiado al portapapeles para ${participantName}.`, 'success');
             }
         } catch (error) {
             console.error('Error al compartir el enlace:', error);
-            alert('No se pudo compartir o copiar el enlace.');
+            showToast('No se pudo compartir o copiar el enlace.', 'error');
         }
     };
 
     const StatusIcon: React.FC<{status: AssignmentStatus}> = ({ status }) => {
         switch (status) {
-            case 'accepted': return <i className="fas fa-check-circle status-icon status-accepted" title="Aceptada" style={{color:'#10b981'}}></i>;
-            case 'rejected': return <i className="fas fa-times-circle status-icon status-rejected" title="Rechazada" style={{color:'#ef4444'}}></i>;
-            default: return <i className="fas fa-question-circle status-icon status-pending" title="Pendiente" style={{color:'#cbd5e1'}}></i>;
+            case 'accepted':
+                return <span title="Aceptada" className="inline-flex text-emerald-500"><CheckCircle2 className="w-4 h-4" /></span>;
+            case 'rejected':
+                return <span title="Rechazada" className="inline-flex text-rose-500"><XCircle className="w-4 h-4" /></span>;
+            default:
+                return <span title="Pendiente" className="inline-flex text-slate-400 dark:text-slate-500"><HelpCircle className="w-4 h-4" /></span>;
         }
     };
 
@@ -196,11 +206,9 @@ const FiltrosAvanzados: React.FC = () => {
     const participantsWithFutureAssignments = useMemo(() => {
         return allParticipants
             .filter(person => {
-                // Must match search term
                 if (searchTerm && !person.toLowerCase().includes(searchTerm.toLowerCase())) {
                     return false;
                 }
-                // Must have at least one future assignment
                 const assignments = assignmentsByPerson[person] || [];
                 return assignments.some(a => a.date >= currentWeekStart);
             });
@@ -208,48 +216,32 @@ const FiltrosAvanzados: React.FC = () => {
 
     // Helper component for future assignments agenda
     const FutureAssignmentList: React.FC<{ assignments: PersonAssignment[] }> = ({ assignments }) => {
-        // Filter for future dates
         const futureAssignments = assignments.filter(a => a.date >= currentWeekStart);
         
         if (futureAssignments.length === 0) return null;
 
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
+            <div className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
                 {futureAssignments.map((a, idx) => (
-                    <div key={idx} style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        padding: '10px 16px', 
-                        borderBottom: '1px solid var(--border-color)',
-                        backgroundColor: 'var(--card-bg-color)'
-                    }}>
-                        <div style={{ width: '60px', textAlign: 'center', marginRight: '15px' }}>
-                            <div style={{ fontWeight: '800', fontSize: '0.85rem', color: 'var(--text-color)', lineHeight: 1.1 }}>{getFridayFromWeekId(a.date, 'short')}</div>
-                            <div style={{ marginTop: '4px' }}><StatusIcon status={a.status} /></div>
+                    <div key={idx} className="flex items-center px-4 py-2.5 bg-white dark:bg-slate-900">
+                        <div className="w-16 text-center mr-3 shrink-0">
+                            <div className="font-extrabold font-mono tabular-nums text-xs text-slate-800 dark:text-slate-100 leading-tight">
+                                {getFridayFromWeekId(a.date, 'short')}
+                            </div>
+                            <div className="mt-1 flex justify-center">
+                                <StatusIcon status={a.status} />
+                            </div>
                         </div>
-                        <div style={{ flex: 1 }}>
-                            <div style={{ fontWeight: '600', color: 'var(--text-color)', fontSize: '0.95rem' }}>{a.role}</div>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
-                                <span style={{ 
-                                    fontSize: '0.75rem', 
-                                    color: 'white', 
-                                    padding: '2px 6px', 
-                                    borderRadius: '4px',
-                                    fontWeight: '700',
-                                    backgroundColor: a.room === 'main' ? '#3b82f6' : (a.room === 'aux2' ? '#10b981' : '#f59e0b')
-                                }}>
+                        <div className="flex-1 min-w-0">
+                            <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm truncate">{a.role}</div>
+                            <div className="flex flex-wrap gap-1.5 items-center mt-1">
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded text-white ${
+                                    a.room === 'main' ? 'bg-blue-600' : a.room === 'aux2' ? 'bg-emerald-600' : 'bg-amber-600'
+                                }`}>
                                     {roomMapFull[a.room]}
                                 </span>
                                 {a.subRole && (
-                                    <span style={{ 
-                                        fontSize: '0.75rem', 
-                                        padding: '2px 6px', 
-                                        borderRadius: '4px', 
-                                        backgroundColor: 'var(--bg-color)', 
-                                        border: '1px solid var(--border-color)',
-                                        fontWeight: '600',
-                                        color: 'var(--text-color-light)'
-                                    }}>
+                                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300">
                                         {a.subRole === 'E' ? 'Encargado' : 'Ayudante'}
                                     </span>
                                 )}
@@ -262,54 +254,70 @@ const FiltrosAvanzados: React.FC = () => {
     };
 
     return (
-        <div id="filters-container" className="container mx-auto px-4 py-8">
-            <h2 className="page-title">Agenda Futura</h2>
-            <p style={{marginBottom: '20px', color: 'var(--text-color-light)'}}>
-                Mostrando asignaciones desde la semana actual en adelante.
-            </p>
+        <div id="filters-container" className="container mx-auto px-3 sm:px-4 py-6 max-w-6xl">
+            {toastMsg && (
+                <div className={`fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2 ${
+                    toastMsg.type === 'error'
+                        ? 'bg-red-50 dark:bg-red-950/90 text-red-700 dark:text-red-200 border-red-200 dark:border-red-800'
+                        : 'bg-emerald-50 dark:bg-emerald-950/90 text-emerald-700 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                }`}>
+                    {toastMsg.type === 'error' ? <XCircle className="w-4 h-4 shrink-0" /> : <Check className="w-4 h-4 shrink-0" />}
+                    <span>{toastMsg.text}</span>
+                    <button onClick={() => setToastMsg(null)} className="ml-1 opacity-70 hover:opacity-100 cursor-pointer">
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
 
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '25px', flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, position: 'relative', minWidth: '200px' }}>
-                    <input 
-                        type="text" 
-                        placeholder="Buscar participante..." 
+            <div className="ds-card p-4 sm:p-5 mb-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight m-0">Agenda Futura</h2>
+                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5 mb-0">
+                            Mostrando asignaciones desde la semana actual en adelante.
+                        </p>
+                    </div>
+                    {participantsWithFutureAssignments.length > 0 && (
+                        <button
+                            onClick={handleDownloadPDF}
+                            disabled={isDownloading}
+                            className="ds-btn-secondary shrink-0"
+                        >
+                            {isDownloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400" />}
+                            <span>{isDownloading ? 'Generando...' : 'Descargar PDF'}</span>
+                        </button>
+                    )}
+                </div>
+
+                <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                        type="text"
+                        placeholder="Buscar participante..."
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
-                        style={{
-                            width: '100%',
-                            padding: '12px 16px',
-                            paddingLeft: '40px',
-                            borderRadius: '12px',
-                            border: '1px solid var(--border-color)',
-                            backgroundColor: 'var(--input-bg)',
-                            fontSize: '1rem'
-                        }}
+                        className="ds-input pl-9"
                     />
-                    <i className="fas fa-search" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-color-light)' }}></i>
                 </div>
-                {participantsWithFutureAssignments.length > 0 && (
-                    <button 
-                        onClick={handleDownloadPDF} 
-                        disabled={isDownloading}
-                        className="button"
-                        style={{ backgroundColor: 'var(--card-bg-color)', color: 'var(--text-color)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-sm)' }}
-                    >
-                        <i className={`fas ${isDownloading ? 'fa-spinner fa-spin' : 'fa-file-pdf'} mr-2`}></i> 
-                        {isDownloading ? 'Generando...' : 'Descargar PDF'}
-                    </button>
-                )}
             </div>
             
             {loading ? (
-                <div style={{textAlign:'center', padding:'40px', color:'var(--text-color-light)'}}>Cargando agenda...</div>
+                <div className="p-12 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
+                    <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs font-semibold">Cargando agenda...</span>
+                </div>
             ) : participantsWithFutureAssignments.length > 0 ? (
-                <div id="future-agenda-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
+                <div id="future-agenda-container" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {participantsWithFutureAssignments.map(person => (
-                        <div key={person} className="participant-card" style={{ backgroundColor: 'var(--card-bg-color)', borderRadius: '16px', border: '1px solid var(--border-color)', overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
-                            <div className="participant-card__header" style={{ padding: '16px', backgroundColor: 'var(--bg-color)', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <span className="participant-name" style={{ fontWeight: '800', fontSize: '1.1rem', color: 'var(--text-color)' }}>{person}</span>
-                                <button className="participant-share-btn" onClick={() => handleSendLink(person)} style={{ background: 'white', border: '1px solid var(--border-color)', width: '32px', height: '32px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-color)' }}>
-                                    <i className="fas fa-share-alt"></i>
+                        <div key={person} className="ds-card overflow-hidden">
+                            <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center gap-2">
+                                <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">{person}</span>
+                                <button
+                                    onClick={() => handleSendLink(person)}
+                                    className="w-8 h-8 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                                    title="Compartir enlace de asignaciones"
+                                >
+                                    <Share2 className="w-3.5 h-3.5" />
                                 </button>
                             </div>
                             <FutureAssignmentList assignments={assignmentsByPerson[person] || []} />
@@ -317,9 +325,9 @@ const FiltrosAvanzados: React.FC = () => {
                     ))}
                 </div>
             ) : (
-                <div style={{ textAlign: 'center', padding: '40px', backgroundColor: 'var(--card-bg-color)', borderRadius: '12px', border: '2px dashed var(--border-color)' }}>
-                    <i className="fas fa-calendar-check" style={{ fontSize: '2rem', color: 'var(--text-color-light)', marginBottom: '10px' }}></i>
-                    <p style={{ color: 'var(--text-color-light)' }}>
+                <div className="ds-card p-10 text-center border-dashed flex flex-col items-center justify-center gap-2">
+                    <CalendarCheck className="w-8 h-8 text-slate-400 dark:text-slate-500" />
+                    <p className="text-sm text-slate-500 dark:text-slate-400 font-medium m-0">
                         {searchTerm ? 'No se encontraron participantes con ese nombre.' : 'No hay asignaciones futuras pendientes.'}
                     </p>
                 </div>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getFridayFromWeekId } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { useCongregation } from '../lib/CongregationContext';
+import { Search, X, ChevronDown, Check, Users, Trash2, Keyboard, Clock } from 'lucide-react';
 
 type Option = {
     id?: number;
@@ -170,142 +171,120 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
         setConfirmDelete(null);
     };
 
+
     const modalContent = isOpen ? (
-        <div style={{
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex',
-            justifyContent: 'center', alignItems: 'center', zIndex: 10005,
-            padding: '20px'
-        }} onClick={() => setIsOpen(false)}>
-            <div style={{
-                backgroundColor: 'var(--card-bg-color)', borderRadius: '12px', padding: '20px',
-                width: '100%', maxWidth: '500px', maxHeight: '85vh',
-                display: 'flex', flexDirection: 'column', gap: '15px',
-                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--text-color)'
-            }} onClick={e => { e.stopPropagation(); setContextMenu(null); }} role="dialog">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text-color)', fontWeight: '700' }}>Seleccionar Participante</h3>
-                    <button onClick={() => setIsOpen(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-color-light)', lineHeight: 1 }}>&times;</button>
+        <div
+            className="fixed inset-0 z-[10005] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+            onClick={() => setIsOpen(false)}
+        >
+            <div
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden text-slate-900 dark:text-slate-100"
+                onClick={e => { e.stopPropagation(); setContextMenu(null); }}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Seleccionar Participante"
+            >
+                <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900">
+                    <div className="flex items-center gap-2.5">
+                        <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                        <h3 className="m-0 text-base font-bold text-slate-900 dark:text-white">
+                            Seleccionar Participante
+                        </h3>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setIsOpen(false)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        aria-label="Cerrar"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
                 </div>
                 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div style={{ position: 'relative' }}>
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3 bg-white dark:bg-slate-900">
+                    <div className="relative flex items-center">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
                         <input
                             ref={searchInputRef}
                             type="text"
-                            placeholder="Buscar participante..."
+                            placeholder="Buscar participante por nombre..."
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            style={{ 
-                                width: '100%', padding: '12px 35px 12px 12px', 
-                                borderRadius: '8px', border: '1px solid var(--border-color)', 
-                                backgroundColor: 'var(--input-bg)',
-                                color: 'var(--text-color)',
-                                fontSize: '1rem', outline: 'none' 
-                            }}
+                            className="ds-input pl-9 pr-9 h-10"
                         />
                         {searchTerm && (
                             <button
                                 type="button"
                                 onClick={() => setSearchTerm('')}
-                                style={{ 
-                                    position: 'absolute', right: '10px', top: '50%', 
-                                    transform: 'translateY(-50%)', background: 'none', 
-                                    border: 'none', fontSize: '1.2rem', color: 'var(--text-color-light)', 
-                                    cursor: 'pointer' 
-                                }}
+                                className="absolute right-2.5 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                                aria-label="Limpiar búsqueda"
                             >
-                                &times;
+                                <X className="w-4 h-4" />
                             </button>
                         )}
                     </div>
                     
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        <button 
-                            onClick={() => setGenderFilter('Todos')}
-                            style={{ 
-                                flex: 1, padding: '8px', borderRadius: '6px', 
-                                border: '1px solid var(--border-color)', 
-                                backgroundColor: genderFilter === 'Todos' ? 'var(--primary-color)' : 'var(--input-bg)', 
-                                color: genderFilter === 'Todos' ? '#ffffff' : 'var(--text-color)',
-                                cursor: 'pointer', fontWeight: genderFilter === 'Todos' ? 'bold' : '500' 
-                            }}
-                        >
-                            Todos
-                        </button>
-                        <button 
-                            onClick={() => setGenderFilter('Hombre')}
-                            style={{ 
-                                flex: 1, padding: '8px', borderRadius: '6px', 
-                                border: '1px solid var(--border-color)', 
-                                backgroundColor: genderFilter === 'Hombre' ? 'var(--primary-color)' : 'var(--input-bg)', 
-                                color: genderFilter === 'Hombre' ? '#ffffff' : 'var(--text-color)',
-                                cursor: 'pointer', fontWeight: genderFilter === 'Hombre' ? 'bold' : '500' 
-                            }}
-                        >
-                            Hombres
-                        </button>
-                        <button 
-                            onClick={() => setGenderFilter('Mujer')}
-                            style={{ 
-                                flex: 1, padding: '8px', borderRadius: '6px', 
-                                border: '1px solid var(--border-color)', 
-                                backgroundColor: genderFilter === 'Mujer' ? 'var(--primary-color)' : 'var(--input-bg)', 
-                                color: genderFilter === 'Mujer' ? '#ffffff' : 'var(--text-color)',
-                                cursor: 'pointer', fontWeight: genderFilter === 'Mujer' ? 'bold' : '500' 
-                            }}
-                        >
-                            Mujeres
-                        </button>
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
+                        {(['Todos', 'Hombre', 'Mujer'] as const).map(filterOption => {
+                            const active = genderFilter === filterOption;
+                            const label = filterOption === 'Todos' ? 'Todos' : filterOption === 'Hombre' ? 'Hombres' : 'Mujeres';
+                            return (
+                                <button
+                                    key={filterOption}
+                                    type="button"
+                                    onClick={() => setGenderFilter(filterOption)}
+                                    className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                        active
+                                            ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm font-bold'
+                                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                    }`}
+                                >
+                                    {label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
                 
-                <ul ref={listRef} style={{ 
-                    flex: 1, overflowY: 'auto', padding: 0, margin: 0, 
-                    border: '1px solid var(--border-color)', borderRadius: '8px', listStyle: 'none',
-                    backgroundColor: 'var(--card-bg-color)'
-                }}>
+                <ul
+                    ref={listRef}
+                    className="flex-1 overflow-y-auto p-0 m-0 list-none divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900"
+                >
                     {searchTerm && !filteredOptions.some(o => o.nombre.toLowerCase() === searchTerm.toLowerCase()) && (
                         <li
                             onClick={() => {
                                 onChange(searchTerm.trim());
                                 setIsOpen(false);
                             }}
-                            style={{ 
-                                padding: '12px 16px', 
-                                borderBottom: '1px solid var(--border-color)', 
-                                cursor: 'pointer',
-                                backgroundColor: highlightedIndex === -1 ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
-                                color: 'var(--primary-color)',
-                                fontWeight: 'bold'
-                            }}
+                            className={`px-4 py-3 cursor-pointer flex items-center justify-between gap-3 transition-colors ${
+                                highlightedIndex === -1 ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                            }`}
                         >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <i className="fas fa-keyboard"></i>
-                                <span style={{ flex: 1 }}>Usar manual: "{searchTerm}"</span>
-                                {tableName && currentCongregation && (
-                                    <button
-                                        onClick={async (e) => {
-                                            e.stopPropagation();
-                                            const { error } = await supabase.from(tableName).insert([{ 
-                                                nombre: searchTerm.trim(), 
-                                                congregation_id: currentCongregation.id 
-                                            }]);
-                                            if (!error) {
-                                                if (onParticipantUpdated) onParticipantUpdated();
-                                                onChange(searchTerm.trim());
-                                                setIsOpen(false);
-                                            }
-                                        }}
-                                        style={{ backgroundColor: 'var(--positive-color)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 8px', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 'bold' }}
-                                    >
-                                        Registrar
-                                    </button>
-                                )}
+                            <div className="flex items-center gap-2.5 min-w-0 text-blue-600 dark:text-blue-400 font-semibold text-sm">
+                                <Keyboard className="w-4 h-4 shrink-0" />
+                                <span className="truncate">Usar manual: "{searchTerm}"</span>
                             </div>
+                            {tableName && currentCongregation && (
+                                <button
+                                    type="button"
+                                    onClick={async (e) => {
+                                        e.stopPropagation();
+                                        const { error } = await supabase.from(tableName).insert([{ 
+                                            nombre: searchTerm.trim(), 
+                                            congregation_id: currentCongregation.id 
+                                        }]);
+                                        if (!error) {
+                                            if (onParticipantUpdated) onParticipantUpdated();
+                                            onChange(searchTerm.trim());
+                                            setIsOpen(false);
+                                        }
+                                    }}
+                                    className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+                                >
+                                    Registrar
+                                </button>
+                            )}
                         </li>
                     )}
 
@@ -313,7 +292,9 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                         const isPlaceholder = opt.nombre === '-- Asignar --';
                         const history = isPlaceholder ? null : historyProvider?.get(opt.nombre);
                         const lastAssignment = history?.assignments?.[0];
-                        const historyText = lastAssignment ? `Última: ${getFridayFromWeekId(lastAssignment.date, 'short')} - ${lastAssignment.description}` : '';
+                        const historyText = lastAssignment ? `Última: ${getFridayFromWeekId(lastAssignment.date, 'short')} · ${lastAssignment.description}` : '';
+                        const isSelectedMulti = isMultiSelectMode && opt.id && selectedIds.has(opt.id);
+                        const isCurrentValue = !isPlaceholder && value === opt.nombre;
 
                         return (
                             <li
@@ -332,25 +313,36 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                 }}
                                 onContextMenu={(e) => handleContextMenu(e, opt as Option)}
                                 onMouseEnter={() => setHighlightedIndex(index)}
-                                style={{ 
-                                    padding: '12px 16px', 
-                                    borderBottom: '1px solid var(--border-color)', 
-                                    cursor: 'pointer',
-                                    backgroundColor: (isMultiSelectMode && opt.id && selectedIds.has(opt.id)) 
-                                        ? 'rgba(99, 102, 241, 0.25)' 
-                                        : (highlightedIndex === index ? 'rgba(59, 130, 246, 0.15)' : 'transparent'),
-                                    transition: 'background-color 0.15s'
-                                }}
+                                className={`px-4 py-3 cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                                    isSelectedMulti
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/50'
+                                        : highlightedIndex === index
+                                        ? 'bg-blue-50/80 dark:bg-blue-950/30'
+                                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                }`}
                             >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <div className="flex items-center gap-3 min-w-0">
                                     {isMultiSelectMode && !isPlaceholder && (
-                                        <input type="checkbox" checked={opt.id ? selectedIds.has(opt.id) : false} readOnly />
+                                        <input
+                                            type="checkbox"
+                                            checked={opt.id ? selectedIds.has(opt.id) : false}
+                                            readOnly
+                                            className="w-4 h-4 rounded accent-blue-600 shrink-0"
+                                        />
                                     )}
-                                    <div>
-                                        <span style={{ fontWeight: isPlaceholder ? 'bold' : '600', color: 'var(--text-color)' }}>{opt.nombre}</span>
-                                        {historyText && <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-color-light)', marginTop: '4px' }}>{historyText}</span>}
+                                    <div className="min-w-0">
+                                        <span className={`block text-sm truncate ${isPlaceholder ? 'text-slate-500 dark:text-slate-400 font-semibold italic' : 'font-semibold text-slate-900 dark:text-slate-100'}`}>
+                                            {opt.nombre}
+                                        </span>
+                                        {historyText && (
+                                            <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                                <Clock className="w-3 h-3 shrink-0 text-slate-400" />
+                                                <span className="truncate">{historyText}</span>
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
+                                {isCurrentValue && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />}
                             </li>
                         );
                     })}
@@ -359,69 +351,60 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                 {contextMenu && (
                     <div 
                         onClick={e => e.stopPropagation()}
-                        style={{
-                        position: 'fixed',
-                        top: `${contextMenu.y}px`,
-                        left: `${contextMenu.x}px`,
-                        backgroundColor: 'var(--card-bg-color)',
-                        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.35)',
-                        borderRadius: '8px',
-                        padding: '8px 0',
-                        zIndex: 10006,
-                        minWidth: '200px',
-                        border: '1px solid var(--border-color)',
-                        color: 'var(--text-color)'
-                    }}>
-                        <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border-color)', fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--text-color)' }}>
+                        style={{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }}
+                        className="fixed z-[10006] min-w-[210px] py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl text-slate-800 dark:text-slate-100"
+                    >
+                        <div className="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 font-bold text-xs text-slate-500 dark:text-slate-400 truncate">
                             {contextMenu.option.nombre}
                         </div>
                         {tableName === 'publicadores' && (
                             <>
                                 <button 
+                                    type="button"
                                     onClick={() => handleUpdateGender(contextMenu.option, 'Hombre')}
-                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-color)' }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
-                                    onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    className="w-full px-3.5 py-2 text-left text-xs sm:text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
                                 >
-                                    <span style={{ color: contextMenu.option.genero === 'Hombre' ? '#3b82f6' : 'transparent' }}>✓</span> Cambiar a Hombre
+                                    <Check className={`w-3.5 h-3.5 ${contextMenu.option.genero === 'Hombre' ? 'text-blue-600 opacity-100' : 'opacity-0'}`} />
+                                    <span>Cambiar a Hombre</span>
                                 </button>
                                 <button 
+                                    type="button"
                                     onClick={() => handleUpdateGender(contextMenu.option, 'Mujer')}
-                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-color)' }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
-                                    onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    className="w-full px-3.5 py-2 text-left text-xs sm:text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
                                 >
-                                    <span style={{ color: contextMenu.option.genero === 'Mujer' ? '#ec4899' : 'transparent' }}>✓</span> Cambiar a Mujer
+                                    <Check className={`w-3.5 h-3.5 ${contextMenu.option.genero === 'Mujer' ? 'text-pink-600 opacity-100' : 'opacity-0'}`} />
+                                    <span>Cambiar a Mujer</span>
                                 </button>
                                 <button 
+                                    type="button"
                                     onClick={() => {
                                         setIsMultiSelectMode(true);
                                         setSelectedIds(new Set(contextMenu.option.id ? [contextMenu.option.id] : []));
                                         setContextMenu(null);
                                     }}
-                                    style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-color)' }}
-                                    onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(59, 130, 246, 0.15)'}
-                                    onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    className="w-full px-3.5 py-2 text-left text-xs sm:text-sm font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-2 cursor-pointer"
                                 >
-                                    Seleccionar varios...
+                                    <Users className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>Seleccionar varios...</span>
                                 </button>
-                                <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '4px 0' }}></div>
+                                <div className="h-px bg-slate-200 dark:bg-slate-800 my-1" />
                             </>
                         )}
                         <button 
+                            type="button"
                             onClick={() => handleDeleteParticipant(contextMenu.option)}
-                            style={{ width: '100%', padding: '10px 16px', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.9rem', color: '#ef4444' }}
-                            onMouseEnter={e => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)'}
-                            onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}
+                            className="w-full px-3.5 py-2 text-left text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2 cursor-pointer"
                         >
-                            Dar de baja por inactividad
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Dar de baja por inactividad</span>
                         </button>
                     </div>
                 )}
                 
                 {isMultiSelectMode && (
-                    <div style={{ display: 'flex', gap: '10px', paddingTop: '10px', borderTop: '1px solid var(--border-color)' }}>
+                    <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-wrap gap-2">
                         <button 
+                            type="button"
                             onClick={async () => {
                                 if (selectedIds.size === 0) return;
                                 const { error } = await supabase.from(tableName!).update({ genero: 'Mujer' }).in('id', Array.from(selectedIds));
@@ -429,11 +412,12 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                 setIsMultiSelectMode(false);
                                 setSelectedIds(new Set());
                             }}
-                            style={{ flex: 1, padding: '8px', backgroundColor: '#ec4899', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                            className="flex-1 py-2 px-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
                         >
                             Convertir a Mujeres
                         </button>
                         <button 
+                            type="button"
                             onClick={async () => {
                                 if (selectedIds.size === 0) return;
                                 const { error } = await supabase.from(tableName!).update({ genero: 'Hombre' }).in('id', Array.from(selectedIds));
@@ -441,16 +425,17 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                                 setIsMultiSelectMode(false);
                                 setSelectedIds(new Set());
                             }}
-                            style={{ flex: 1, padding: '8px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                            className="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
                         >
                             Convertir a Hombres
                         </button>
                         <button 
+                            type="button"
                             onClick={() => {
                                 setIsMultiSelectMode(false);
                                 setSelectedIds(new Set());
                             }}
-                            style={{ padding: '8px 16px', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+                            className="ds-btn-secondary py-2 px-3 text-xs"
                         >
                             Cancelar
                         </button>
@@ -458,30 +443,30 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
                 )}
 
                 {confirmDelete && (
-                    <div style={{
-                        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(0,0,0,0.65)', display: 'flex',
-                        justifyContent: 'center', alignItems: 'center', zIndex: 10007
-                    }} onClick={(e) => { e.stopPropagation(); setConfirmDelete(null); }}>
-                        <div style={{
-                            backgroundColor: 'var(--card-bg-color)', padding: '20px', borderRadius: '12px',
-                            maxWidth: '320px', textAlign: 'center', boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
-                            border: '1px solid var(--border-color)', color: 'var(--text-color)'
-                        }} onClick={e => e.stopPropagation()}>
-                            <h4 style={{ marginTop: 0, color: 'var(--text-color)' }}>Confirmar Baja</h4>
-                            <p style={{ color: 'var(--text-color-light)', fontSize: '0.9rem', marginBottom: '20px' }}>
-                                ¿Seguro que desea dar de baja por inactividad a <strong>{confirmDelete.nombre}</strong>?
+                    <div
+                        className="fixed inset-0 z-[10007] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm"
+                        onClick={(e) => { e.stopPropagation(); setConfirmDelete(null); }}
+                    >
+                        <div
+                            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl max-w-sm w-full text-center shadow-2xl space-y-4"
+                            onClick={e => e.stopPropagation()}
+                        >
+                            <h4 className="m-0 text-base font-bold text-slate-900 dark:text-white">Confirmar baja</h4>
+                            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 m-0">
+                                ¿Seguro que desea dar de baja por inactividad a <strong className="text-slate-900 dark:text-white">{confirmDelete.nombre}</strong>?
                             </p>
-                            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+                            <div className="flex gap-2.5 pt-1">
                                 <button 
+                                    type="button"
                                     onClick={() => setConfirmDelete(null)}
-                                    style={{ padding: '8px 16px', backgroundColor: 'var(--input-bg)', color: 'var(--text-color)', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' }}
+                                    className="ds-btn-secondary flex-1 py-2 text-xs"
                                 >
                                     Cancelar
                                 </button>
                                 <button 
+                                    type="button"
                                     onClick={confirmAndDelete}
-                                    style={{ padding: '8px 16px', backgroundColor: '#ef4444', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' }}
+                                    className="flex-1 py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                                 >
                                     Dar de baja
                                 </button>
@@ -497,13 +482,15 @@ const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onChange, h
         <div className={`custom-select-container ${isOpen ? 'open' : ''}`} onKeyDown={handleKeyDown}>
             <button
                 type="button"
-                className="custom-select-trigger"
+                className="w-full min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/90 hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
                 onClick={() => setIsOpen(true)}
                 aria-haspopup="dialog"
                 aria-expanded={isOpen}
             >
-                <span>{value || '-- Asignar --'}</span>
-                <span>▼</span>
+                <span className={`truncate ${!value ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100 font-semibold'}`}>
+                    {value || '-- Asignar --'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
             {isOpen && createPortal(modalContent, document.body)}
         </div>

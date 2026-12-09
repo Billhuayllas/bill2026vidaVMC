@@ -26,21 +26,17 @@ const AddMemberInput: React.FC<AddMemberInputProps> = ({
 
     return (
         <div className="relative w-full">
-            <div className="flex items-center justify-between mb-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-300">
-                    Buscar en el grupo
-                </label>
-            </div>
             <div className="relative flex items-center">
                 <input 
                     type="text" 
+                    aria-label="Buscar o agregar publicador al grupo"
                     value={searchTerm} 
                     onChange={(e) => { 
                         onSearchChange(e.target.value); 
                         setShowSuggestions(true); 
                     }} 
-                    placeholder="Buscar publicador por nombre..." 
-                    className="w-full h-8 px-2.5 pr-7 rounded-md text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium shadow-2xs"
+                    placeholder="Buscar o agregar publicador al grupo..." 
+                    className="ds-input w-full h-8 sm:h-9 min-h-8 sm:min-h-9 px-3 pr-8 text-xs font-medium"
                 />
                 {searchTerm && (
                     <button
@@ -55,12 +51,12 @@ const AddMemberInput: React.FC<AddMemberInputProps> = ({
             </div>
 
             {shouldShowSuggestions && (
-                <div className="absolute top-[calc(100%+4px)] left-0 right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl z-50 overflow-hidden flex flex-col divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in slide-in-from-top-1 duration-150">
-                    <div className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800">
-                        <UserPlus className="w-3 h-3 text-blue-600 dark:text-blue-400" />
-                        <span>Publicadores de la congregación (Agregar)</span>
+                <div className="absolute top-[calc(100%+4px)] left-0 right-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden flex flex-col divide-y divide-slate-100 dark:divide-slate-800 animate-in fade-in slide-in-from-top-1 duration-150">
+                    <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/90 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-700">
+                        <UserPlus className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+                        <span>Publicadores de la congregación</span>
                     </div>
-                    <div className="max-h-52 overflow-y-auto">
+                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                         {filteredSuggestions.map(p => (
                             <div 
                                 key={p.id} 
@@ -68,27 +64,27 @@ const AddMemberInput: React.FC<AddMemberInputProps> = ({
                                     onAdd(p.nombre); 
                                     setShowSuggestions(false); 
                                 }} 
-                                className="px-2.5 py-2 hover:bg-blue-50/50 dark:hover:bg-slate-800/80 cursor-pointer flex items-center justify-between gap-2 transition-colors"
+                                className="px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/70 cursor-pointer flex items-center justify-between gap-2.5 transition-colors"
                             >
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex items-center gap-2.5 min-w-0">
                                     <div 
                                         style={{ backgroundColor: getAvatarColor(p.nombre) }} 
-                                        className="w-6 h-6 rounded-full flex items-center justify-center text-white font-bold text-[10px] shrink-0"
+                                        className="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-[11px] shrink-0"
                                     >
                                         {p.nombre.charAt(0)}
                                     </div>
                                     <div className="flex flex-col min-w-0">
-                                        <span className="font-bold text-slate-800 dark:text-slate-100 text-xs truncate">
+                                        <span className="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">
                                             {p.nombre_completo || p.nombre}
                                         </span>
                                         {p.rol && (
-                                            <span className="text-[10px] text-slate-400 dark:text-slate-400 truncate">
+                                            <span className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
                                                 {p.rol}
                                             </span>
                                         )}
                                     </div>
                                 </div>
-                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 px-1.5 py-0.5 rounded shrink-0">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 px-2 py-1 rounded-md shrink-0 whitespace-nowrap">
                                     <Plus className="w-2.5 h-2.5" /> Añadir
                                 </span>
                             </div>

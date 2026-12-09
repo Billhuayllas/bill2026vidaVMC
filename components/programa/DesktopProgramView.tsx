@@ -93,12 +93,12 @@ const DesktopProgramView: React.FC<{
                                     
                                     const [enc, ayu] = assignmentValue.split('/').map((s: string) => s.trim());
                                     if (isReadOnly) {
-                                        return <td key={room}><div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}><ReadOnlyAssignment value={enc} label="Enc" /><ReadOnlyAssignment value={ayu} label="Ayu" /></div></td>;
+                                        return <td key={room}><div className="flex flex-col gap-1.5"><ReadOnlyAssignment value={enc} label="Enc" /><ReadOnlyAssignment value={ayu} label="Ayu" /></div></td>;
                                     }
                                     return (
                                         <td key={room}>
                                             <div className="role-participant-box"><div className="role-label">Enc:</div><CustomSelect options={lists['publicadores'] || []} value={enc || ''} onChange={val => handleDataChange(selectedWeek, path, `${val} / ${ayu||''}`.trim())} historyProvider={history} /></div>
-                                             <div className="role-participant-box" style={{marginTop: '8px'}}><div className="role-label">Ayu:</div><CustomSelect options={lists['publicadores'] || []} value={ayu || ''} onChange={val => handleDataChange(selectedWeek, path, `${enc||''} / ${val}`.trim())} historyProvider={history} /></div>
+                                             <div className="role-participant-box mt-2"><div className="role-label">Ayu:</div><CustomSelect options={lists['publicadores'] || []} value={ayu || ''} onChange={val => handleDataChange(selectedWeek, path, `${enc||''} / ${val}`.trim())} historyProvider={history} /></div>
                                         </td>
                                     )
                                  })}
@@ -120,13 +120,13 @@ const DesktopProgramView: React.FC<{
                                     {availableRooms.map(r => (
                                         <td key={r.id}>
                                             {r.id === 'main' ? (
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                                <div className="flex flex-col gap-1.5">
                                                     {isReadOnly ? (
                                                         <><ReadOnlyAssignment value={getValue(`${pathPrefix}.conductor`)} label="Conductor" />
                                                         {part.hasOwnProperty('lector') && <ReadOnlyAssignment value={getValue(`${pathPrefix}.lector`)} label="Lector" />}</>
                                                     ) : (
                                                         <><div className="role-participant-box"><div className="role-label">Conductor:</div><RenderField path={`${pathPrefix}.conductor`} listKey="discursantes" /></div>
-                                                        {part.hasOwnProperty('lector') && (<div className="role-participant-box" style={{marginTop: '8px'}}><div className="role-label">Lector:</div><RenderField path={`${pathPrefix}.lector`} listKey="lectores_libro" /></div>)}</>
+                                                        {part.hasOwnProperty('lector') && (<div className="role-participant-box mt-2"><div className="role-label">Lector:</div><RenderField path={`${pathPrefix}.lector`} listKey="lectores_libro" /></div>)}</>
                                                     )}
                                                 </div>
                                             ) : null}

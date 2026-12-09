@@ -50,6 +50,8 @@ interface DocumentPreviewModalProps {
     onVariantChange?: (variantId: string) => void;
     isS21?: boolean;
     onRegeneratePages?: (config: S21Config) => string[] | Promise<string[]>;
+    fitToOnePage?: boolean;
+    onToggleFitToOnePage?: (fit: boolean) => void;
 }
 
 export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
@@ -64,7 +66,9 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
     activeVariantId: propActiveVariantId,
     onVariantChange,
     isS21: propIsS21,
-    onRegeneratePages
+    onRegeneratePages,
+    fitToOnePage = true,
+    onToggleFitToOnePage
 }) => {
     const [activeVariantId, setActiveVariantId] = useState<string>(() => {
         if (propActiveVariantId) return propActiveVariantId;
@@ -270,9 +274,11 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
             }, 1500);
         } catch (e) {
             console.error(e);
-            alert('Error al descargar el PDF.');
-            setIsDownloading(false);
-            setStatusMsg('');
+            setStatusMsg('Error al descargar el PDF. Inténtalo de nuevo.');
+            setTimeout(() => {
+                setIsDownloading(false);
+                setStatusMsg('');
+            }, 2500);
         }
     };
 
@@ -349,7 +355,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                         </div>
                     </div>
 
-                    {/* Document Variant Switcher Tabs (e.g. Lista / Padrón vs Tarjetas S-21) */}
+                    {/* Document Variant Switcher Tabs (e.g. Lista de Publicadores vs Tarjetas S-21) */}
                     {variants && variants.length > 1 && (
                         <div className="hidden lg:flex items-center bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 shadow-inner">
                             {variants.map(v => {
@@ -371,7 +377,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                                         )}
                                         <span>{v.label}</span>
                                         {v.pages && (
-                                            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-bold ${
+                                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
                                                 isActive ? 'bg-blue-700 text-blue-100' : 'bg-slate-800 text-slate-400'
                                             }`}>
                                                 {v.pages.length}p
@@ -388,7 +394,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                         {isS21 && (
                             <button
                                 onClick={() => setIsConfigDrawerOpen(true)}
-                                className="p-1.5 sm:px-2.5 sm:py-1.5 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 text-amber-300 border border-amber-500/40 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs active:scale-95 cursor-pointer"
+                                className="p-1.5 sm:px-2.5 sm:py-1.5 bg-amber-500/20 hover:bg-amber-500/30 active:bg-amber-500/40 text-amber-300 border border-amber-500/40 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer"
                                 title="Ajustar parámetros de diseño S-21 (alturas, letra y cuadrícula)"
                             >
                                 <Sliders className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
@@ -396,10 +402,26 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                             </button>
                         )}
 
+                        {onToggleFitToOnePage && !isS21 && (
+                            <button
+                                onClick={() => onToggleFitToOnePage(!fitToOnePage)}
+                                className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer border ${
+                                    fitToOnePage 
+                                        ? 'bg-emerald-600/30 hover:bg-emerald-600/40 text-emerald-300 border-emerald-500/50 shadow-emerald-950/40' 
+                                        : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                                }`}
+                                title={fitToOnePage ? "Modo 1 Hoja activo: Toda la lista entra en 1 sola página PDF. Clic para dividir en páginas." : "Modo Multipágina: Se divide en varias páginas. Clic para ajustar a 1 hoja."}
+                            >
+                                <Shrink className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                <span className="hidden sm:inline">{fitToOnePage ? '✓ Ajustado a 1 Hoja' : 'Ajustar a 1 Hoja'}</span>
+                                <span className="sm:hidden">{fitToOnePage ? '1 Hoja' : 'Multi'}</span>
+                            </button>
+                        )}
+
                         <button
                             onClick={handlePrint}
                             disabled={isPrinting || isDownloading}
-                            className="p-1.5 sm:px-2.5 sm:py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-200 hover:text-white rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-50 border border-slate-700"
+                            className="p-1.5 sm:px-2.5 sm:py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-200 hover:text-white rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 border border-slate-700"
                             title="Imprimir documento oficial"
                         >
                             <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300 shrink-0" />
@@ -442,7 +464,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                                     onClick={() => handleSwitchVariant(v.id)}
                                     className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                                         isActive 
-                                            ? 'bg-blue-600 text-white shadow-xs' 
+                                            ? 'bg-blue-600 text-white shadow-sm' 
                                             : 'text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-800'
                                     }`}
                                 >
@@ -464,7 +486,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                             <button
                                 onClick={() => setViewMode('single')}
                                 className={`px-2 py-1 rounded-md font-bold transition-colors cursor-pointer ${
-                                    viewMode === 'single' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+                                    viewMode === 'single' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
                                 }`}
                             >
                                 Por Página
@@ -472,7 +494,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                             <button
                                 onClick={() => setViewMode('all')}
                                 className={`px-2 py-1 rounded-md font-bold transition-colors cursor-pointer ${
-                                    viewMode === 'all' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-400 hover:text-white'
+                                    viewMode === 'all' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
                                 }`}
                             >
                                 Todas ({totalPages})
@@ -501,6 +523,21 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                                     <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                 </button>
                             </div>
+                        )}
+
+                        {onToggleFitToOnePage && !isS21 && (
+                            <button
+                                onClick={() => onToggleFitToOnePage(!fitToOnePage)}
+                                className={`px-2 py-1 rounded-md font-bold text-[10px] sm:text-xs flex items-center gap-1 transition-colors cursor-pointer border shrink-0 ${
+                                    fitToOnePage
+                                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                                }`}
+                                title={fitToOnePage ? "Modo 1 Hoja activo: Toda la lista entra en 1 página sin entrecortar. Clic para multipágina." : "Modo Multipágina. Clic para ajustar a 1 hoja."}
+                            >
+                                <Shrink className="w-3 h-3 text-white shrink-0" />
+                                <span>{fitToOnePage ? '✓ 1 Hoja' : 'Multi-pág'}</span>
+                            </button>
                         )}
                     </div>
 
@@ -663,7 +700,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
 
                         <button
                             onClick={onClose}
-                            className="px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-750 active:bg-slate-900 text-slate-300 hover:text-white font-bold rounded-lg border border-slate-700 transition-colors cursor-pointer text-xs"
+                            className="px-2.5 sm:px-3 py-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-300 hover:text-white font-bold rounded-lg border border-slate-700 transition-colors cursor-pointer text-xs"
                         >
                             Cerrar
                         </button>

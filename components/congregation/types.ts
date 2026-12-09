@@ -24,7 +24,39 @@ export type VisitData = {
 };
 
 export type Group = { id: number; nombre: string; };
-export type Publisher = { id: number; nombre: string; nombre_completo?: string; direccion?: string; contacto_emergencia?: string; telefono_personal?: string; genero?: string; fecha_nacimiento?: string; fecha_bautismo?: string; esperanza?: string; clasificacion_vmt?: string; inicio_precursor_mes?: string; fecha_nombramiento?: string; rol?: string; };
+export type PublisherAttachment = {
+    id: string;
+    name: string;
+    size: number;
+    type: string;
+    date: string;
+    data: string; // base64 data URL
+};
+
+export type PublisherTransferInfo = {
+    isTransferred: boolean;
+    congregationName?: string;
+    date?: string;
+    notes?: string;
+};
+
+export type Publisher = { 
+    id: number; 
+    nombre: string; 
+    nombre_completo?: string; 
+    direccion?: string; 
+    contacto_emergencia?: string; 
+    telefono_personal?: string; 
+    genero?: string; 
+    fecha_nacimiento?: string; 
+    fecha_bautismo?: string; 
+    esperanza?: string; 
+    clasificacion_vmt?: string; 
+    inicio_precursor_mes?: string; 
+    fecha_nombramiento?: string; 
+    rol?: string; 
+    codigo?: string | null;
+};
 export type ReportsMap = Record<string, MinistryReport>;
 export type VisitsMap = Record<string, VisitData>;
 

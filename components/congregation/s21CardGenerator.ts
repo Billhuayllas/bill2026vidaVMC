@@ -25,12 +25,71 @@ export const convertToYm = (val: string | undefined): string => {
     if (!val) return '';
     const cleanStr = val.trim().toLowerCase();
     if (!cleanStr) return '';
-    if (/^\d{4}-\d{2}$/.test(cleanStr)) return cleanStr;
+
+    // Check if YYYY-MM
+    if (/^\d{4}-\d{2}$/.test(cleanStr)) {
+        return cleanStr;
+    }
+
+    // Check if YYYY-MM-DD
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cleanStr)) {
+        return cleanStr.substring(0, 7);
+    }
+
+    // Check if DD/MM/YYYY
+    const dma = cleanStr.split('/');
+    if (dma.length === 3) {
+        const y = dma[2];
+        const m = dma[1].padStart(2, '0');
+        if (y.length === 4) {
+            return `${y}-${m}`;
+        }
+    } else if (dma.length === 2) {
+        // MM/YYYY
+        if (dma[1].length === 4) {
+            return `${dma[1]}-${dma[0].padStart(2, '0')}`;
+        }
+        // YYYY/MM
+        if (dma[0].length === 4) {
+            return `${dma[0]}-${dma[1].padStart(2, '0')}`;
+        }
+    }
+
     const parts = cleanStr.split('-');
     if (parts.length === 3 && parts[0].length === 4) return `${parts[0]}-${parts[1].padStart(2, '0')}`;
-    const dma = cleanStr.split('/');
-    if (dma.length === 3 && dma[2].length === 4) return `${dma[2]}-${dma[1].padStart(2, '0')}`;
-    if (dma.length === 2 && dma[1].length === 4) return `${dma[1]}-${dma[0].padStart(2, '0')}`;
+
+    // Spanish month + year, e.g. "abril de 2026", "abril 2026", "abr 2026"
+    const monthsMap: Record<string, string> = {
+        enero: '01', febrero: '02', marzo: '03', abril: '04', mayo: '05', junio: '06',
+        julio: '07', agosto: '08', septiembre: '09', setiembre: '09', octubre: '10', noviembre: '11', diciembre: '12',
+        ene: '01', feb: '02', mar: '03', abr: '04', may: '05', jun: '06',
+        jul: '07', ago: '08', sep: '09', oct: '10', nov: '11', dic: '12'
+    };
+
+    const words = cleanStr.match(/[a-zñáéíóú]+/g) || [];
+    const numbers = cleanStr.match(/\d+/g) || [];
+
+    let monthNum = '';
+    for (const w of words) {
+        const normWord = w.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (monthsMap[normWord]) {
+            monthNum = monthsMap[normWord];
+            break;
+        }
+    }
+
+    let yearNum = '';
+    for (const n of numbers) {
+        if (n.length === 4) {
+            yearNum = n;
+            break;
+        }
+    }
+
+    if (yearNum && monthNum) {
+        return `${yearNum}-${monthNum}`;
+    }
+
     return '';
 };
 
@@ -284,11 +343,12 @@ export const generateSingleCardHtml = (
 
     const isElder = role.includes('anciano');
     const isMS = role.includes('siervo ministerial') || role.includes('siervo');
-    const isRegularPioneer = role.includes('precursor regular');
     const isSpecialPioneer = role.includes('precursor especial');
     const isMissionary = role.includes('misionero');
+    const rawInicioPrec = pub.inicio_precursor_mes || memberRow?.inicio_precursor_mes;
+    const isRegularPioneer = role.includes('precursor regular') || Boolean(rawInicioPrec && !isSpecialPioneer && !isMissionary);
     const isPioneerRole = isRegularPioneer || isSpecialPioneer || isMissionary;
-    const startPioneerYm = pub.inicio_precursor_mes ? convertToYm(pub.inicio_precursor_mes) : '';
+    const startPioneerYm = rawInicioPrec ? convertToYm(rawInicioPrec) : '';
 
     const isMale = pub.genero === 'Hombre' || (!pub.genero && (isElder || isMS));
     const isFemale = pub.genero === 'Mujer';
@@ -337,6 +397,7 @@ export const generateSingleCardHtml = (
             : `${serviceYear}-${m.key}`;
 
         const isPioneerInThisMonth = isPioneerRole && (!startPioneerYm || targetYm >= startPioneerYm);
+        const isStartRegularPioneerMonth = isRegularPioneer && Boolean(startPioneerYm && targetYm === startPioneerYm);
         const r = pubReports.find(report => report.mes && report.mes.trim() === targetYm);
 
         let participo = false;
@@ -378,6 +439,15 @@ export const generateSingleCardHtml = (
 
             const s = Number(r.estudios) || 0;
             if (s > 0) studies = String(s);
+        }
+
+        // Para precursores regulares, indicar en notas el mes en que inicia su precursorado en ese año
+        if (isStartRegularPioneerMonth) {
+            if (!cleanNote) {
+                cleanNote = 'Inicia precursor regular';
+            } else if (!cleanNote.toLowerCase().includes('inicia precursor') && !cleanNote.toLowerCase().includes('inicia precursorado') && !cleanNote.toLowerCase().includes('inicia precurserado')) {
+                cleanNote = `Inicia precursor regular - ${cleanNote}`;
+            }
         }
 
         return `

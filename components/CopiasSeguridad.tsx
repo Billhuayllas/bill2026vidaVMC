@@ -6,9 +6,40 @@ import {
 	exportCompleteBackup,
 	shareCompleteBackup,
 } from "../lib/backupUtils";
+import {
+	CloudUpload,
+	Download,
+	Share2,
+	ShieldCheck,
+	RefreshCw,
+	Cloud,
+	Server,
+	Clock,
+	RotateCcw,
+	Trash2,
+	FileSpreadsheet,
+	FileText,
+	Users,
+	HelpCircle,
+	ChevronUp,
+	Lightbulb,
+	Upload,
+	CheckCircle2,
+	AlertTriangle,
+	Ban,
+	SlidersHorizontal,
+	Plus,
+	Check,
+	Equal,
+	Loader2,
+	FolderOpen,
+	Box,
+	X,
+	Phone
+} from "lucide-react";
 
 const renderDireccionInTable = (direccion: string) => {
-	if (!direccion) return <span style={{ color: "#cbd5e1" }}>--</span>;
+	if (!direccion) return <span className="text-slate-300 dark:text-slate-600">--</span>;
 	let parsedDirStr = direccion;
 	let zone = '';
 	let ucv = '';
@@ -23,16 +54,16 @@ const renderDireccionInTable = (direccion: string) => {
 		parsedDirStr = parsedDirStr.replace(ucvMatch[0], '');
 	}
 	return (
-		<div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-			<div style={{ fontSize: '0.8rem', color: '#1e293b' }}>{parsedDirStr.trim()}</div>
-			<div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+		<div className="flex flex-col gap-1">
+			<div className="text-xs text-slate-800 dark:text-slate-200">{parsedDirStr.trim()}</div>
+			<div className="flex gap-1 flex-wrap">
 				{zone && (
-					<span style={{ backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', color: '#475569', padding: '1px 5px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+					<span className="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded text-[10px] font-bold">
 						Zona: {zone}
 					</span>
 				)}
 				{ucv && (
-					<span style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#1d4ed8', padding: '1px 5px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+					<span className="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded text-[10px] font-bold">
 						UCV: {ucv}
 					</span>
 				)}
@@ -42,17 +73,18 @@ const renderDireccionInTable = (direccion: string) => {
 };
 
 const renderContactoInTable = (telefonoPersonal: string, contactoEmergencia: string) => {
-	if (!telefonoPersonal && !contactoEmergencia) return <span style={{ color: "#cbd5e1" }}>--</span>;
+	if (!telefonoPersonal && !contactoEmergencia) return <span className="text-slate-300 dark:text-slate-600">--</span>;
 	return (
-		<div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.75rem' }}>
+		<div className="flex flex-col gap-0.5 text-xs">
 			{telefonoPersonal && (
-				<div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-					<span style={{ color: '#059669', fontWeight: '600' }}>📞 Tel:</span> {telefonoPersonal}
+				<div className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
+					<Phone className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+					<span className="font-semibold text-emerald-700 dark:text-emerald-400">Tel:</span> {telefonoPersonal}
 				</div>
 			)}
 			{contactoEmergencia && (
-				<div style={{ display: 'flex', alignItems: 'flex-start', gap: '4px', color: '#475569' }}>
-					<span style={{ color: '#e11d48', fontWeight: '600' }}>🚨 Emg:</span> {contactoEmergencia}
+				<div className="flex items-start gap-1 text-slate-600 dark:text-slate-400">
+					<span className="text-rose-600 dark:text-rose-400 font-semibold">Emg:</span> {contactoEmergencia}
 				</div>
 			)}
 		</div>
@@ -129,6 +161,13 @@ export default function CopiasSeguridad({
 	const [activeImportTab, setActiveImportTab] = useState<
 		"reports" | "publishers"
 	>("reports");
+	const [confirmAction, setConfirmAction] = useState<{
+		title: string;
+		message: string;
+		tone: "danger" | "warning";
+		confirmLabel: string;
+		onConfirm: () => Promise<void>;
+	} | null>(null);
 
 	useEffect(() => {
 		if (currentCongregation) {
@@ -195,146 +234,144 @@ export default function CopiasSeguridad({
 		await shareCompleteBackup(currentCongregation, setStatusMessage);
 	};
 
-	const handleDeleteBackup = async (
+	const handleDeleteBackup = (
 		id: string,
 		source: "supabase" | "turso" = "supabase",
 	) => {
 		if (isReadOnly) return;
-		if (
-			!window.confirm(
-				`¿Estás seguro de eliminar esta copia de seguridad de ${source === "supabase" ? "Supabase" : "Turso"}?`,
-			)
-		)
-			return;
-
-		try {
-			if (source === "supabase") {
-				const { error } = await supabase
-					.from("respaldos")
-					.delete()
-					.eq("id", id);
-				if (error) throw error;
-				setBackups(backups.filter((b) => b.id !== id));
-			} else {
-				const { deleteBackupFromTurso } = await import("../lib/turso");
-				const ok = await deleteBackupFromTurso(id);
-				if (!ok) throw new Error("Fallo al borrar en Turso");
-				setTursoBackups(tursoBackups.filter((b) => b.id !== id));
-			}
-			setStatusMessage({
-				text: `Copia eliminada de ${source === "supabase" ? "Supabase" : "Turso"}.`,
-				type: "success",
-			});
-			setTimeout(() => setStatusMessage(null), 3000);
-		} catch (error: any) {
-			console.error("Delete error", error);
-			setStatusMessage({ text: "Error al eliminar.", type: "error" });
-		}
+		setConfirmAction({
+			title: "Eliminar copia de seguridad",
+			message: `¿Estás seguro de eliminar esta copia de seguridad de ${source === "supabase" ? "Supabase" : "Turso"}?`,
+			tone: "danger",
+			confirmLabel: "Eliminar",
+			onConfirm: async () => {
+				setConfirmAction(null);
+				try {
+					if (source === "supabase") {
+						const { error } = await supabase
+							.from("respaldos")
+							.delete()
+							.eq("id", id);
+						if (error) throw error;
+						setBackups(backups.filter((b) => b.id !== id));
+					} else {
+						const { deleteBackupFromTurso } = await import("../lib/turso");
+						const ok = await deleteBackupFromTurso(id);
+						if (!ok) throw new Error("Fallo al borrar en Turso");
+						setTursoBackups(tursoBackups.filter((b) => b.id !== id));
+					}
+					setStatusMessage({
+						text: `Copia eliminada de ${source === "supabase" ? "Supabase" : "Turso"}.`,
+						type: "success",
+					});
+					setTimeout(() => setStatusMessage(null), 3000);
+				} catch (error: any) {
+					console.error("Delete error", error);
+					setStatusMessage({ text: "Error al eliminar.", type: "error" });
+				}
+			},
+		});
 	};
 
-	const handleRestoreBackup = async (
+	const handleRestoreBackup = (
 		id: string,
 		source: "supabase" | "turso" = "supabase",
 	) => {
 		if (isReadOnly) return;
-		if (
-			!window.confirm(
-				`ADVERTENCIA: Restaurar una copia de seguridad REEMPLAZARÁ TODOS los datos actuales de la congregación con los datos de esta copia. ¿Deseas continuar?`,
-			)
-		)
-			return;
+		setConfirmAction({
+			title: "Restaurar copia de seguridad",
+			message: "ADVERTENCIA: Restaurar una copia de seguridad REEMPLAZARÁ TODOS los datos actuales de la congregación con los datos de esta copia. ¿Deseas continuar?",
+			tone: "warning",
+			confirmLabel: "Sí, Restaurar",
+			onConfirm: async () => {
+				setConfirmAction(null);
+				setRestoringId(id);
+				setStatusMessage({
+					text: `Restaurando copia de seguridad desde ${source === "supabase" ? "Supabase" : "Turso"}. Por favor espera...`,
+					type: "info",
+				});
 
-		setRestoringId(id);
-		setStatusMessage({
-			text: `Restaurando copia de seguridad desde ${source === "supabase" ? "Supabase" : "Turso"}. Por favor espera...`,
-			type: "info",
+				try {
+					let bd;
+					if (source === "supabase") {
+						const { data: backupRecord, error: fetchErr } = await supabase
+							.from("respaldos")
+							.select("data")
+							.eq("id", id)
+							.single();
+
+						if (fetchErr || !backupRecord)
+							throw fetchErr || new Error("No backup data found in Supabase");
+						bd = backupRecord.data;
+					} else {
+						const { getBackupsFromTurso } = await import("../lib/turso");
+						const tb = await getBackupsFromTurso(currentCongregation.id);
+						const match = tb.find((b) => b.id === id);
+						if (!match) throw new Error("Copia no encontrada en Turso");
+						bd = JSON.parse(match.data);
+					}
+
+					const congId = currentCongregation?.id;
+
+					if (bd.publicadores?.length > 0) {
+						await supabase
+							.from("visitas_pastoral")
+							.delete()
+							.in(
+								"publicador_nombre",
+								bd.publicadores.map((p: any) => p.nombre),
+							);
+					}
+					await supabase
+						.from("informes_ministerio")
+						.delete()
+						.eq("congregation_id", congId);
+					if (bd.grupos?.length > 0) {
+						await supabase
+							.from("miembros_grupo")
+							.delete()
+							.in(
+								"grupo_id",
+								bd.grupos.map((g: any) => g.id),
+							);
+					}
+					await supabase.from("programas").delete().eq("congregation_id", congId);
+					await supabase.from("grupos").delete().eq("congregation_id", congId);
+					await supabase
+						.from("publicadores")
+						.delete()
+						.eq("congregation_id", congId);
+
+					if (bd.publicadores?.length > 0)
+						await supabase.from("publicadores").insert(bd.publicadores);
+					if (bd.grupos?.length > 0)
+						await supabase.from("grupos").insert(bd.grupos);
+					if (bd.programas?.length > 0)
+						await supabase.from("programas").insert(bd.programas);
+					if (bd.miembros_grupo?.length > 0)
+						await supabase.from("miembros_grupo").insert(bd.miembros_grupo);
+					if (bd.informes_ministerio?.length > 0)
+						await supabase
+							.from("informes_ministerio")
+							.insert(bd.informes_ministerio);
+					if (bd.visitas_pastoral?.length > 0)
+						await supabase.from("visitas_pastoral").insert(bd.visitas_pastoral);
+
+					setStatusMessage({
+						text: "Copia restaurada exitosamente. Recarga la página para ver los cambios.",
+						type: "success",
+					});
+				} catch (error: any) {
+					console.error("Restore error", error);
+					setStatusMessage({
+						text: `Error al restaurar: ${error.message}`,
+						type: "error",
+					});
+				} finally {
+					setRestoringId(null);
+				}
+			},
 		});
-
-		try {
-			// 1. Fetch full backup data
-			let bd;
-			if (source === "supabase") {
-				const { data: backupRecord, error: fetchErr } = await supabase
-					.from("respaldos")
-					.select("data")
-					.eq("id", id)
-					.single();
-
-				if (fetchErr || !backupRecord)
-					throw fetchErr || new Error("No backup data found in Supabase");
-				bd = backupRecord.data;
-			} else {
-				const { getBackupsFromTurso } = await import("../lib/turso");
-				const tb = await getBackupsFromTurso(currentCongregation.id);
-				const match = tb.find((b) => b.id === id);
-				if (!match) throw new Error("Copia no encontrada en Turso");
-				bd = JSON.parse(match.data);
-			}
-
-			// 2. Perform restoration table by table.
-			const congId = currentCongregation?.id;
-
-			// To avoid foreign key constraint errors during delete, we delete in reverse order of dependence,
-			// but actually we can just delete from main tables, cascading will handle the rest natively IF set up,
-			// but since we don't know the cascade setup, we do it in order:
-			if (bd.publicadores?.length > 0) {
-				await supabase
-					.from("visitas_pastoral")
-					.delete()
-					.in(
-						"publicador_nombre",
-						bd.publicadores.map((p: any) => p.nombre),
-					);
-			}
-			await supabase
-				.from("informes_ministerio")
-				.delete()
-				.eq("congregation_id", congId);
-			if (bd.grupos?.length > 0) {
-				await supabase
-					.from("miembros_grupo")
-					.delete()
-					.in(
-						"grupo_id",
-						bd.grupos.map((g: any) => g.id),
-					);
-			}
-			await supabase.from("programas").delete().eq("congregation_id", congId);
-			await supabase.from("grupos").delete().eq("congregation_id", congId);
-			await supabase
-				.from("publicadores")
-				.delete()
-				.eq("congregation_id", congId);
-
-			// Insert old data
-			if (bd.publicadores?.length > 0)
-				await supabase.from("publicadores").insert(bd.publicadores);
-			if (bd.grupos?.length > 0)
-				await supabase.from("grupos").insert(bd.grupos);
-			if (bd.programas?.length > 0)
-				await supabase.from("programas").insert(bd.programas);
-			if (bd.miembros_grupo?.length > 0)
-				await supabase.from("miembros_grupo").insert(bd.miembros_grupo);
-			if (bd.informes_ministerio?.length > 0)
-				await supabase
-					.from("informes_ministerio")
-					.insert(bd.informes_ministerio);
-			if (bd.visitas_pastoral?.length > 0)
-				await supabase.from("visitas_pastoral").insert(bd.visitas_pastoral);
-
-			setStatusMessage({
-				text: "Copia restaurada exitosamente. Recarga la página para ver los cambios.",
-				type: "success",
-			});
-		} catch (error: any) {
-			console.error("Restore error", error);
-			setStatusMessage({
-				text: `Error al restaurar: ${error.message}`,
-				type: "error",
-			});
-		} finally {
-			setRestoringId(null);
-		}
 	};
 
 	const handleSyncToTurso = async () => {
@@ -479,7 +516,7 @@ export default function CopiasSeguridad({
 			document.body.removeChild(link);
 		} catch (err: any) {
 			console.error("Error creating template CSV:", err);
-			alert("Error al crear plantilla: " + err.message);
+			setStatusMessage({ text: "Error al crear plantilla: " + err.message, type: "error" });
 		}
 	};
 
@@ -587,7 +624,7 @@ export default function CopiasSeguridad({
 			document.body.removeChild(link);
 		} catch (err: any) {
 			console.error("Error creating pub template CSV:", err);
-			alert("Error al crear plantilla: " + err.message);
+			setStatusMessage({ text: "Error al crear plantilla: " + err.message, type: "error" });
 		}
 	};
 
@@ -1471,618 +1508,248 @@ export default function CopiasSeguridad({
 	};
 
 	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1
-				style={{
-					fontSize: "1.8rem",
-					fontWeight: "800",
-					textAlign: "center",
-					marginBottom: "1.5rem",
-					color: "var(--primary-color)",
-				}}
-			>
-				Gestión de Copias de Seguridad
-			</h1>
+		<div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-6">
+			{/* Page Header */}
+			<div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+				<div className="flex items-center gap-3">
+					<div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+						<ShieldCheck className="w-5 h-5" />
+					</div>
+					<div>
+						<h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white m-0">
+							Copias de Seguridad e Importación Masiva
+						</h1>
+						<p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 m-0">
+							Respalda la congregación en la nube (Supabase + Turso) o importa datos masivos por CSV.
+						</p>
+					</div>
+				</div>
+
+				{!isReadOnly && (
+					<div className="flex flex-wrap items-center gap-2">
+						<button
+							type="button"
+							onClick={handleCreateBackup}
+							className="ds-btn-primary bg-emerald-600 hover:bg-emerald-700 text-xs sm:text-sm"
+						>
+							<CloudUpload className="w-4 h-4" />
+							<span>Crear Copia en la Nube</span>
+						</button>
+						<button
+							type="button"
+							onClick={handleDownloadCurrent}
+							className="ds-btn-secondary text-xs sm:text-sm text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/70"
+						>
+							<Download className="w-4 h-4" />
+							<span>Descargar JSON</span>
+						</button>
+						<button
+							type="button"
+							onClick={handleShareCurrent}
+							className="ds-btn-secondary text-xs sm:text-sm text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800/70"
+						>
+							<Share2 className="w-4 h-4" />
+							<span>Compartir</span>
+						</button>
+					</div>
+				)}
+			</div>
 
 			{statusMessage && (
-				<div
-					style={{
-						padding: "12px",
-						borderRadius: "8px",
-						marginBottom: "1rem",
-						textAlign: "center",
-						backgroundColor:
-							statusMessage.type === "success"
-								? "#d1fae5"
-								: statusMessage.type === "error"
-									? "#fee2e2"
-									: "#e0f2fe",
-						color:
-							statusMessage.type === "success"
-								? "#065f46"
-								: statusMessage.type === "error"
-									? "#991b1b"
-									: "#0369a1",
-						fontWeight: "bold",
-					}}
-				>
-					{statusMessage.text}
+				<div className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-2.5 ${
+					statusMessage.type === "success"
+						? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300"
+						: statusMessage.type === "error"
+							? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300"
+							: "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300"
+				}`}>
+					{statusMessage.type === "success" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+					<span>{statusMessage.text}</span>
 				</div>
 			)}
 
-			{!isReadOnly && (
-				<div
-					style={{
-						display: "flex",
-						gap: "15px",
-						justifyContent: "center",
-						marginBottom: "2rem",
-					}}
-				>
-					<button
-						onClick={handleCreateBackup}
-						style={{
-							padding: "10px 20px",
-							backgroundColor: "white",
-							color: "#10b981",
-							border: "2px solid #10b981",
-							borderRadius: "8px",
-							fontWeight: "bold",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: "8px",
-						}}
-					>
-						<i className="fas fa-cloud-upload-alt"></i> Crear Copia en la Nube
-					</button>
-
-					<button
-						onClick={handleDownloadCurrent}
-						style={{
-							padding: "10px 20px",
-							backgroundColor: "white",
-							color: "#3b82f6",
-							border: "2px solid #3b82f6",
-							borderRadius: "8px",
-							fontWeight: "bold",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: "8px",
-						}}
-					>
-						<i className="fas fa-file-download"></i> Descargar Datos Actuales
-					</button>
-
-					<button
-						onClick={handleShareCurrent}
-						style={{
-							padding: "10px 20px",
-							backgroundColor: "white",
-							color: "#8b5cf6",
-							border: "2px solid #8b5cf6",
-							borderRadius: "8px",
-							fontWeight: "bold",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							gap: "8px",
-						}}
-					>
-						<i className="fas fa-share-alt"></i> Compartir (Drive/Correo)
-					</button>
-				</div>
-			)}
-
-			{/* Sección de estado de Base de Datos Espejo Turso */}
-			<div
-				style={{
-					backgroundColor: "#eff6ff",
-					border: "1px solid #bfdbfe",
-					borderRadius: "12px",
-					padding: "20px",
-					marginBottom: "2rem",
-					display: "flex",
-					flexDirection: "column",
-					gap: "15px",
-				}}
-			>
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "12px",
-						flexWrap: "wrap",
-						justifyContent: "space-between",
-					}}
-				>
-					<div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-						<div
-							style={{
-								backgroundColor: "#3b82f6",
-								color: "white",
-								borderRadius: "50%",
-								width: "40px",
-								height: "40px",
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								fontSize: "1.2rem",
-							}}
-						>
-							<i className="fas fa-shield-alt"></i>
+			{/* Turso Mirror Status Card */}
+			<div className="ds-card p-5 space-y-4 bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/60">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div className="flex items-center gap-3">
+						<div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+							<Server className="w-5 h-5" />
 						</div>
 						<div>
-							<h2
-								style={{
-									fontSize: "1.1rem",
-									margin: 0,
-									fontWeight: "bold",
-									color: "#1e3a8a",
-								}}
-							>
+							<h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white m-0">
 								Respaldo Espejo en Base de Datos Turso LibSQL
 							</h2>
-							<p
-								style={{
-									margin: "2px 0 0 0",
-									fontSize: "0.85rem",
-									color: "#1e40af",
-								}}
-							>
-								Estado del Dispositivo:{" "}
-								<strong style={{ color: "#15803d" }}>
-									● OPERATIVO Y ACTIVO
-								</strong>
+							<p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 m-0 mt-0.5">
+								Estado del servicio: Operativo y Activo
 							</p>
 						</div>
 					</div>
 
 					{!isReadOnly && (
 						<button
+							type="button"
 							onClick={handleSyncToTurso}
 							disabled={isSyncingTurso || loading}
-							style={{
-								padding: "10px 16px",
-								backgroundColor: isSyncingTurso ? "#cbd5e1" : "#3b82f6",
-								color: "white",
-								border: "none",
-								borderRadius: "8px",
-								fontWeight: "bold",
-								cursor: isSyncingTurso ? "not-allowed" : "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "8px",
-								transition: "background-color 0.2s",
-								boxShadow: "0 2px 4px rgba(59,130,246,0.2)",
-							}}
+							className="ds-btn-primary text-xs sm:text-sm"
 						>
-							<i
-								className={`fas ${isSyncingTurso ? "fa-spinner fa-spin" : "fa-sync-alt"}`}
-							></i>
-							{isSyncingTurso
-								? "Sincronizando..."
-								: "Sincronizar Historial a Turso"}
+							<RefreshCw className={`w-4 h-4 ${isSyncingTurso ? "animate-spin" : ""}`} />
+							<span>{isSyncingTurso ? "Sincronizando..." : "Sincronizar Historial a Turso"}</span>
 						</button>
 					)}
 				</div>
 
-				<div
-					style={{
-						backgroundColor: "white",
-						borderRadius: "8px",
-						padding: "12px 16px",
-						border: "1px solid #dbeafe",
-						fontSize: "0.8rem",
-						fontFamily: "monospace",
-						color: "#475569",
-						display: "flex",
-						flexDirection: "column",
-						gap: "4px",
-					}}
-				>
-					<div>
-						<strong>Dirección URL LibSQL:</strong>{" "}
+				<div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+					<div className="font-mono break-all">
+						<strong className="text-slate-900 dark:text-white">URL LibSQL:</strong>{" "}
 						libsql://congregacion-15-de-julio-15dejulio.aws-us-east-1.turso.io
 					</div>
-					<div>
-						<strong>Clave API Token:</strong>{" "}
-						eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9...kp_b_ [Configurada en código]
+					<div className="font-mono break-all">
+						<strong className="text-slate-900 dark:text-white">API Token:</strong>{" "}
+						eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9...kp_b_ [Configurado]
 					</div>
-					<div
-						style={{
-							borderTop: "1px solid #f1f5f9",
-							marginTop: "6px",
-							paddingTop: "6px",
-							color: "#1e40af",
-							fontFamily:
-								'-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-						}}
-					>
-						💡 <strong>¿Cómo funciona el espejo?</strong> Cada vez que creas una
-						"Copia en la Nube", el sistema guarda automáticamente una copia en
-						Supabase y de manera simultánea replica un respaldo espejo idéntico
-						en tu base de datos de Turso. Si llegas a necesitarlo, puedes
-						restaurar directamente desde cualquiera de las dos nubes.
+					<div className="border-t border-slate-100 dark:border-slate-800 pt-2 mt-2 text-blue-700 dark:text-blue-300 leading-relaxed">
+						<strong>¿Cómo funciona el espejo?</strong> Al crear una copia en la nube, se guarda en Supabase y simultáneamente se replica en Turso. Puedes restaurar desde cualquiera de los dos repositorios.
 					</div>
 				</div>
 			</div>
 
-			{/* Dos Columnas de Historial */}
-			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-				{/* PANEL SUPABASE */}
-				<div
-					style={{
-						backgroundColor: "white",
-						borderRadius: "12px",
-						padding: "20px",
-						boxShadow: "0 4px 6px rgba(0,0,0,0.05)",
-						border: "1px solid #e5e7eb",
-					}}
-				>
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							alignItems: "center",
-							marginBottom: "1rem",
-							borderBottom: "2px solid #10b981",
-							paddingBottom: "8px",
-						}}
-					>
-						<h2
-							style={{
-								fontSize: "1.05rem",
-								fontWeight: "bold",
-								color: "#065f46",
-								display: "flex",
-								alignItems: "center",
-								gap: "8px",
-								margin: 0,
-							}}
-						>
-							<i className="fas fa-cloud" style={{ color: "#10b981" }}></i>{" "}
-							Historial en Supabase (Nube Principal)
+			{/* Two History Columns */}
+			<div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+				{/* SUPABASE PANEL */}
+				<div className="ds-card p-5 space-y-4">
+					<div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+						<h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white m-0 flex items-center gap-2">
+							<Cloud className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+							<span>Historial en Supabase</span>
 						</h2>
-						<span
-							style={{
-								fontSize: "0.75rem",
-								backgroundColor: "#d1fae5",
-								color: "#065f46",
-								padding: "2px 8px",
-								borderRadius: "12px",
-								fontWeight: "bold",
-							}}
-						>
-							{backups.length} Copias
+						<span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 tabular-nums">
+							{backups.length} copias
 						</span>
 					</div>
 
 					{loading ? (
-						<p
-							style={{ textAlign: "center", color: "#6b7280", padding: "20px" }}
-						>
-							Cargando copias...
-						</p>
+						<div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+							<Loader2 className="w-4 h-4 animate-spin" />
+							<span>Cargando copias...</span>
+						</div>
 					) : backups.length === 0 ? (
-						<div
-							style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}
-						>
-							<i
-								className="fas fa-box-open"
-								style={{
-									fontSize: "2rem",
-									color: "#cbd5e1",
-									marginBottom: "10px",
-									display: "block",
-								}}
-							></i>
-							Sin copias en Supabase.
+						<div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+							<Box className="w-7 h-7 mx-auto text-slate-300 dark:text-slate-600" />
+							<p className="m-0">Sin copias en Supabase.</p>
 						</div>
 					) : (
-						<ul
-							style={{
-								listStyle: "none",
-								padding: 0,
-								margin: 0,
-								maxHeight: "420px",
-								overflowY: "auto",
-							}}
-						>
+						<ul className="list-none p-0 m-0 max-h-[400px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
 							{backups.map((backup, idx) => (
-								<li
-									key={backup.id || `backup-${idx}`}
-									style={{
-										display: "flex",
-										justifyContent: "space-between",
-										alignItems: "center",
-										padding: "12px 8px",
-										borderBottom: "1px solid #f3f4f6",
-										gap: "10px",
-									}}
-								>
-									<div style={{ flex: 1, minWidth: 0 }}>
-										<h3
-											style={{
-												margin: "0 0 3px 0",
-												fontSize: "0.9rem",
-												color: "#374151",
-												textOverflow: "ellipsis",
-												overflow: "hidden",
-												whiteSpace: "nowrap",
-											}}
-											title={backup.description}
-										>
+								<li key={backup.id || `backup-${idx}`} className="py-3 flex items-center justify-between gap-3">
+									<div className="min-w-0 flex-1">
+										<h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100 m-0 truncate" title={backup.description}>
 											{backup.description}
 										</h3>
-										<div
-											style={{
-												fontSize: "0.75rem",
-												color: "#6b7280",
-												display: "flex",
-												alignItems: "center",
-												gap: "4px",
-											}}
-										>
-											<i className="far fa-clock"></i>{" "}
-											{new Date(backup.created_at).toLocaleString()}
+										<div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+											<Clock className="w-3 h-3 shrink-0" />
+											<span>{new Date(backup.created_at).toLocaleString()}</span>
 										</div>
 									</div>
-									<div style={{ display: "flex", gap: "6px" }}>
-										{!isReadOnly && (
-											<>
-												<button
-													onClick={() =>
-														handleRestoreBackup(backup.id, "supabase")
-													}
-													disabled={restoringId !== null}
-													style={{
-														padding: "6px 10px",
-														backgroundColor:
-															restoringId === backup.id ? "#9ca3af" : "#10b981",
-														color: "white",
-														border: "none",
-														borderRadius: "6px",
-														cursor: restoringId ? "not-allowed" : "pointer",
-														fontWeight: "bold",
-														fontSize: "0.75rem",
-														display: "flex",
-														alignItems: "center",
-														gap: "4px",
-													}}
-												>
-													<i className="fas fa-history"></i> Restaurar
-												</button>
-												<button
-													onClick={() =>
-														handleDeleteBackup(backup.id, "supabase")
-													}
-													disabled={restoringId !== null}
-													style={{
-														padding: "6px 8px",
-														backgroundColor: "white",
-														color: "#ef4444",
-														border: "1px solid #ef4444",
-														borderRadius: "6px",
-														cursor: restoringId ? "not-allowed" : "pointer",
-														fontSize: "0.75rem",
-														display: "flex",
-														alignItems: "center",
-														justifyContent: "center",
-													}}
-												>
-													<i className="fas fa-trash"></i>
-												</button>
-											</>
-										)}
-									</div>
+									{!isReadOnly && (
+										<div className="flex items-center gap-1.5 shrink-0">
+											<button
+												type="button"
+												onClick={() => handleRestoreBackup(backup.id, "supabase")}
+												disabled={restoringId !== null}
+												className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+											>
+												<RotateCcw className="w-3 h-3" />
+												<span>Restaurar</span>
+											</button>
+											<button
+												type="button"
+												onClick={() => handleDeleteBackup(backup.id, "supabase")}
+												disabled={restoringId !== null}
+												className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer disabled:opacity-50"
+												title="Eliminar copia"
+											>
+												<Trash2 className="w-3.5 h-3.5" />
+											</button>
+										</div>
+									)}
 								</li>
 							))}
 						</ul>
 					)}
 				</div>
 
-				{/* PANEL TURSO */}
-				<div
-					style={{
-						backgroundColor: "white",
-						borderRadius: "12px",
-						padding: "20px",
-						boxShadow: "0 4px 6px rgba(0,0,0,0.05)",
-						border: "1px solid #e5e7eb",
-					}}
-				>
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							alignItems: "center",
-							marginBottom: "1rem",
-							borderBottom: "2px solid #3b82f6",
-							paddingBottom: "8px",
-						}}
-					>
-						<h2
-							style={{
-								fontSize: "1.05rem",
-								fontWeight: "bold",
-								color: "#1e3a8a",
-								display: "flex",
-								alignItems: "center",
-								gap: "8px",
-								margin: 0,
-							}}
-						>
-							<i className="fas fa-server" style={{ color: "#3b82f6" }}></i>{" "}
-							Espejo en Turso (Nube de Respaldo)
+				{/* TURSO PANEL */}
+				<div className="ds-card p-5 space-y-4">
+					<div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+						<h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white m-0 flex items-center gap-2">
+							<Server className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+							<span>Espejo en Turso</span>
 						</h2>
-						<span
-							style={{
-								fontSize: "0.75rem",
-								backgroundColor: "#dbeafe",
-								color: "#1e40af",
-								padding: "2px 8px",
-								borderRadius: "12px",
-								fontWeight: "bold",
-							}}
-						>
-							{tursoBackups.length} Copias
+						<span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 tabular-nums">
+							{tursoBackups.length} copias
 						</span>
 					</div>
 
 					{loading ? (
-						<p
-							style={{ textAlign: "center", color: "#6b7280", padding: "20px" }}
-						>
-							Cargando copias espejo...
-						</p>
+						<div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+							<Loader2 className="w-4 h-4 animate-spin" />
+							<span>Cargando copias espejo...</span>
+						</div>
 					) : tursoStatus === "error" ? (
-						<div
-							style={{
-								textAlign: "center",
-								padding: "2rem",
-								color: "#ef4444",
-								fontSize: "0.85rem",
-							}}
-						>
-							<i
-								className="fas fa-exclamation-triangle"
-								style={{
-									fontSize: "2rem",
-									color: "#ef4444",
-									marginBottom: "10px",
-									display: "block",
-								}}
-							></i>
-							Fallo al conectar con Turso LibSQL. Confirma las credenciales.
+						<div className="py-10 text-center text-xs text-rose-600 dark:text-rose-400 space-y-2">
+							<AlertTriangle className="w-7 h-7 mx-auto" />
+							<p className="m-0">Fallo al conectar con Turso LibSQL. Confirma las credenciales.</p>
 						</div>
 					) : tursoBackups.length === 0 ? (
-						<div
-							style={{ textAlign: "center", padding: "2rem", color: "#6b7280" }}
-						>
-							<i
-								className="fas fa-folder-open"
-								style={{
-									fontSize: "2rem",
-									color: "#cbd5e1",
-									marginBottom: "10px",
-									display: "block",
-								}}
-							></i>
-							No hay copias guardadas en Turso.
-							<br />
-							<button
-								onClick={handleSyncToTurso}
-								disabled={isSyncingTurso}
-								style={{
-									marginTop: "10px",
-									padding: "6px 12px",
-									backgroundColor: "#eff6ff",
-									border: "1px solid #bfdbfe",
-									color: "#2563eb",
-									borderRadius: "6px",
-									fontWeight: "bold",
-									fontSize: "0.8rem",
-									cursor: "pointer",
-								}}
-							>
-								Sincronizar espejo ahora ⚡
-							</button>
+						<div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+							<FolderOpen className="w-7 h-7 mx-auto text-slate-300 dark:text-slate-600" />
+							<p className="m-0">No hay copias guardadas en Turso.</p>
+							{!isReadOnly && (
+								<button
+									type="button"
+									onClick={handleSyncToTurso}
+									disabled={isSyncingTurso}
+									className="ds-btn-secondary py-1.5 px-3 text-xs text-blue-600 dark:text-blue-400"
+								>
+									Sincronizar espejo ahora
+								</button>
+							)}
 						</div>
 					) : (
-						<ul
-							style={{
-								listStyle: "none",
-								padding: 0,
-								margin: 0,
-								maxHeight: "420px",
-								overflowY: "auto",
-							}}
-						>
+						<ul className="list-none p-0 m-0 max-h-[400px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
 							{tursoBackups.map((bk, idx) => (
-								<li
-									key={bk.id || `turso-backup-${idx}`}
-									style={{
-										display: "flex",
-										justifyContent: "space-between",
-										alignItems: "center",
-										padding: "12px 8px",
-										borderBottom: "1px solid #f3f4f6",
-										gap: "10px",
-									}}
-								>
-									<div style={{ flex: 1, minWidth: 0 }}>
-										<h3
-											style={{
-												margin: "0 0 3px 0",
-												fontSize: "0.9rem",
-												color: "#374151",
-												textOverflow: "ellipsis",
-												overflow: "hidden",
-												whiteSpace: "nowrap",
-											}}
-											title={bk.description}
-										>
+								<li key={bk.id || `turso-backup-${idx}`} className="py-3 flex items-center justify-between gap-3">
+									<div className="min-w-0 flex-1">
+										<h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100 m-0 truncate" title={bk.description}>
 											{bk.description}
 										</h3>
-										<div
-											style={{
-												fontSize: "0.75rem",
-												color: "#6b7280",
-												display: "flex",
-												alignItems: "center",
-												gap: "4px",
-											}}
-										>
-											<i className="far fa-clock"></i>{" "}
-											{new Date(bk.created_at).toLocaleString()}
+										<div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+											<Clock className="w-3 h-3 shrink-0" />
+											<span>{new Date(bk.created_at).toLocaleString()}</span>
 										</div>
 									</div>
-									<div style={{ display: "flex", gap: "6px" }}>
-										{!isReadOnly && (
-											<>
-												<button
-													onClick={() => handleRestoreBackup(bk.id, "turso")}
-													disabled={restoringId !== null}
-													style={{
-														padding: "6px 10px",
-														backgroundColor:
-															restoringId === bk.id ? "#9ca3af" : "#2563eb",
-														color: "white",
-														border: "none",
-														borderRadius: "6px",
-														cursor: restoringId ? "not-allowed" : "pointer",
-														fontWeight: "bold",
-														fontSize: "0.75rem",
-														display: "flex",
-														alignItems: "center",
-														gap: "4px",
-													}}
-												>
-													<i className="fas fa-history"></i> Restaurar
-												</button>
-												<button
-													onClick={() => handleDeleteBackup(bk.id, "turso")}
-													disabled={restoringId !== null}
-													style={{
-														padding: "6px 8px",
-														backgroundColor: "white",
-														color: "#ef4444",
-														border: "1px solid #ef4444",
-														borderRadius: "6px",
-														cursor: restoringId ? "not-allowed" : "pointer",
-														fontSize: "0.75rem",
-														display: "flex",
-														alignItems: "center",
-														justifyContent: "center",
-													}}
-												>
-													<i className="fas fa-trash"></i>
-												</button>
-											</>
-										)}
-									</div>
+									{!isReadOnly && (
+										<div className="flex items-center gap-1.5 shrink-0">
+											<button
+												type="button"
+												onClick={() => handleRestoreBackup(bk.id, "turso")}
+												disabled={restoringId !== null}
+												className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+											>
+												<RotateCcw className="w-3 h-3" />
+												<span>Restaurar</span>
+											</button>
+											<button
+												type="button"
+												onClick={() => handleDeleteBackup(bk.id, "turso")}
+												disabled={restoringId !== null}
+												className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer disabled:opacity-50"
+												title="Eliminar copia"
+											>
+												<Trash2 className="w-3.5 h-3.5" />
+											</button>
+										</div>
+									)}
 								</li>
 							))}
 						</ul>
@@ -2090,689 +1757,240 @@ export default function CopiasSeguridad({
 				</div>
 			</div>
 
-			{/* Nueva sección: Importación y Exportación Masiva (Excel/CSV) */}
-			<div
-				style={{
-					marginTop: "2rem",
-					backgroundColor: "white",
-					borderRadius: "12px",
-					padding: "24px",
-					boxShadow: "0 4px 6px rgba(0,0,0,0.05)",
-				}}
-			>
-				<div
-					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						alignItems: "center",
-						borderBottom: "1px solid #e5e7eb",
-						paddingBottom: "12px",
-						marginBottom: "1.5rem",
-						flexWrap: "wrap",
-						gap: "10px",
-					}}
-				>
-					<h2
-						style={{
-							fontSize: "1.25rem",
-							fontWeight: "800",
-							color: "var(--primary-color)",
-							display: "flex",
-							alignItems: "center",
-							gap: "10px",
-							margin: 0,
-						}}
-					>
-						<i className="fas fa-file-excel" style={{ color: "#10b981" }}></i>{" "}
-						Importación y Exportación Masiva (Excel / CSV)
+			{/* Bulk CSV Import/Export */}
+			<div className="ds-card p-5 sm:p-6 space-y-5">
+				<div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+					<h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white m-0 flex items-center gap-2">
+						<FileSpreadsheet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+						<span>Importación y Exportación Masiva (Excel / CSV)</span>
 					</h2>
-					<div style={{ display: "flex", gap: "10px" }}>
-						<div
-							style={{
-								display: "flex",
-								backgroundColor: "#f1f5f9",
-								borderRadius: "8px",
-								padding: "4px",
-							}}
-						>
+
+					<div className="flex flex-wrap items-center gap-2">
+						<div className="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
 							<button
+								type="button"
 								onClick={() => setActiveImportTab("reports")}
-								style={{
-									padding: "6px 12px",
-									backgroundColor:
-										activeImportTab === "reports" ? "white" : "transparent",
-									color: activeImportTab === "reports" ? "#3b82f6" : "#64748b",
-									border: "none",
-									borderRadius: "6px",
-									fontWeight: activeImportTab === "reports" ? "bold" : "normal",
-									fontSize: "0.85rem",
-									cursor: "pointer",
-									boxShadow:
-										activeImportTab === "reports"
-											? "0 1px 3px rgba(0,0,0,0.1)"
-											: "none",
-								}}
+								className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+									activeImportTab === "reports"
+										? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+										: "text-slate-500 dark:text-slate-400"
+								}`}
 							>
-								<i
-									className="fas fa-file-invoice"
-									style={{ marginRight: "6px" }}
-								></i>{" "}
-								Informes
+								<FileText className="w-3.5 h-3.5" />
+								<span>Informes</span>
 							</button>
 							<button
+								type="button"
 								onClick={() => setActiveImportTab("publishers")}
-								style={{
-									padding: "6px 12px",
-									backgroundColor:
-										activeImportTab === "publishers" ? "white" : "transparent",
-									color:
-										activeImportTab === "publishers" ? "#3b82f6" : "#64748b",
-									border: "none",
-									borderRadius: "6px",
-									fontWeight:
-										activeImportTab === "publishers" ? "bold" : "normal",
-									fontSize: "0.85rem",
-									cursor: "pointer",
-									boxShadow:
-										activeImportTab === "publishers"
-											? "0 1px 3px rgba(0,0,0,0.1)"
-											: "none",
-								}}
+								className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+									activeImportTab === "publishers"
+										? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+										: "text-slate-500 dark:text-slate-400"
+								}`}
 							>
-								<i className="fas fa-users" style={{ marginRight: "6px" }}></i>{" "}
-								Publicadores (S-21)
+								<Users className="w-3.5 h-3.5" />
+								<span>Publicadores (S-21)</span>
 							</button>
 						</div>
+
 						<button
+							type="button"
 							onClick={() => setShowDocs(!showDocs)}
-							style={{
-								padding: "6px 12px",
-								backgroundColor: "#f1f5f9",
-								color: "#475569",
-								border: "1px solid #cbd5e1",
-								borderRadius: "6px",
-								fontWeight: "600",
-								fontSize: "0.85rem",
-								cursor: "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "6px",
-							}}
+							className="ds-btn-secondary py-1.5 px-3 text-xs"
 						>
-							<i
-								className={`fas ${showDocs ? "fa-chevron-up" : "fa-question-circle"}`}
-							></i>{" "}
-							{showDocs ? "Ocultar Instrucciones" : "Instrucciones"}
+							{showDocs ? <ChevronUp className="w-3.5 h-3.5" /> : <HelpCircle className="w-3.5 h-3.5" />}
+							<span>{showDocs ? "Ocultar Ayuda" : "Instrucciones"}</span>
 						</button>
 					</div>
 				</div>
 
 				{activeImportTab === "reports" && (
-					<>
+					<div className="space-y-5">
 						{showDocs && (
-							<div
-								style={{
-									backgroundColor: "#f0fdf4",
-									border: "1px solid #bbf7d0",
-									borderRadius: "8px",
-									padding: "16px",
-									marginBottom: "1.5rem",
-									color: "#166534",
-									fontSize: "0.9rem",
-									lineHeight: "1.5",
-								}}
-							>
-								<h4
-									style={{
-										fontWeight: "bold",
-										margin: "0 0 8px 0",
-										fontSize: "0.95rem",
-										display: "flex",
-										alignItems: "center",
-										gap: "6px",
-									}}
-								>
-									<i className="fas fa-lightbulb"></i> Instrucciones especiales
-									para pasar más de 100 archivos Excel:
+							<div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 p-4 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 space-y-2">
+								<h4 className="font-bold m-0 flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
+									<Lightbulb className="w-4 h-4" />
+									<span>Instrucciones rápidas para importar Excel en CSV</span>
 								</h4>
-								<ol style={{ paddingLeft: "20px", margin: 0 }}>
-									<li style={{ marginBottom: "6px" }}>
-										<strong>Conversión rápida a CSV:</strong> Abre cada archivo
-										Excel, haz clic en <em>Archivo → Guardar como</em>, y
-										selecciona el tipo{" "}
-										<strong>CSV (delimitado por comas) (*.csv)</strong>.
+								<ol className="pl-5 m-0 space-y-1.5 text-xs sm:text-sm">
+									<li>
+										<strong>Conversión a CSV:</strong> En Excel ve a <em>Archivo → Guardar como</em> y elige <strong>CSV (delimitado por comas) (*.csv)</strong>.
 									</li>
-									<li style={{ marginBottom: "6px" }}>
-										<strong>Columnas admitidas sencillas:</strong> El sistema es
-										inteligente y detectará automáticamente las columnas. Solo
-										necesitas columnas llamadas:
-										<span
-											style={{
-												fontFamily: "monospace",
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-												margin: "0 4px",
-											}}
-										>
-											Nombre
-										</span>
-										,
-										<span
-											style={{
-												fontFamily: "monospace",
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-												margin: "0 4px",
-											}}
-										>
-											Mes
-										</span>
-										,
-										<span
-											style={{
-												fontFamily: "monospace",
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-												margin: "0 4px",
-											}}
-										>
-											Horas
-										</span>
-										,
-										<span
-											style={{
-												fontFamily: "monospace",
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-												margin: "0 4px",
-											}}
-										>
-											Horas Especiales
-										</span>
-										,
-										<span
-											style={{
-												fontFamily: "monospace",
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-												margin: "0 4px",
-											}}
-										>
-											Estudios
-										</span>{" "}
-										y
-										<span
-											style={{
-												fontFamily: "monospace",
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-												margin: "0 4px",
-											}}
-										>
-											Notas
-										</span>
-										.
+									<li>
+										<strong>Columnas admitidas:</strong>{" "}
+										{["Nombre", "Mes", "Horas", "Horas Especiales", "Estudios", "Notas"].map(col => (
+											<code key={col} className="mx-0.5 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/70 font-mono text-[11px]">{col}</code>
+										))}
 									</li>
-									<li style={{ marginBottom: "6px" }}>
-										<strong>Formato de Mes Flexible:</strong> Puedes escribir el
-										mes en el formato{" "}
-										<code
-											style={{
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-											}}
-										>
-											AAAA-MM
-										</code>{" "}
-										(ej. 2026-03), o simplemente escribirlo en español, como{" "}
-										<code
-											style={{
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-											}}
-										>
-											Marzo 2026
-										</code>{" "}
-										o{" "}
-										<code
-											style={{
-												backgroundColor: "#e2f0d9",
-												padding: "2px 4px",
-												borderRadius: "3px",
-											}}
-										>
-											03/2026
-										</code>
-										. El sistema lo convertirá automáticamente.
+									<li>
+										<strong>Formato de Mes Flexible:</strong> Usa <code className="font-mono">AAAA-MM</code> (ej. 2026-03), <code className="font-mono">Marzo 2026</code> o <code className="font-mono">03/2026</code>.
 									</li>
-									<li style={{ marginBottom: "6px" }}>
-										<strong>Carga inteligente de publicadores nuevos:</strong>{" "}
-										Si activas la casilla "Crear publicadores automáticamente",
-										no necesitas darlos de alta antes; el sistema los registrará
-										por ti al importar los informes.
-									</li>
-									<li style={{ marginBottom: "6px" }}>
-										<strong>Archivos Multi-Mes:</strong> En lugar de importar
-										100 archivos uno a uno, puedes copiar y consolidar tus datos
-										en un solo archivo CSV maestro con los datos de todos los
-										meses de cada publicador, y cargarlo todo de una sola vez.
+									<li>
+										<strong>Multi-Mes:</strong> Consolida varios meses en un solo CSV maestro para importarlos en una sola operación.
 									</li>
 								</ol>
 							</div>
 						)}
 
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-							<div
-								style={{
-									border: "1px solid #e2e8f0",
-									borderRadius: "8px",
-									padding: "16px",
-									display: "flex",
-									flexDirection: "column",
-									justifyContent: "space-between",
-								}}
-							>
-								<div>
-									<h3
-										style={{
-											margin: "0 0 10px 0",
-											fontSize: "1rem",
-											fontWeight: "bold",
-											color: "#334155",
-											display: "flex",
-											alignItems: "center",
-											gap: "6px",
-										}}
-									>
-										<i
-											className="fas fa-download"
-											style={{ color: "#3b82f6" }}
-										></i>{" "}
-										1. Descargar Datos y Plantilla del Mes
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+							<div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between gap-4">
+								<div className="space-y-3">
+									<h3 className="m-0 text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+										<Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+										<span>1. Descargar Datos y Plantilla del Mes</span>
 									</h3>
-									<p
-										style={{
-											fontSize: "0.85rem",
-											color: "#64748b",
-											margin: "0 0 16px 0",
-											lineHeight: "1.4",
-										}}
-									>
-										Descarga un archivo CSV pre-rellenado con los nombres de
-										todos los publicadores registrados actualmente y las
-										horas/datos que ya tengan guardados en este mes. Así puedes
-										editar los datos actuales en Excel y volverlos a cargar.
+									<p className="text-xs text-slate-600 dark:text-slate-400 m-0 leading-relaxed">
+										Descarga un CSV pre-rellenado con los publicadores actuales y las horas ya registradas del mes seleccionado.
 									</p>
-									<div style={{ marginBottom: "16px" }}>
-										<label
-											style={{
-												display: "block",
-												fontSize: "0.8rem",
-												fontWeight: "bold",
-												color: "#475569",
-												marginBottom: "6px",
-											}}
-										>
-											Selecciona el Mes para la plantilla:
-										</label>
+									<div>
+										<label className="ds-label">Selecciona el mes</label>
 										<input
 											type="month"
 											value={templateMonth}
 											onChange={(e) => setTemplateMonth(e.target.value)}
-											style={{
-												padding: "8px",
-												borderRadius: "6px",
-												border: "1px solid #cbd5e1",
-												fontSize: "0.9rem",
-												width: "100%",
-												maxWidth: "200px",
-												color: "#334155",
-											}}
+											className="ds-input max-w-[210px]"
 										/>
 									</div>
 								</div>
 								<button
+									type="button"
 									onClick={handleDownloadTemplate}
-									style={{
-										padding: "10px 16px",
-										backgroundColor: "#f0f9ff",
-										color: "#0284c7",
-										border: "2px solid #0284c7",
-										borderRadius: "8px",
-										fontWeight: "bold",
-										cursor: "pointer",
-										display: "flex",
-										alignItems: "center",
-										justifyContent: "center",
-										gap: "8px",
-										transition: "all 0.2s",
-										width: "100%",
-									}}
+									className="ds-btn-secondary w-full text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/70"
 								>
-									<i className="fas fa-file-csv"></i> Descargar Plantilla
-									Prefiltrada
+									<FileSpreadsheet className="w-4 h-4" />
+									<span>Descargar Plantilla Prefiltrada</span>
 								</button>
 							</div>
 
-							<div
-								style={{
-									border: "1px solid #e2e8f0",
-									borderRadius: "8px",
-									padding: "16px",
-									display: "flex",
-									flexDirection: "column",
-									justifyContent: "space-between",
-								}}
-							>
-								<div>
-									<h3
-										style={{
-											margin: "0 0 10px 0",
-											fontSize: "1rem",
-											fontWeight: "bold",
-											color: "#334155",
-											display: "flex",
-											alignItems: "center",
-											gap: "6px",
-										}}
-									>
-										<i
-											className="fas fa-upload"
-											style={{ color: "#10b981" }}
-										></i>{" "}
-										2. Cargar Archivo de Informes (CSV)
+							<div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between gap-3">
+								<div className="space-y-3">
+									<h3 className="m-0 text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+										<Upload className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+										<span>2. Cargar Archivo de Informes (CSV)</span>
 									</h3>
-									<p
-										style={{
-											fontSize: "0.85rem",
-											color: "#64748b",
-											margin: "0 0 16px 0",
-											lineHeight: "1.4",
-										}}
-									>
-										Selecciona o arrastra el archivo CSV guardado desde Excel.
-										Podrás ver una previsualización de los datos leídos antes de
-										guardarlos de forma permanente en la base de datos.
+									<p className="text-xs text-slate-600 dark:text-slate-400 m-0 leading-relaxed">
+										Selecciona o arrastra el archivo CSV para previsualizar las filas antes de guardar en la base de datos.
 									</p>
 
 									<div
 										onDragOver={handleDragOver}
 										onDrop={handleDrop}
-										style={{
-											border: "2px dashed #cbd5e1",
-											borderRadius: "8px",
-											padding: "20px",
-											textAlign: "center",
-											backgroundColor: "#f8fafc",
-											cursor: "pointer",
-											marginBottom: "16px",
-											transition: "border-color 0.2s",
-											position: "relative",
-										}}
-										onClick={() =>
-											document.getElementById("csv-file-input")?.click()
-										}
+										onClick={() => document.getElementById("csv-file-input")?.click()}
+										className="border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-xl p-5 text-center bg-white dark:bg-slate-900 cursor-pointer transition-colors space-y-1.5"
 									>
 										<input
 											id="csv-file-input"
 											type="file"
 											accept=".csv"
 											onChange={handleFileChange}
-											style={{ display: "none" }}
+											className="hidden"
 										/>
-										<i
-											className="fas fa-file-excel"
-											style={{
-												fontSize: "2rem",
-												color: "#94a3b8",
-												marginBottom: "8px",
-											}}
-										></i>
-										<p
-											style={{
-												margin: "0",
-												fontSize: "0.9rem",
-												fontWeight: "600",
-												color: "#475569",
-											}}
-										>
-											{selectedFile
-												? selectedFile.name
-												: "Arrastra tu CSV aquí o haz clic para buscar"}
+										<FileSpreadsheet className="w-7 h-7 text-slate-400 mx-auto" />
+										<p className="m-0 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+											{selectedFile ? selectedFile.name : "Arrastra tu CSV aquí o haz clic para buscar"}
 										</p>
-										<p
-											style={{
-												margin: "4px 0 0 0",
-												fontSize: "0.75rem",
-												color: "#94a3b8",
-											}}
-										>
-											Solo archivos .csv guardados desde Excel
-										</p>
+										<p className="m-0 text-[11px] text-slate-400 dark:text-slate-500">Solo archivos .csv guardados desde Excel</p>
 									</div>
 
-									<label
-										style={{
-											display: "flex",
-											alignItems: "center",
-											gap: "8px",
-											fontSize: "0.85rem",
-											color: "#334155",
-											cursor: "pointer",
-											userSelect: "none",
-											marginBottom: "16px",
-										}}
-									>
+									<label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
 										<input
 											type="checkbox"
 											checked={autoCreatePublishers}
-											onChange={(e) =>
-												setAutoCreatePublishers(e.target.checked)
-											}
-											style={{ accentColor: "#10b981" }}
+											onChange={(e) => setAutoCreatePublishers(e.target.checked)}
+											className="w-4 h-4 accent-emerald-600 rounded"
 										/>
-										<strong>Crear publicadores automáticamente</strong> si no
-										están registrados
+										<span><strong>Crear publicadores automáticamente</strong> si no existen</span>
 									</label>
 								</div>
 							</div>
 						</div>
 
 						{importSuccess && (
-							<div
-								style={{
-									marginTop: "1.5rem",
-									padding: "12px",
-									borderRadius: "8px",
-									backgroundColor: "#d1fae5",
-									color: "#065f46",
-									fontWeight: "bold",
-									display: "flex",
-									alignItems: "center",
-									gap: "8px",
-								}}
-							>
-								<i className="fas fa-check-circle"></i>
+							<div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-semibold flex items-center gap-2">
+								<CheckCircle2 className="w-4 h-4 shrink-0" />
 								<span>{importSuccess}</span>
 							</div>
 						)}
 
 						{parsedRecords.length > 0 && parseStats && (
-							<div
-								style={{
-									marginTop: "1.5rem",
-									borderTop: "1px solid #e5e7eb",
-									paddingTop: "1.5rem",
-								}}
-							>
-								<h4
-									style={{
-										margin: "0 0 12px 0",
-										fontSize: "1rem",
-										fontWeight: "bold",
-										color: "#1e293b",
-										display: "flex",
-										justifyContent: "space-between",
-										alignItems: "center",
-										flexWrap: "wrap",
-										gap: "10px",
-									}}
-								>
-									<span>
-										Previsualización de Datos ({parseStats.valid} listos de{" "}
-										{parseStats.total} totales)
-									</span>
-									<span
-										style={{
-											fontSize: "0.8rem",
-											fontWeight: "normal",
-											backgroundColor: "#f1f5f9",
-											color: "#475569",
-											padding: "4px 8px",
-											borderRadius: "4px",
-										}}
-									>
-										{parseStats.newPublishersCount > 0 &&
-											`✨ Creará ${parseStats.newPublishersCount} nuevos publicadores`}
-									</span>
-								</h4>
+							<div className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-4">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<h4 className="m-0 text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums">
+										Previsualización de Datos ({parseStats.valid} listos de {parseStats.total} totales)
+									</h4>
+									{parseStats.newPublishersCount > 0 && (
+										<span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+											Detectados {parseStats.newPublishersCount} publicadores nuevos
+										</span>
+									)}
+								</div>
 
-								<div
-									style={{
-										backgroundColor: "#f8fafc",
-										border: "1px solid #e2e8f0",
-										borderRadius: "8px",
-										padding: "16px",
-										marginBottom: "16px",
-									}}
-								>
-									<h5
-										style={{
-											margin: "0 0 10px 0",
-											fontSize: "0.9rem",
-											fontWeight: "bold",
-											color: "#334155",
-											display: "flex",
-											alignItems: "center",
-											gap: "6px",
-										}}
-									>
-										<i
-											className="fas fa-sliders-h"
-											style={{ color: "#475569" }}
-										></i>{" "}
-										Seguridad contra pérdidas de datos
+								<div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 space-y-3">
+									<h5 className="m-0 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+										<SlidersHorizontal className="w-4 h-4 text-slate-500" />
+										<span>Seguridad contra pérdidas de datos</span>
 									</h5>
 
-									<div className="flex flex-col md:flex-row gap-4 text-sm">
-										<label
-											style={{
-												display: "flex",
-												alignItems: "flex-start",
-												gap: "8px",
-												cursor: "pointer",
-												flex: 1,
-												padding: "10px",
-												backgroundColor:
-													safeImportMode === "safe" ? "#eff6ff" : "white",
-												border: `1px solid ${safeImportMode === "safe" ? "#bfdbfe" : "#e2e8f0"}`,
-												borderRadius: "6px",
-											}}
-										>
+									<div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+										<label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+											safeImportMode === "safe"
+												? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700"
+												: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+										}`}>
 											<input
 												type="radio"
 												name="safeImportMode"
 												value="safe"
 												checked={safeImportMode === "safe"}
 												onChange={() => setSafeImportMode("safe")}
-												style={{ marginTop: "3px", accentColor: "#3b82f6" }}
+												className="mt-0.5 accent-blue-600"
 											/>
 											<div>
-												<strong style={{ color: "#1e3a8a", display: "block" }}>
-													🛡️ Modo Seguro (Recomendado)
-												</strong>
-												<span style={{ color: "#64748b", fontSize: "0.75rem" }}>
-													Si la base de datos ya tiene horas/estudios
-													registradas para el mes y el archivo CSV los tiene en
-													0, se conservarán los datos de la base de datos para
-													no borrarlos por accidente.
+												<strong className="text-blue-900 dark:text-blue-300 block mb-0.5">Modo Seguro (Recomendado)</strong>
+												<span className="text-slate-500 dark:text-slate-400">
+													Conserva datos existentes si el CSV trae valores en 0 para evitar borrados accidentales.
 												</span>
 											</div>
 										</label>
 
-										<label
-											style={{
-												display: "flex",
-												alignItems: "flex-start",
-												gap: "8px",
-												cursor: "pointer",
-												flex: 1,
-												padding: "10px",
-												backgroundColor:
-													safeImportMode === "overwrite" ? "#fff7ed" : "white",
-												border: `1px solid ${safeImportMode === "overwrite" ? "#ffedd5" : "#e2e8f0"}`,
-												borderRadius: "6px",
-											}}
-										>
+										<label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+											safeImportMode === "overwrite"
+												? "bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700"
+												: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+										}`}>
 											<input
 												type="radio"
 												name="safeImportMode"
 												value="overwrite"
 												checked={safeImportMode === "overwrite"}
 												onChange={() => setSafeImportMode("overwrite")}
-												style={{ marginTop: "3px", accentColor: "#f97316" }}
+												className="mt-0.5 accent-amber-600"
 											/>
 											<div>
-												<strong style={{ color: "#7c2d12", display: "block" }}>
-													⚠️ Sobrescribir Todo
-												</strong>
-												<span style={{ color: "#64748b", fontSize: "0.75rem" }}>
-													Reemplaza siempre la base de datos con toda la
-													información del archivo CSV, incluso si el archivo CSV
-													contiene 0 horas o estudios vacíos.
+												<strong className="text-amber-900 dark:text-amber-300 block mb-0.5">Sobrescribir Todo</strong>
+												<span className="text-slate-500 dark:text-slate-400">
+													Reemplaza siempre con la información del CSV, incluyendo ceros o notas vacías.
 												</span>
 											</div>
 										</label>
 
-										<label
-											style={{
-												display: "flex",
-												alignItems: "flex-start",
-												gap: "8px",
-												cursor: "pointer",
-												flex: 1,
-												padding: "10px",
-												backgroundColor:
-													safeImportMode === "skip" ? "#fcfcfc" : "white",
-												border: `1px solid ${safeImportMode === "skip" ? "#cbd5e1" : "#e2e8f0"}`,
-												borderRadius: "6px",
-											}}
-										>
+										<label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+											safeImportMode === "skip"
+												? "bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-600"
+												: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+										}`}>
 											<input
 												type="radio"
 												name="safeImportMode"
 												value="skip"
 												checked={safeImportMode === "skip"}
 												onChange={() => setSafeImportMode("skip")}
-												style={{ marginTop: "3px", accentColor: "#64748b" }}
+												className="mt-0.5 accent-slate-600"
 											/>
 											<div>
-												<strong style={{ color: "#334155", display: "block" }}>
-													🚫 Evitar sobrescribir existente
-												</strong>
-												<span style={{ color: "#64748b", fontSize: "0.75rem" }}>
-													Evita modificar los publicadores que ya tengan
-													cualquier informe registrado para ese mes, solo
-													importa informes para los publicadores que tengan el
-													mes vacío en el sistema.
+												<strong className="text-slate-900 dark:text-slate-200 block mb-0.5">Solo Meses Vacíos</strong>
+												<span className="text-slate-500 dark:text-slate-400">
+													Omitir publicadores que ya tengan cualquier informe guardado en ese mes.
 												</span>
 											</div>
 										</label>
@@ -2780,118 +1998,32 @@ export default function CopiasSeguridad({
 								</div>
 
 								{safeImportMode === "safe" &&
-									parsedRecords.filter(
-										(r) => r.safetyAlert === "risk_blank_overwrite",
-									).length > 0 && (
-										<div
-											style={{
-												backgroundColor: "#eff6ff",
-												border: "1px solid #bfdbfe",
-												borderRadius: "6px",
-												padding: "12px",
-												marginBottom: "12px",
-												fontSize: "0.85rem",
-												color: "#1050af",
-												display: "flex",
-												alignItems: "center",
-												gap: "8px",
-											}}
-										>
-											<i
-												className="fas fa-shield-alt"
-												style={{ fontSize: "1.2rem", color: "#3b82f6" }}
-											></i>
+									parsedRecords.filter((r) => r.safetyAlert === "risk_blank_overwrite").length > 0 && (
+										<div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-xs text-blue-800 dark:text-blue-300 flex items-center gap-2.5">
+											<ShieldCheck className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" />
 											<span>
-												<strong>
-													🛡️ Protección Activa para{" "}
-													{
-														parsedRecords.filter(
-															(r) => r.safetyAlert === "risk_blank_overwrite",
-														).length
-													}{" "}
-													publicadores:
-												</strong>{" "}
-												Tienen informes guardados en el sistema pero están en 0
-												en tu archivo CSV. El sistema{" "}
-												<strong>no sobrescribirá</strong> sus horas reales para
-												proteger tus datos de pérdidas accidentales.
+												<strong>Protección Activa ({parsedRecords.filter((r) => r.safetyAlert === "risk_blank_overwrite").length} filas):</strong>{" "}
+												No se sobrescribirán registros con horas guardadas si el CSV viene en 0.
 											</span>
 										</div>
 									)}
 
 								{safeImportMode === "skip" &&
-									parsedRecords.filter(
-										(r) =>
-											r.safetyAlert === "risk_blank_overwrite" ||
-											r.safetyAlert === "different_overwrite",
-									).length > 0 && (
-										<div
-											style={{
-												backgroundColor: "#f1f5f9",
-												border: "1px solid #cbd5e1",
-												borderRadius: "6px",
-												padding: "12px",
-												marginBottom: "12px",
-												fontSize: "0.85rem",
-												color: "#334155",
-												display: "flex",
-												alignItems: "center",
-												gap: "8px",
-											}}
-										>
-											<i
-												className="fas fa-info-circle"
-												style={{ fontSize: "1.2rem", color: "#64748b" }}
-											></i>
+									parsedRecords.filter((r) => r.safetyAlert === "risk_blank_overwrite" || r.safetyAlert === "different_overwrite").length > 0 && (
+										<div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 flex items-center gap-2.5">
+											<Ban className="w-4 h-4 shrink-0" />
 											<span>
-												<strong>🚫 Protección de Datos Existentes:</strong> Se
-												omitirá la importación de{" "}
-												{
-													parsedRecords.filter(
-														(r) =>
-															r.safetyAlert === "risk_blank_overwrite" ||
-															r.safetyAlert === "different_overwrite",
-													).length
-												}{" "}
-												informes que ya existen en el sistema.
+												Se omitirán {parsedRecords.filter((r) => r.safetyAlert === "risk_blank_overwrite" || r.safetyAlert === "different_overwrite").length} informes que ya existen en la base de datos.
 											</span>
 										</div>
 									)}
 
 								{autoCreatePublishers && newPublishersToCreate.length > 0 && (
-									<div
-										style={{
-											backgroundColor: "#fffbeb",
-											border: "1px solid #fef3c7",
-											borderRadius: "6px",
-											padding: "12px",
-											marginBottom: "12px",
-											fontSize: "0.85rem",
-											color: "#92400e",
-										}}
-									>
-										<strong>
-											Publicadores nuevos que se crearán automáticamente:
-										</strong>
-										<div
-											style={{
-												display: "flex",
-												flexWrap: "wrap",
-												gap: "6px",
-												marginTop: "6px",
-											}}
-										>
+									<div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-300 space-y-1.5">
+										<strong>Publicadores nuevos que se crearán automáticamente:</strong>
+										<div className="flex flex-wrap gap-1.5">
 											{newPublishersToCreate.map((name, idx) => (
-												<span
-													key={`new-pub-${idx}`}
-													style={{
-														backgroundColor: "#fef3c7",
-														padding: "2px 8px",
-														borderRadius: "4px",
-														border: "1px solid #fde68a",
-														fontWeight: "600",
-													}}
-												>
+												<span key={`new-pub-${idx}`} className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 border border-amber-300 dark:border-amber-700 font-semibold">
 													{name}
 												</span>
 											))}
@@ -2900,43 +2032,13 @@ export default function CopiasSeguridad({
 								)}
 
 								{!autoCreatePublishers && newPublishersToCreate.length > 0 && (
-									<div
-										style={{
-											backgroundColor: "#fee2e2",
-											border: "1px solid #fca5a5",
-											borderRadius: "6px",
-											padding: "12px",
-											marginBottom: "12px",
-											fontSize: "0.85rem",
-											color: "#991b1b",
-										}}
-									>
-										<strong>⚠️ Atención:</strong> Se encontraron{" "}
-										{newPublishersToCreate.length} publicadores en el archivo
-										cargado que no coinciden exactamente con publicadores
-										registrados en el sistema. Para crearlos, activa la casilla{" "}
-										<strong>"Crear publicadores automáticamente"</strong> de
-										arriba, o asegúrate de que sus nombres coincidan
-										exactamente.
-										<div
-											style={{
-												display: "flex",
-												flexWrap: "wrap",
-												gap: "6px",
-												marginTop: "8px",
-											}}
-										>
+									<div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-800 dark:text-rose-300 space-y-1.5">
+										<div>
+											<strong>Atención:</strong> Se encontraron {newPublishersToCreate.length} nombres que no coinciden exactamente con publicadores registrados. Activa <strong>"Crear publicadores automáticamente"</strong> o revisa los nombres:
+										</div>
+										<div className="flex flex-wrap gap-1.5">
 											{newPublishersToCreate.map((name, idx) => (
-												<span
-													key={`new-pub-${idx}`}
-													style={{
-														backgroundColor: "#fee2e2",
-														padding: "2px 8px",
-														borderRadius: "4px",
-														border: "1px solid #ff8a8a",
-														fontWeight: "600",
-													}}
-												>
+												<span key={`new-pub-${idx}`} className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-900/60 border border-rose-300 dark:border-rose-700 font-semibold">
 													{name}
 												</span>
 											))}
@@ -2944,231 +2046,74 @@ export default function CopiasSeguridad({
 									</div>
 								)}
 
-								<div
-									style={{
-										overflowX: "auto",
-										maxHeight: "300px",
-										border: "1px solid #e2e8f0",
-										borderRadius: "8px",
-									}}
-								>
-									<table
-										style={{
-											width: "100%",
-											borderCollapse: "collapse",
-											fontSize: "0.85rem",
-											textAlign: "left",
-										}}
-									>
-										<thead
-											style={{
-												backgroundColor: "#f8fafc",
-												borderBottom: "1px solid #e2e8f0",
-												position: "sticky",
-												top: 0,
-											}}
-										>
+								<div className="overflow-x-auto max-h-[320px] border border-slate-200 dark:border-slate-700 rounded-xl">
+									<table className="w-full border-collapse text-xs text-left">
+										<thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 text-slate-600 dark:text-slate-300">
 											<tr>
-												<th style={{ padding: "8px 12px", fontWeight: "bold" }}>
-													Fila
-												</th>
-												<th style={{ padding: "8px 12px", fontWeight: "bold" }}>
-													Publicador
-												</th>
-												<th style={{ padding: "8px 12px", fontWeight: "bold" }}>
-													Mes
-												</th>
-												<th
-													style={{
-														padding: "8px 12px",
-														fontWeight: "bold",
-														textAlign: "center",
-													}}
-												>
-													Horas
-												</th>
-												<th
-													style={{
-														padding: "8px 12px",
-														fontWeight: "bold",
-														textAlign: "center",
-													}}
-												>
-													H. Esp
-												</th>
-												<th
-													style={{
-														padding: "8px 12px",
-														fontWeight: "bold",
-														textAlign: "center",
-													}}
-												>
-													Estudios
-												</th>
-												<th style={{ padding: "8px 12px", fontWeight: "bold" }}>
-													Notas
-												</th>
-												<th style={{ padding: "8px 12px", fontWeight: "bold" }}>
-													Estado
-												</th>
+												<th className="px-3 py-2.5 font-bold">Fila</th>
+												<th className="px-3 py-2.5 font-bold">Publicador</th>
+												<th className="px-3 py-2.5 font-bold">Mes</th>
+												<th className="px-3 py-2.5 font-bold text-center">Horas</th>
+												<th className="px-3 py-2.5 font-bold text-center">H. Esp</th>
+												<th className="px-3 py-2.5 font-bold text-center">Estudios</th>
+												<th className="px-3 py-2.5 font-bold">Notas</th>
+												<th className="px-3 py-2.5 font-bold">Estado</th>
 											</tr>
 										</thead>
-										<tbody>
+										<tbody className="divide-y divide-slate-100 dark:divide-slate-800">
 											{parsedRecords.map((row, idx) => {
-												let rowBgColor = "transparent";
-												if (!row.isValid) rowBgColor = "#fef2f2";
-												else if (
-													safeImportMode === "safe" &&
-													row.safetyAlert === "risk_blank_overwrite"
-												)
-													rowBgColor = "#eff6ff";
-												else if (
-													safeImportMode === "skip" &&
-													(row.safetyAlert === "risk_blank_overwrite" ||
-														row.safetyAlert === "different_overwrite")
-												)
-													rowBgColor = "#f1f5f9";
+												let rowClass = "bg-white dark:bg-slate-900";
+												if (!row.isValid) rowClass = "bg-rose-50/70 dark:bg-rose-950/30";
+												else if (safeImportMode === "safe" && row.safetyAlert === "risk_blank_overwrite")
+													rowClass = "bg-blue-50/70 dark:bg-blue-950/30";
+												else if (safeImportMode === "skip" && (row.safetyAlert === "risk_blank_overwrite" || row.safetyAlert === "different_overwrite"))
+													rowClass = "bg-slate-100/80 dark:bg-slate-800/50";
 												else if (row.safetyAlert === "different_overwrite")
-													rowBgColor = "#fff7ed";
-												else if (row.isNew) rowBgColor = "#f0fdf4";
+													rowClass = "bg-amber-50/70 dark:bg-amber-950/30";
+												else if (row.isNew) rowClass = "bg-emerald-50/60 dark:bg-emerald-950/30";
 
 												return (
-													<tr
-														key={`row-${idx}`}
-														style={{
-															borderBottom: "1px solid #f1f5f9",
-															backgroundColor: rowBgColor,
-														}}
-													>
-														<td
-															style={{ padding: "8px 12px", color: "#64748b" }}
-														>
-															{row.originalIndex}
-														</td>
-														<td
-															style={{
-																padding: "8px 12px",
-																fontWeight: row.isNew ? "bold" : "normal",
-															}}
-														>
+													<tr key={`row-${idx}`} className={rowClass}>
+														<td className="px-3 py-2 text-slate-500 dark:text-slate-400 tabular-nums">{row.originalIndex}</td>
+														<td className={`px-3 py-2 text-slate-900 dark:text-white ${row.isNew ? "font-bold" : ""}`}>
 															{row.name}{" "}
 															{row.isNew && (
-																<span
-																	style={{
-																		fontSize: "0.7rem",
-																		backgroundColor: "#dcfce7",
-																		color: "#15803d",
-																		padding: "1px 4px",
-																		borderRadius: "3px",
-																		marginLeft: "4px",
-																	}}
-																>
-																	NUEVO
-																</span>
+																<span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">NUEVO</span>
 															)}
 														</td>
-														<td style={{ padding: "8px 12px" }}>{row.month}</td>
-														<td
-															style={{
-																padding: "8px 12px",
-																textAlign: "center",
-															}}
-														>
-															{row.hours}
-														</td>
-														<td
-															style={{
-																padding: "8px 12px",
-																textAlign: "center",
-															}}
-														>
-															{row.specialHours || 0}
-														</td>
-														<td
-															style={{
-																padding: "8px 12px",
-																textAlign: "center",
-															}}
-														>
-															{row.studies || 0}
-														</td>
-														<td
-															style={{
-																padding: "8px 12px",
-																color: "#64748b",
-																maxWidth: "150px",
-																overflow: "hidden",
-																textOverflow: "ellipsis",
-																whiteSpace: "nowrap",
-															}}
-															title={row.notes}
-														>
-															{row.notes}
-														</td>
-														<td style={{ padding: "8px 12px" }}>
+														<td className="px-3 py-2 text-slate-700 dark:text-slate-300 tabular-nums">{row.month}</td>
+														<td className="px-3 py-2 text-center text-slate-900 dark:text-white tabular-nums">{row.hours}</td>
+														<td className="px-3 py-2 text-center text-slate-900 dark:text-white tabular-nums">{row.specialHours || 0}</td>
+														<td className="px-3 py-2 text-center text-slate-900 dark:text-white tabular-nums">{row.studies || 0}</td>
+														<td className="px-3 py-2 text-slate-500 dark:text-slate-400 max-w-[160px] truncate" title={row.notes}>{row.notes}</td>
+														<td className="px-3 py-2">
 															{!row.isValid ? (
-																<span
-																	style={{
-																		color: "#ef4444",
-																		fontWeight: "bold",
-																	}}
-																>
-																	<i className="fas fa-exclamation-circle"></i>{" "}
-																	Inválido
+																<span className="text-rose-600 dark:text-rose-400 font-bold inline-flex items-center gap-1">
+																	<AlertTriangle className="w-3.5 h-3.5" /> Inválido
 																</span>
-															) : safeImportMode === "safe" &&
-																row.safetyAlert === "risk_blank_overwrite" ? (
-																<span
-																	style={{
-																		color: "#1d4ed8",
-																		fontWeight: "bold",
-																	}}
-																	title={`La DB ya tiene H: ${row.dbDetail.horas}, Est: ${row.dbDetail.estudios}. No se sobrescribirá.`}
-																>
-																	<i className="fas fa-shield-alt"></i> DB
-																	Protegida (CSV 0)
+															) : safeImportMode === "safe" && row.safetyAlert === "risk_blank_overwrite" ? (
+																<span className="text-blue-600 dark:text-blue-400 font-bold inline-flex items-center gap-1" title={`La DB ya tiene H: ${row.dbDetail?.horas}, Est: ${row.dbDetail?.estudios}.`}>
+																	<ShieldCheck className="w-3.5 h-3.5" /> DB Protegida
 																</span>
-															) : safeImportMode === "skip" &&
-																(row.safetyAlert === "risk_blank_overwrite" ||
-																	row.safetyAlert === "different_overwrite") ? (
-																<span
-																	style={{
-																		color: "#475569",
-																		fontWeight: "bold",
-																	}}
-																	title={`Ya existe informe en DB. Se omitirá.`}
-																>
-																	<i className="fas fa-ban"></i> Se Omitirá
+															) : safeImportMode === "skip" && (row.safetyAlert === "risk_blank_overwrite" || row.safetyAlert === "different_overwrite") ? (
+																<span className="text-slate-500 dark:text-slate-400 font-bold inline-flex items-center gap-1">
+																	<Ban className="w-3.5 h-3.5" /> Se Omitirá
 																</span>
 															) : row.safetyAlert === "different_overwrite" ? (
-																<span
-																	style={{
-																		color: "#b45309",
-																		fontWeight: "bold",
-																	}}
-																	title={`Sobrescribirá DB (${row.dbDetail.horas}h) con ${row.hours}h`}
-																>
-																	<i className="fas fa-sync"></i> Reemplazará (
-																	{row.dbDetail.horas}h ➔ {row.hours}h)
+																<span className="text-amber-600 dark:text-amber-400 font-bold inline-flex items-center gap-1">
+																	<RefreshCw className="w-3.5 h-3.5" /> Reemplazará ({row.dbDetail?.horas}h ➔ {row.hours}h)
 																</span>
 															) : row.safetyAlert === "identical" ? (
-																<span style={{ color: "#64748b" }}>
-																	<i className="fas fa-equals"></i> Idéntico
-																	(Sin cambios)
+																<span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+																	<Equal className="w-3.5 h-3.5" /> Idéntico
 																</span>
 															) : row.isNew ? (
-																<span
-																	style={{
-																		color: "#16a34a",
-																		fontWeight: "bold",
-																	}}
-																>
-																	<i className="fas fa-plus"></i> Creará
-																	Publicador
+																<span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
+																	<Plus className="w-3.5 h-3.5" /> Creará Publicador
 																</span>
 															) : (
-																<span style={{ color: "#3b82f6" }}>
-																	<i className="fas fa-check"></i> Listo
+																<span className="text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 font-semibold">
+																	<Check className="w-3.5 h-3.5" /> Listo
 																</span>
 															)}
 														</td>
@@ -3179,212 +2124,84 @@ export default function CopiasSeguridad({
 									</table>
 								</div>
 
-								<div
-									style={{
-										marginTop: "1.5rem",
-										display: "flex",
-										justifyContent: "flex-end",
-										gap: "10px",
-									}}
-								>
+								<div className="flex justify-end gap-2.5 pt-2">
 									<button
+										type="button"
 										onClick={() => {
 											setParsedRecords([]);
 											setSelectedFile(null);
 										}}
-										style={{
-											padding: "10px 20px",
-											backgroundColor: "white",
-											color: "#64748b",
-											border: "1px solid #cbd5e1",
-											borderRadius: "8px",
-											fontWeight: "bold",
-											cursor: "pointer",
-										}}
+										className="ds-btn-secondary"
 									>
 										Cancelar
 									</button>
 									<button
+										type="button"
 										onClick={handleImportConfirm}
 										disabled={isImporting || parseStats.valid === 0}
-										style={{
-											padding: "10px 25px",
-											backgroundColor: isImporting ? "#94a3b8" : "#10b981",
-											color: "white",
-											border: "none",
-											borderRadius: "8px",
-											fontWeight: "bold",
-											cursor:
-												isImporting || parseStats.valid === 0
-													? "not-allowed"
-													: "pointer",
-											display: "flex",
-											alignItems: "center",
-											gap: "8px",
-										}}
+										className="ds-btn-primary bg-emerald-600 hover:bg-emerald-700"
 									>
 										{isImporting ? (
 											<>
-												<i className="fas fa-spinner fa-spin"></i> Importando (
-												{importProgress.current}/{importProgress.total})...
+												<Loader2 className="w-4 h-4 animate-spin" />
+												<span>Importando ({importProgress.current}/{importProgress.total})...</span>
 											</>
 										) : (
 											<>
-												<i className="fas fa-file-import"></i> Confirmar e
-												Importar {parseStats.valid} Informes
+												<Upload className="w-4 h-4" />
+												<span>Confirmar e Importar {parseStats.valid} Informes</span>
 											</>
 										)}
 									</button>
 								</div>
 							</div>
 						)}
-					</>
+					</div>
 				)}
 
 				{activeImportTab === "publishers" && (
-					<>
-						<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-							<div
-								style={{
-									border: "1px solid #e2e8f0",
-									borderRadius: "8px",
-									padding: "16px",
-									display: "flex",
-									flexDirection: "column",
-									justifyContent: "space-between",
-								}}
-							>
-								<div>
-									<h3
-										style={{
-											margin: "0 0 10px 0",
-											fontSize: "1rem",
-											fontWeight: "bold",
-											color: "#334155",
-											display: "flex",
-											alignItems: "center",
-											gap: "6px",
-										}}
-									>
-										<i
-											className="fas fa-download"
-											style={{ color: "#3b82f6" }}
-										></i>{" "}
-										1. Descargar Plantilla S-21
+					<div className="space-y-5">
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+							<div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between gap-4">
+								<div className="space-y-2">
+									<h3 className="m-0 text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+										<Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+										<span>1. Descargar Plantilla S-21</span>
 									</h3>
-									<p
-										style={{
-											fontSize: "0.85rem",
-											color: "#64748b",
-											margin: "0 0 16px 0",
-											lineHeight: "1.4",
-										}}
-									>
-										Descarga un archivo CSV con todos los publicadores y su
-										información personal o de privilegios (Anciano, Precursor,
-										etc.). Puedes agregar o modificar, y luego subirlo de
-										vuelta.
+									<p className="text-xs text-slate-600 dark:text-slate-400 m-0 leading-relaxed">
+										Descarga un CSV con todos los publicadores y su información personal o privilegios (Anciano, Precursor, etc.) para editar y volver a subir.
 									</p>
 								</div>
 								<button
+									type="button"
 									onClick={handleDownloadPubTemplate}
-									style={{
-										padding: "10px 16px",
-										backgroundColor: "#f0f9ff",
-										color: "#0284c7",
-										border: "2px solid #0284c7",
-										borderRadius: "8px",
-										fontWeight: "bold",
-										cursor: "pointer",
-										display: "flex",
-										alignItems: "center",
-										justifyContent: "center",
-										gap: "8px",
-										transition: "all 0.2s",
-										width: "100%",
-									}}
+									className="ds-btn-secondary w-full text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/70"
 								>
-									<i className="fas fa-file-csv"></i> Descargar Datos Mapeados
-									(S-21)
+									<FileSpreadsheet className="w-4 h-4" />
+									<span>Descargar Datos Mapeados (S-21)</span>
 								</button>
 							</div>
 
-							<div
-								style={{
-									border: "1px solid #e2e8f0",
-									borderRadius: "8px",
-									padding: "16px",
-									display: "flex",
-									flexDirection: "column",
-									justifyContent: "space-between",
-								}}
-							>
-								<div>
-									<h3
-										style={{
-											margin: "0 0 10px 0",
-											fontSize: "1rem",
-											fontWeight: "bold",
-											color: "#334155",
-											display: "flex",
-											alignItems: "center",
-											gap: "6px",
-										}}
-									>
-										<i
-											className="fas fa-upload"
-											style={{ color: "#f59e0b" }}
-										></i>{" "}
-										2. Subir Archivo S-21 Lleno (CSV)
+							<div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-col justify-between gap-3">
+								<div className="space-y-2">
+									<h3 className="m-0 text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+										<Upload className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+										<span>2. Subir Archivo S-21 Lleno (CSV)</span>
 									</h3>
-									<p
-										style={{
-											fontSize: "0.85rem",
-											color: "#64748b",
-											margin: "0 0 16px 0",
-											lineHeight: "1.4",
-										}}
-									>
-										Sube el archivo CSV con los datos personales modificados o
-										nuevos miembros, para cargarlos a la congregación.
+									<p className="text-xs text-slate-600 dark:text-slate-400 m-0 leading-relaxed">
+										Sube el archivo CSV con los datos personales modificados o nuevos miembros para cargarlos a la congregación.
 									</p>
 								</div>
-								<div>
+								<div className="space-y-2">
 									{pubSelectedFile && (
-										<div
-											style={{
-												marginBottom: "10px",
-												fontSize: "0.8rem",
-												color: "#16a34a",
-												fontWeight: "bold",
-												display: "flex",
-												alignItems: "center",
-												gap: "6px",
-											}}
-										>
-											<i className="fas fa-check-circle"></i> Archivo cargado:{" "}
-											{pubSelectedFile.name}
+										<div className="text-xs text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1.5">
+											<CheckCircle2 className="w-4 h-4" />
+											<span>Archivo cargado: {pubSelectedFile.name}</span>
 										</div>
 									)}
-									<label
-										style={{
-											padding: "10px 16px",
-											backgroundColor: "#fffbeb",
-											color: "#b45309",
-											border: "2px dashed #f59e0b",
-											borderRadius: "8px",
-											fontWeight: "bold",
-											cursor: "pointer",
-											display: "flex",
-											alignItems: "center",
-											justifyContent: "center",
-											gap: "8px",
-											transition: "all 0.2s",
-											width: "100%",
-										}}
-									>
-										<i className="fas fa-folder-open"></i> Seleccionar Archivo
-										CSV S-21
+									<label className="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-amber-400 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-amber-100/70 dark:hover:bg-amber-950/50 transition-colors">
+										<FolderOpen className="w-4 h-4" />
+										<span>Seleccionar Archivo CSV S-21</span>
 										<input
 											type="file"
 											accept=".csv"
@@ -3393,7 +2210,7 @@ export default function CopiasSeguridad({
 												if (f) processPubsCSVFile(f);
 												e.target.value = "";
 											}}
-											style={{ display: "none" }}
+											className="hidden"
 										/>
 									</label>
 								</div>
@@ -3401,576 +2218,277 @@ export default function CopiasSeguridad({
 						</div>
 
 						{pubImportSuccess && (
-							<div
-								style={{
-									marginTop: "20px",
-									padding: "12px",
-									backgroundColor: "#dcfce7",
-									border: "1px solid #86efac",
-									borderRadius: "8px",
-									color: "#166534",
-									fontWeight: "bold",
-									display: "flex",
-									alignItems: "center",
-									gap: "8px",
-								}}
-							>
-								<i
-									className="fas fa-check-circle"
-									style={{ fontSize: "1.2rem" }}
-								></i>{" "}
-								{pubImportSuccess}
+							<div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-semibold flex items-center gap-2">
+								<CheckCircle2 className="w-4 h-4 shrink-0" />
+								<span>{pubImportSuccess}</span>
 							</div>
 						)}
 
-						{pubParsedRecords &&
-							pubParsedRecords.length > 0 &&
-							pubParseStats && (
-								<div
-									style={{
-										marginTop: "24px",
-										borderTop: "2px dashed #e2e8f0",
-										paddingTop: "20px",
-									}}
-								>
-									<h3
-										style={{
-											fontSize: "1.1rem",
-											fontWeight: "bold",
-											color: "#1e293b",
-											marginBottom: "16px",
-											display: "flex",
-											alignItems: "center",
-											gap: "8px",
-										}}
-									>
-										<i
-											className="fas fa-list-check"
-											style={{ color: "#3b82f6" }}
-										></i>{" "}
-										Vista Previa de Publicadores
+						{pubParsedRecords && pubParsedRecords.length > 0 && pubParseStats && (
+							<div className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-4">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<h3 className="m-0 text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+										<Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+										<span>Vista Previa de Publicadores</span>
 									</h3>
 
-									<div
-										style={{
-											display: "flex",
-											gap: "15px",
-											marginBottom: "16px",
-											flexWrap: "wrap",
-										}}
-									>
-										<span
-											style={{
-												backgroundColor: "#f1f5f9",
-												padding: "6px 12px",
-												borderRadius: "20px",
-												fontSize: "0.8rem",
-												fontWeight: "bold",
-												color: "#475569",
-											}}
-										>
-											Total: {pubParseStats.total}
-										</span>
-										<span
-											style={{
-												backgroundColor: "#dcfce7",
-												padding: "6px 12px",
-												borderRadius: "20px",
-												fontSize: "0.8rem",
-												fontWeight: "bold",
-												color: "#166534",
-											}}
-										>
-											Válidos: {pubParseStats.valid}
-										</span>
-										<span
-											style={{
-												backgroundColor: "#fef2f2",
-												padding: "6px 12px",
-												borderRadius: "20px",
-												fontSize: "0.8rem",
-												fontWeight: "bold",
-												color: "#991b1b",
-											}}
-										>
-											Inválidos/Vacíos: {pubParseStats.invalid}
-										</span>
+									<div className="flex flex-wrap gap-2 text-xs tabular-nums">
+										<span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">Total: {pubParseStats.total}</span>
+										<span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold">Válidos: {pubParseStats.valid}</span>
+										<span className="px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">Inválidos: {pubParseStats.invalid}</span>
 										{pubParseStats.newPublishersCount > 0 && (
-											<span
-												style={{
-													backgroundColor: "#ffedd5",
-													padding: "6px 12px",
-													borderRadius: "20px",
-													fontSize: "0.8rem",
-													fontWeight: "bold",
-													color: "#9a3412",
-												}}
-											>
-												Nuevos a crear: {pubParseStats.newPublishersCount}
-											</span>
+											<span className="px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold">Nuevos: {pubParseStats.newPublishersCount}</span>
 										)}
 									</div>
+								</div>
 
-									<div
-										style={{
-											backgroundColor: "#f8fafc",
-											border: "1px solid #e2e8f0",
-											borderRadius: "8px",
-											padding: "16px",
-											marginBottom: "16px",
-										}}
-									>
-										<h5
-											style={{
-												margin: "0 0 10px 0",
-												fontSize: "0.9rem",
-												fontWeight: "bold",
-												color: "#334155",
-												display: "flex",
-												alignItems: "center",
-												gap: "6px",
-											}}
-										>
-											<i
-												className="fas fa-sliders-h"
-												style={{ color: "#475569" }}
-											></i>{" "}
-											Seguridad de Datos
-										</h5>
+								<div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 space-y-3">
+									<h5 className="m-0 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+										<SlidersHorizontal className="w-4 h-4 text-slate-500" />
+										<span>Seguridad de Datos</span>
+									</h5>
 
-										<div className="flex flex-col md:flex-row gap-4 text-sm">
-											<label
-												style={{
-													display: "flex",
-													alignItems: "flex-start",
-													gap: "8px",
-													cursor: "pointer",
-													flex: 1,
-													padding: "10px",
-													backgroundColor:
-														pubSafeImportMode === "safe" ? "#eff6ff" : "white",
-													border: `1px solid ${pubSafeImportMode === "safe" ? "#bfdbfe" : "#e2e8f0"}`,
-													borderRadius: "6px",
-												}}
-											>
-												<input
-													type="radio"
-													value="safe"
-													checked={pubSafeImportMode === "safe"}
-													onChange={() => setPubSafeImportMode("safe")}
-													style={{ marginTop: "3px", accentColor: "#3b82f6" }}
-												/>
-												<div>
-													<strong
-														style={{ color: "#1e3a8a", display: "block" }}
-													>
-														🛡️ Modo Seguro (Recomendado)
-													</strong>
-													<span
-														style={{ color: "#64748b", fontSize: "0.75rem" }}
-													>
-														Añadirá los datos/fechas/privilegios a campos
-														vacíos. NO borrará datos existentes si en el CSV los
-														dejaste en blanco. Tampoco te quitará privilegios si
-														los omites.
-													</span>
-												</div>
-											</label>
+									<div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+										<label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+											pubSafeImportMode === "safe"
+												? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700"
+												: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+										}`}>
+											<input
+												type="radio"
+												value="safe"
+												checked={pubSafeImportMode === "safe"}
+												onChange={() => setPubSafeImportMode("safe")}
+												className="mt-0.5 accent-blue-600"
+											/>
+											<div>
+												<strong className="text-blue-900 dark:text-blue-300 block mb-0.5">Modo Seguro (Recomendado)</strong>
+												<span className="text-slate-500 dark:text-slate-400">
+													Completa campos vacíos sin borrar fechas ni quitar privilegios existentes si en el CSV vienen en blanco.
+												</span>
+											</div>
+										</label>
 
-											<label
-												style={{
-													display: "flex",
-													alignItems: "flex-start",
-													gap: "8px",
-													cursor: "pointer",
-													flex: 1,
-													padding: "10px",
-													backgroundColor:
-														pubSafeImportMode === "overwrite"
-															? "#fff7ed"
-															: "white",
-													border: `1px solid ${pubSafeImportMode === "overwrite" ? "#ffedd5" : "#e2e8f0"}`,
-													borderRadius: "6px",
-												}}
-											>
-												<input
-													type="radio"
-													value="overwrite"
-													checked={pubSafeImportMode === "overwrite"}
-													onChange={() => setPubSafeImportMode("overwrite")}
-													style={{ marginTop: "3px", accentColor: "#f97316" }}
-												/>
-												<div>
-													<strong
-														style={{ color: "#7c2d12", display: "block" }}
-													>
-														⚠️ Sobrescribir Todo
-													</strong>
-													<span
-														style={{ color: "#64748b", fontSize: "0.75rem" }}
-													>
-														Iguala la base de datos idénticamente al archivo
-														CSV. Si en el CSV alguien tiene fecha en blanco o no
-														es "Anciano", en la base de datos se le borrará la
-														fecha y perderá el privilegio.
-													</span>
-												</div>
-											</label>
+										<label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+											pubSafeImportMode === "overwrite"
+												? "bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-700"
+												: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+										}`}>
+											<input
+												type="radio"
+												value="overwrite"
+												checked={pubSafeImportMode === "overwrite"}
+												onChange={() => setPubSafeImportMode("overwrite")}
+												className="mt-0.5 accent-amber-600"
+											/>
+											<div>
+												<strong className="text-amber-900 dark:text-amber-300 block mb-0.5">Sobrescribir Todo</strong>
+												<span className="text-slate-500 dark:text-slate-400">
+													Iguala la base de datos exactamente al CSV (puede limpiar fechas o privilegios omitidos).
+												</span>
+											</div>
+										</label>
 
-											<label
-												style={{
-													display: "flex",
-													alignItems: "flex-start",
-													gap: "8px",
-													cursor: "pointer",
-													flex: 1,
-													padding: "10px",
-													backgroundColor:
-														pubSafeImportMode === "skip" ? "#fcfcfc" : "white",
-													border: `1px solid ${pubSafeImportMode === "skip" ? "#cbd5e1" : "#e2e8f0"}`,
-													borderRadius: "6px",
-												}}
-											>
-												<input
-													type="radio"
-													value="skip"
-													checked={pubSafeImportMode === "skip"}
-													onChange={() => setPubSafeImportMode("skip")}
-													style={{ marginTop: "3px", accentColor: "#64748b" }}
-												/>
-												<div>
-													<strong
-														style={{ color: "#334155", display: "block" }}
-													>
-														🚫 Evitar sobrescribir existente
-													</strong>
-													<span
-														style={{ color: "#64748b", fontSize: "0.75rem" }}
-													>
-														Si el publicador ya existe en la base de datos y
-														tiene al menos un dato, no se le importará nada,
-														para proteger todas sus configuraciones. Se omitirán
-														las modificaciones.
-													</span>
-												</div>
-											</label>
-										</div>
-									</div>
-
-									<div
-										style={{
-											overflowX: "auto",
-											maxHeight: "300px",
-											border: "1px solid #e2e8f0",
-											borderRadius: "8px",
-										}}
-									>
-										<table
-											style={{
-												width: "100%",
-												borderCollapse: "collapse",
-												fontSize: "0.85rem",
-												textAlign: "left",
-											}}
-										>
-											<thead
-												style={{
-													backgroundColor: "#f8fafc",
-													borderBottom: "1px solid #e2e8f0",
-													position: "sticky",
-													top: 0,
-												}}
-											>
-												<tr>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Fila
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Publicador
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Nombre Completo
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Nac/Bau
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Privilegios
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Dirección
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Teléfonos / Contactos
-													</th>
-													<th
-														style={{ padding: "8px 12px", fontWeight: "bold" }}
-													>
-														Estado
-													</th>
-												</tr>
-											</thead>
-											<tbody>
-												{pubParsedRecords.map((row, idx) => {
-													let rowBgColor = "transparent";
-													let safeActionAlert = row.safetyAlert;
-													if (!row.isValid) rowBgColor = "#fef2f2";
-													else if (
-														pubSafeImportMode === "safe" &&
-														safeActionAlert === "risk_blank_overwrite"
-													)
-														rowBgColor = "#eff6ff";
-													else if (
-														pubSafeImportMode === "skip" &&
-														(safeActionAlert === "risk_blank_overwrite" ||
-															safeActionAlert === "different_overwrite")
-													)
-														rowBgColor = "#f1f5f9";
-													else if (safeActionAlert === "different_overwrite")
-														rowBgColor = "#fff7ed";
-													else if (row.isNew) rowBgColor = "#f0fdf4";
-
-													return (
-														<tr
-															key={`pubrow-${idx}`}
-															style={{
-																borderBottom: "1px solid #f1f5f9",
-																backgroundColor: rowBgColor,
-															}}
-														>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	color: "#64748b",
-																}}
-															>
-																{row.originalIndex}
-															</td>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	fontWeight: row.isNew ? "bold" : "normal",
-																}}
-															>
-																{row.name}{" "}
-																{row.isNew && (
-																	<span
-																		style={{
-																			fontSize: "0.7rem",
-																			backgroundColor: "#dcfce7",
-																			color: "#15803d",
-																			padding: "1px 4px",
-																			borderRadius: "3px",
-																			marginLeft: "4px",
-																		}}
-																	>
-																		NUEVO
-																	</span>
-																)}
-															</td>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	color: "#475569",
-																	fontSize: "0.8rem",
-																}}
-															>
-																{row.nombreCompleto || "--"}
-															</td>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	color: "#475569",
-																	fontSize: "0.75rem",
-																}}
-															>
-																Nac: {row.fechaNac || "--"} <br /> Bau:{" "}
-																{row.fechaBau || "--"}
-															</td>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	color: "#475569",
-																	fontSize: "0.75rem",
-																}}
-															>
-																{[
-																	row.anciano ? "ANC" : "",
-																	row.siervo ? "SM" : "",
-																	row.precReg ? "PR" : "",
-																	row.precEsp ? "PE" : "",
-																	row.misionero ? "MIS" : "",
-																]
-																	.filter((x) => x)
-																	.join(", ") || "Pub"}
-															</td>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	color: "#475569",
-																	fontSize: "0.75rem",
-																}}
-															>
-																{renderDireccionInTable(row.direccion)}
-															</td>
-															<td
-																style={{
-																	padding: "8px 12px",
-																	color: "#475569",
-																	fontSize: "0.75rem",
-																}}
-															>
-																{renderContactoInTable(row.telefonoPersonal, row.contactoEmergencia)}
-															</td>
-															<td style={{ padding: "8px 12px" }}>
-																{!row.isValid ? (
-																	<span
-																		style={{
-																			color: "#ef4444",
-																			fontWeight: "bold",
-																		}}
-																	>
-																		<i className="fas fa-exclamation-circle"></i>{" "}
-																		Inválido
-																	</span>
-																) : pubSafeImportMode === "safe" &&
-																	safeActionAlert === "risk_blank_overwrite" ? (
-																	<span
-																		style={{
-																			color: "#1d4ed8",
-																			fontWeight: "bold",
-																		}}
-																	>
-																		<i className="fas fa-shield-alt"></i> DB
-																		Protegida (CSV vacío)
-																	</span>
-																) : pubSafeImportMode === "skip" &&
-																	(safeActionAlert === "risk_blank_overwrite" ||
-																		safeActionAlert ===
-																			"different_overwrite") ? (
-																	<span
-																		style={{
-																			color: "#475569",
-																			fontWeight: "bold",
-																		}}
-																	>
-																		<i className="fas fa-ban"></i> Se Omitirá
-																	</span>
-																) : safeActionAlert ===
-																	"different_overwrite" ? (
-																	<span
-																		style={{
-																			color: "#b45309",
-																			fontWeight: "bold",
-																		}}
-																	>
-																		<i className="fas fa-sync"></i> Reemplazará
-																	</span>
-																) : safeActionAlert === "identical" ? (
-																	<span style={{ color: "#64748b" }}>
-																		<i className="fas fa-equals"></i> Idéntico
-																	</span>
-																) : row.isNew ? (
-																	<span
-																		style={{
-																			color: "#16a34a",
-																			fontWeight: "bold",
-																		}}
-																	>
-																		<i className="fas fa-plus"></i> Creará
-																		Publicador
-																	</span>
-																) : (
-																	<span style={{ color: "#3b82f6" }}>
-																		<i className="fas fa-check"></i> Listo
-																	</span>
-																)}
-															</td>
-														</tr>
-													);
-												})}
-											</tbody>
-										</table>
-									</div>
-
-									<div
-										style={{
-											marginTop: "1.5rem",
-											display: "flex",
-											justifySelf: "flex-end",
-											justifyContent: "flex-end",
-											gap: "10px",
-										}}
-									>
-										<button
-											onClick={() => {
-												setPubParsedRecords([]);
-												setPubSelectedFile(null);
-											}}
-											style={{
-												padding: "10px 20px",
-												backgroundColor: "white",
-												color: "#64748b",
-												border: "1px solid #cbd5e1",
-												borderRadius: "8px",
-												fontWeight: "bold",
-												cursor: "pointer",
-											}}
-										>
-											Cancelar
-										</button>
-										<button
-											onClick={handleImportPubsConfirm}
-											disabled={pubIsImporting || pubParseStats.valid === 0}
-											style={{
-												padding: "10px 25px",
-												backgroundColor: pubIsImporting ? "#94a3b8" : "#10b981",
-												color: "white",
-												border: "none",
-												borderRadius: "8px",
-												fontWeight: "bold",
-												cursor:
-													pubIsImporting || pubParseStats.valid === 0
-														? "not-allowed"
-														: "pointer",
-												display: "flex",
-												alignItems: "center",
-												gap: "8px",
-											}}
-										>
-											{pubIsImporting ? (
-												<>
-													<i className="fas fa-spinner fa-spin"></i> Importando
-													({pubImportProgress.current}/{pubImportProgress.total}
-													)...
-												</>
-											) : (
-												<>
-													<i className="fas fa-file-import"></i> Cargar{" "}
-													{pubParseStats.valid} Registros
-												</>
-											)}
-										</button>
+										<label className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+											pubSafeImportMode === "skip"
+												? "bg-slate-100 dark:bg-slate-800 border-slate-400 dark:border-slate-600"
+												: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+										}`}>
+											<input
+												type="radio"
+												value="skip"
+												checked={pubSafeImportMode === "skip"}
+												onChange={() => setPubSafeImportMode("skip")}
+												className="mt-0.5 accent-slate-600"
+											/>
+											<div>
+												<strong className="text-slate-900 dark:text-slate-200 block mb-0.5">Evitar Sobrescribir Existente</strong>
+												<span className="text-slate-500 dark:text-slate-400">
+													No modifica publicadores existentes; solo crea los que aún no están registrados.
+												</span>
+											</div>
+										</label>
 									</div>
 								</div>
-							)}
-					</>
+
+								<div className="overflow-x-auto max-h-[320px] border border-slate-200 dark:border-slate-700 rounded-xl">
+									<table className="w-full border-collapse text-xs text-left">
+										<thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 text-slate-600 dark:text-slate-300">
+											<tr>
+												<th className="px-3 py-2.5 font-bold">Fila</th>
+												<th className="px-3 py-2.5 font-bold">Publicador</th>
+												<th className="px-3 py-2.5 font-bold">Nombre Completo</th>
+												<th className="px-3 py-2.5 font-bold">Nac/Bau</th>
+												<th className="px-3 py-2.5 font-bold">Privilegios</th>
+												<th className="px-3 py-2.5 font-bold">Dirección</th>
+												<th className="px-3 py-2.5 font-bold">Contactos</th>
+												<th className="px-3 py-2.5 font-bold">Estado</th>
+											</tr>
+										</thead>
+										<tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+											{pubParsedRecords.map((row, idx) => {
+												const safeActionAlert = row.safetyAlert;
+												let rowClass = "bg-white dark:bg-slate-900";
+												if (!row.isValid) rowClass = "bg-rose-50/70 dark:bg-rose-950/30";
+												else if (pubSafeImportMode === "safe" && safeActionAlert === "risk_blank_overwrite")
+													rowClass = "bg-blue-50/70 dark:bg-blue-950/30";
+												else if (pubSafeImportMode === "skip" && (safeActionAlert === "risk_blank_overwrite" || safeActionAlert === "different_overwrite"))
+													rowClass = "bg-slate-100/80 dark:bg-slate-800/50";
+												else if (safeActionAlert === "different_overwrite")
+													rowClass = "bg-amber-50/70 dark:bg-amber-950/30";
+												else if (row.isNew) rowClass = "bg-emerald-50/60 dark:bg-emerald-950/30";
+
+												return (
+													<tr key={`pubrow-${idx}`} className={rowClass}>
+														<td className="px-3 py-2 text-slate-500 dark:text-slate-400 tabular-nums">{row.originalIndex}</td>
+														<td className={`px-3 py-2 text-slate-900 dark:text-white ${row.isNew ? "font-bold" : ""}`}>
+															{row.name}{" "}
+															{row.isNew && (
+																<span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">NUEVO</span>
+															)}
+														</td>
+														<td className="px-3 py-2 text-slate-600 dark:text-slate-300">{row.nombreCompleto || "--"}</td>
+														<td className="px-3 py-2 text-slate-600 dark:text-slate-300 text-[11px] tabular-nums">
+															Nac: {row.fechaNac || "--"}<br />Bau: {row.fechaBau || "--"}
+														</td>
+														<td className="px-3 py-2 text-slate-600 dark:text-slate-300 text-[11px]">
+															{[
+																row.anciano ? "ANC" : "",
+																row.siervo ? "SM" : "",
+																row.precReg ? "PR" : "",
+																row.precEsp ? "PE" : "",
+																row.misionero ? "MIS" : "",
+															].filter(Boolean).join(", ") || "Pub"}
+														</td>
+														<td className="px-3 py-2">{renderDireccionInTable(row.direccion)}</td>
+														<td className="px-3 py-2">{renderContactoInTable(row.telefonoPersonal, row.contactoEmergencia)}</td>
+														<td className="px-3 py-2">
+															{!row.isValid ? (
+																<span className="text-rose-600 dark:text-rose-400 font-bold inline-flex items-center gap-1">
+																	<AlertTriangle className="w-3.5 h-3.5" /> Inválido
+																</span>
+															) : pubSafeImportMode === "safe" && safeActionAlert === "risk_blank_overwrite" ? (
+																<span className="text-blue-600 dark:text-blue-400 font-bold inline-flex items-center gap-1">
+																	<ShieldCheck className="w-3.5 h-3.5" /> DB Protegida
+																</span>
+															) : pubSafeImportMode === "skip" && (safeActionAlert === "risk_blank_overwrite" || safeActionAlert === "different_overwrite") ? (
+																<span className="text-slate-500 dark:text-slate-400 font-bold inline-flex items-center gap-1">
+																	<Ban className="w-3.5 h-3.5" /> Se Omitirá
+																</span>
+															) : safeActionAlert === "different_overwrite" ? (
+																<span className="text-amber-600 dark:text-amber-400 font-bold inline-flex items-center gap-1">
+																	<RefreshCw className="w-3.5 h-3.5" /> Reemplazará
+																</span>
+															) : safeActionAlert === "identical" ? (
+																<span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+																	<Equal className="w-3.5 h-3.5" /> Idéntico
+																</span>
+															) : row.isNew ? (
+																<span className="text-emerald-600 dark:text-emerald-400 font-bold inline-flex items-center gap-1">
+																	<Plus className="w-3.5 h-3.5" /> Creará Publicador
+																</span>
+															) : (
+																<span className="text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 font-semibold">
+																	<Check className="w-3.5 h-3.5" /> Listo
+																</span>
+															)}
+														</td>
+													</tr>
+												);
+											})}
+										</tbody>
+									</table>
+								</div>
+
+								<div className="flex justify-end gap-2.5 pt-2">
+									<button
+										type="button"
+										onClick={() => {
+											setPubParsedRecords([]);
+											setPubSelectedFile(null);
+										}}
+										className="ds-btn-secondary"
+									>
+										Cancelar
+									</button>
+									<button
+										type="button"
+										onClick={handleImportPubsConfirm}
+										disabled={pubIsImporting || pubParseStats.valid === 0}
+										className="ds-btn-primary bg-emerald-600 hover:bg-emerald-700"
+									>
+										{pubIsImporting ? (
+											<>
+												<Loader2 className="w-4 h-4 animate-spin" />
+												<span>Importando ({pubImportProgress.current}/{pubImportProgress.total})...</span>
+											</>
+										) : (
+											<>
+												<Upload className="w-4 h-4" />
+												<span>Cargar {pubParseStats.valid} Registros</span>
+											</>
+										)}
+									</button>
+								</div>
+							</div>
+						)}
+					</div>
 				)}
 			</div>
+
+			{/* Confirm Modal */}
+			{confirmAction && (
+				<div
+					className="fixed inset-0 z-[10006] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+					onClick={() => setConfirmAction(null)}
+				>
+					<div
+						className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4"
+						onClick={(e) => e.stopPropagation()}
+					>
+						<div className="flex items-start justify-between gap-2">
+							<div className="flex items-center gap-2.5">
+								<div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+									confirmAction.tone === "danger"
+										? "bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400"
+										: "bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400"
+								}`}>
+									<AlertTriangle className="w-5 h-5" />
+								</div>
+								<h3 className="text-base font-bold text-slate-900 dark:text-white m-0">{confirmAction.title}</h3>
+							</div>
+							<button
+								type="button"
+								onClick={() => setConfirmAction(null)}
+								className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+							>
+								<X className="w-4 h-4" />
+							</button>
+						</div>
+						<p className="text-sm text-slate-600 dark:text-slate-300 m-0 leading-relaxed">{confirmAction.message}</p>
+						<div className="flex justify-end gap-2 pt-1">
+							<button
+								type="button"
+								onClick={() => setConfirmAction(null)}
+								className="ds-btn-secondary py-2 px-4 text-xs sm:text-sm"
+							>
+								Cancelar
+							</button>
+							<button
+								type="button"
+								onClick={confirmAction.onConfirm}
+								className={`py-2 px-4 rounded-xl text-white font-bold text-xs sm:text-sm cursor-pointer transition-colors ${
+									confirmAction.tone === "danger"
+										? "bg-rose-600 hover:bg-rose-700"
+										: "bg-amber-600 hover:bg-amber-700"
+								}`}
+							>
+								{confirmAction.confirmLabel}
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }

@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { GraduationCap } from 'lucide-react';
 import { AssignmentSelect, MobileParticipantPair, MobilePartContainer } from './ProgramShared';
 import { ParticipantLists, AssignmentHistory } from '../../lib/types';
 import { useCongregation } from '../../lib/CongregationContext';
@@ -19,31 +20,24 @@ const MobileSectionMaestros: React.FC<{
     const getValue = (path: string) => path.split('.').reduce((o, key) => o?.[key], programData) || '';
 
     const renderRoom = (partIndex: number, room: string, isDiscurso: boolean) => {
-        // Skip if room is disabled
         if (room === 'aux2' && !settings.aux2) return null;
         if (room === 'aux3' && !settings.aux3) return null;
-        // Main should typically always show, but we can respect the setting if someone oddly disables it
         if (room === 'main' && !settings.main) return null;
 
         const path = `maestros.${partIndex}.${room}`;
         const assignmentValue = getValue(path);
         const label = room === 'main' ? 'Principal' : (room === 'aux2' ? 'Sala 2' : 'Sala 3');
-        const badgeColor = room === 'main' ? '#dbeafe' : (room === 'aux2' ? '#dcfce7' : '#fef3c7');
-        const badgeText = room === 'main' ? '#1e40af' : (room === 'aux2' ? '#166534' : '#92400e');
+        const badgeClasses =
+            room === 'main'
+                ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                : room === 'aux2'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800';
 
         return (
-            <div style={{ marginBottom: '8px' }}>
-                <div style={{ marginBottom: '4px' }}>
-                    <span style={{ 
-                        backgroundColor: badgeColor, 
-                        color: badgeText, 
-                        padding: '2px 6px', 
-                        borderRadius: '4px', 
-                        fontSize: '0.68rem', 
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        display: 'inline-block'
-                    }}>
+            <div className="mb-2 last:mb-0">
+                <div className="mb-1">
+                    <span className={`inline-block px-2 py-0.5 rounded border text-[0.68rem] font-bold uppercase tracking-wider ${badgeClasses}`}>
                         {label}
                     </span>
                 </div>
@@ -72,7 +66,7 @@ const MobileSectionMaestros: React.FC<{
             {(programData.maestros || []).map((part: any, i: number) => {
                 const isDiscurso = part.title?.toLowerCase().includes('discurso');
                 return (
-                    <MobilePartContainer key={i} title={part.title} iconClass="fas fa-graduation-cap">
+                    <MobilePartContainer key={i} title={part.title} icon={<GraduationCap className="w-3.5 h-3.5" />}>
                         {renderRoom(i, 'main', isDiscurso)}
                         {renderRoom(i, 'aux2', isDiscurso)}
                         {renderRoom(i, 'aux3', isDiscurso)}

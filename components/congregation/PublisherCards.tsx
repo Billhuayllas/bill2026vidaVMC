@@ -24,9 +24,22 @@ import {
     BookOpen,
     Plus,
     Minus,
-    CheckCircle2
+    CheckCircle2,
+    Paperclip,
+    Send,
+    Upload,
+    File,
+    Trash2, 
+    ExternalLink,
+    X,
+    PenLine,
+    Star,
+    Info,
+    AlertCircle,
+    Smartphone,
+    Loader2
 } from 'lucide-react';
-import { GroupMember, Publisher } from './types';
+import { GroupMember, Publisher, PublisherAttachment, PublisherTransferInfo } from './types';
 import { supabase } from '../../lib/supabase';
 import { useCongregation } from '../../lib/CongregationContext';
 import GlobalPublishersList from './GlobalPublishersList';
@@ -54,7 +67,9 @@ interface EditableMonthRowProps {
     selectedPublisher: string;
     currentCongregation: any;
     onSaveSuccess: (updatedReports: any[]) => void;
+    onSaveError?: (message: string) => void;
     s21Config: S21Config;
+    isStartRegularPioneerMonth?: boolean;
 }
 
 const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
@@ -65,7 +80,9 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
     selectedPublisher,
     currentCongregation,
     onSaveSuccess,
+    onSaveError,
     s21Config,
+    isStartRegularPioneerMonth = false,
 }) => {
     // Determine initial values based on report
     let initialParticipo = true;
@@ -106,6 +123,15 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
         if (s > 0) initialStudies = String(s);
     }
 
+    // Si es el mes donde inicia como precursor regular, anotar por defecto en notas
+    if (isStartRegularPioneerMonth) {
+        if (!initialNotes) {
+            initialNotes = 'Inicia precursor regular';
+        } else if (!initialNotes.toLowerCase().includes('inicia precursor') && !initialNotes.toLowerCase().includes('inicia precursorado') && !initialNotes.toLowerCase().includes('inicia precurserado')) {
+            initialNotes = `Inicia precursor regular - ${initialNotes}`;
+        }
+    }
+
     const [localParticipo, setLocalParticipo] = useState(initialParticipo);
     const [localEstudios, setLocalEstudios] = useState(initialStudies);
     const [localAuxPrecursor, setLocalAuxPrecursor] = useState(initialAuxPrecursor);
@@ -115,14 +141,14 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
 
-    // Sync with incoming state if publisher or year changes
+    // Sync with incoming state if publisher, year or pioneer start month changes
     useEffect(() => {
         setLocalParticipo(initialParticipo);
         setLocalEstudios(initialStudies);
         setLocalAuxPrecursor(initialAuxPrecursor);
         setLocalHoras(initialHoras);
         setLocalNotas(initialNotes);
-    }, [report, selectedPublisher, targetMonthString]);
+    }, [report, selectedPublisher, targetMonthString, isStartRegularPioneerMonth]);
 
     const handleLocalSave = async (overrides?: {
         participo?: boolean;
@@ -236,7 +262,7 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
             setTimeout(() => setSaved(false), 2000);
         } catch (e: any) {
             console.error("Error saving reports row:", e);
-            alert(`Error guardando datos: ${e.message || JSON.stringify(e)}`);
+            onSaveError?.(`Error guardando datos: ${e.message || 'Error desconocido'}`);
         } finally {
             setSaving(false);
         }
@@ -267,7 +293,7 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
                     {saving ? (
                         <div className="w-2.5 h-2.5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin shrink-0" title="Guardando..." />
                     ) : saved ? (
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-black shrink-0" title="Guardado automáticamente">✓</span>
+                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={3} title="Guardado automáticamente" />
                     ) : null}
                 </div>
             </td>
@@ -370,7 +396,7 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
             <td style={{ border: '1.5px solid var(--s21-border, #000)', padding: '2px 3px', verticalAlign: 'middle' }}>
                 <input 
                     type="text" 
-                    placeholder="Añadir observaciones..."
+                    placeholder={isStartRegularPioneerMonth ? "Inicia precursor regular" : "Añadir observaciones..."}
                     value={localNotas} 
                     onChange={e => setLocalNotas(e.target.value)}
                     onBlur={() => handleLocalSave()}
@@ -394,473 +420,102 @@ const EditableMonthRow: React.FC<EditableMonthRowProps> = ({
     );
 };
 
-interface MobileEditableMonthCardProps {
-    monthName: string;
-    monthKey: string;
-    targetMonthString: string;
-    report: any | undefined;
-    selectedPublisher: string;
-    currentCongregation: any;
-    onSaveSuccess: (updatedReports: any[]) => void;
-    isPioneerInThisMonth: boolean;
-}
-
-const MobileEditableMonthCard: React.FC<MobileEditableMonthCardProps> = ({
-    monthName,
-    monthKey,
-    targetMonthString,
-    report,
-    selectedPublisher,
-    currentCongregation,
-    onSaveSuccess,
-    isPioneerInThisMonth,
-}) => {
-    let initialParticipo = true;
-    let initialNotes = '';
-    let initialHoras = '';
-    let initialStudies = '';
-    let initialAuxPrecursor = false;
-
-    if (report) {
-        if (report.participo !== undefined) {
-            initialParticipo = report.participo;
-        } else if (report.notas) {
-            const matchPart = report.notas.match(/\{\{participo:(true|false)\}\}/);
-            if (matchPart) {
-                initialParticipo = matchPart[1] === 'true';
-            }
-        }
-
-        initialAuxPrecursor = isReportAuxiliar(report);
-
-        let rawNotes = report.notas || '';
-        let he = Number(report.horas_especiales) || 0;
-        const matchHe = rawNotes.match(/\{\{horas_especiales:(\d+)\}\}/);
-        if (matchHe) {
-            he = he || parseInt(matchHe[1], 10);
-        }
-        const matchHe2 = rawNotes.match(/\{\{he:(\d+)\}\}/);
-        if (matchHe2) {
-            he = he || parseInt(matchHe2[1], 10);
-        }
-
-        initialNotes = cleanNotes(rawNotes);
-        
-        const h = (Number(report.horas) || 0) + he;
-        if (h > 0) initialHoras = String(h);
-
-        const s = Number(report.estudios) || 0;
-        if (s > 0) initialStudies = String(s);
-    }
-
-    const [localParticipo, setLocalParticipo] = useState(initialParticipo);
-    const [localEstudios, setLocalEstudios] = useState(initialStudies);
-    const [localAuxPrecursor, setLocalAuxPrecursor] = useState(initialAuxPrecursor);
-    const [localHoras, setLocalHoras] = useState(initialHoras);
-    const [localNotas, setLocalNotas] = useState(initialNotes);
-    const [showNotesField, setShowNotesField] = useState(Boolean(initialNotes));
-
-    const [saving, setSaving] = useState(false);
-    const [saved, setSaved] = useState(false);
-
-    useEffect(() => {
-        setLocalParticipo(initialParticipo);
-        setLocalEstudios(initialStudies);
-        setLocalAuxPrecursor(initialAuxPrecursor);
-        setLocalHoras(initialHoras);
-        setLocalNotas(initialNotes);
-        setShowNotesField(Boolean(initialNotes));
-    }, [report, selectedPublisher, targetMonthString]);
-
-    const handleLocalSave = async (overrides?: {
-        participo?: boolean;
-        estudios?: string;
-        auxPrecursor?: boolean;
-        horas?: string;
-        notas?: string;
-    }) => {
-        if (!currentCongregation || !selectedPublisher) return;
-
-        const valParticipo = overrides?.participo !== undefined ? overrides.participo : localParticipo;
-        const valEstudios = overrides?.estudios !== undefined ? overrides.estudios : localEstudios;
-        const valAuxPrecursor = overrides?.auxPrecursor !== undefined ? overrides.auxPrecursor : localAuxPrecursor;
-        const valHoras = overrides?.horas !== undefined ? overrides.horas : localHoras;
-        const valNotas = overrides?.notas !== undefined ? overrides.notas : localNotas;
-
-        setSaving(true);
-        setSaved(false);
-        try {
-            const { data: existing, error: fetchErr } = await supabase
-                .from('informes_ministerio')
-                .select('*')
-                .eq('publicador_nombre', selectedPublisher.trim())
-                .eq('mes', targetMonthString)
-                .eq('congregation_id', currentCongregation.id)
-                .maybeSingle();
-
-            if (fetchErr) throw fetchErr;
-
-            let currentNotas = existing?.notas || '';
-            const matchGroupId = currentNotas.match(/\{\{grupo_id:.*?\}\}/);
-            const groupIdTag = matchGroupId ? matchGroupId[0] : '';
-            const matchRol = currentNotas.match(/\{\{rol:(.*?)\}\}/);
-            let rolTag = matchRol ? matchRol[0] : '';
-
-            if (valAuxPrecursor) {
-                if (matchRol) {
-                    const currentRolName = matchRol[1];
-                    if (!currentRolName.toLowerCase().includes('auxiliar')) {
-                        const newRolName = currentRolName === 'Publicador' ? 'Precursor Auxiliar' : `${currentRolName}, Precursor Auxiliar`;
-                        rolTag = `{{rol:${newRolName}}}`;
-                    }
-                }
-            } else {
-                if (matchRol && matchRol[1].toLowerCase().includes('auxiliar')) {
-                    const cleanedRolName = matchRol[1].replace(/,?\s*Precursor Auxiliar\s*,?/gi, '').replace(/Auxiliar\s*/gi, '').trim() || 'Publicador';
-                    rolTag = `{{rol:${cleanedRolName}}}`;
-                }
-            }
-
-            let combinedNotes = cleanNotes(valNotas);
-            if (!valParticipo) {
-                combinedNotes = `${combinedNotes} {{participo:false}}`.trim();
-            } else if (Number(valHoras) === 0 || valHoras === '') {
-                combinedNotes = `${combinedNotes} {{participo:true}}`.trim();
-            }
-            if (valAuxPrecursor) {
-                combinedNotes = `${combinedNotes} {{precursor_auxiliar:true}}`.trim();
-            }
-            if (rolTag) {
-                combinedNotes = `${combinedNotes} ${rolTag}`.trim();
-            }
-            if (groupIdTag) {
-                combinedNotes = `${combinedNotes} ${groupIdTag}`.trim();
-            }
-            if (currentNotas.includes('{{locked:true}}')) {
-                combinedNotes = `${combinedNotes} {{locked:true}}`.trim();
-            }
-
-            const reportPayload = {
-                publicador_nombre: selectedPublisher.trim(),
-                mes: targetMonthString,
-                horas: valHoras === '' ? 0 : Number(valHoras),
-                horas_especiales: 0,
-                estudios: valEstudios === '' ? 0 : Number(valEstudios),
-                notas: combinedNotes,
-                congregation_id: currentCongregation.id
-            };
-
-            let saveError;
-            if (existing) {
-                const { error } = await supabase
-                    .from('informes_ministerio')
-                    .update(reportPayload)
-                    .eq('id', existing.id);
-                saveError = error;
-            } else {
-                const { error } = await supabase
-                    .from('informes_ministerio')
-                    .insert([reportPayload]);
-                saveError = error;
-            }
-
-            if (saveError) throw saveError;
-
-            const { data: updatedData, error: refreshErr } = await supabase
-                .from('informes_ministerio')
-                .select('*')
-                .eq('publicador_nombre', selectedPublisher.trim())
-                .order('mes', { ascending: true });
-            
-            if (!refreshErr && updatedData) {
-                onSaveSuccess(updatedData);
-            }
-
-            setSaved(true);
-            setTimeout(() => setSaved(false), 2000);
-        } catch (e: any) {
-            console.error("Error saving mobile report:", e);
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleHorasChange = (delta: number) => {
-        const current = Number(localHoras) || 0;
-        const next = Math.max(0, current + delta);
-        const nextStr = next === 0 ? '' : String(next);
-        setLocalHoras(nextStr);
-        if (next > 0 && !localParticipo) {
-            setLocalParticipo(true);
-            handleLocalSave({ horas: nextStr, participo: true });
-        } else {
-            handleLocalSave({ horas: nextStr });
-        }
-    };
-
-    const handleEstudiosChange = (delta: number) => {
-        const current = Number(localEstudios) || 0;
-        const next = Math.max(0, current + delta);
-        const nextStr = next === 0 ? '' : String(next);
-        setLocalEstudios(nextStr);
-        handleLocalSave({ estudios: nextStr });
-    };
-
-    const hasData = report !== undefined || localHoras !== '' || localEstudios !== '' || localAuxPrecursor;
-
-    return (
-        <div className={`p-3 sm:p-4 rounded-xl border transition-all ${
-            hasData 
-                ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs' 
-                : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800/60'
-        }`}>
-            {/* Header del mes con estado */}
-            <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm sm:text-base capitalize text-slate-900 dark:text-white">
-                        {monthName}
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-                        {targetMonthString}
-                    </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {saving ? (
-                        <div className="flex items-center gap-1 text-[10.5px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-full">
-                            <div className="w-2.5 h-2.5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
-                            <span>Guardando</span>
-                        </div>
-                    ) : saved ? (
-                        <span className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full flex items-center gap-1">
-                            ✓ Guardado
-                        </span>
-                    ) : null}
-
-                    {localAuxPrecursor && (
-                        <span className="text-[9.5px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                            ⭐ Auxiliar
-                        </span>
-                    )}
-
-                    {!localParticipo ? (
-                        <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200">
-                            No participó
-                        </span>
-                    ) : (
-                        <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200">
-                            Participó
-                        </span>
-                    )}
-                </div>
-            </div>
-
-            {/* Fila interactiva de Horas y Cursos */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-2.5">
-                {/* Control de Horas */}
-                <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
-                    <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                            ⏱️ Horas
-                        </span>
-                        {isPioneerInThisMonth && (
-                            <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950 px-1.5 py-0.2 rounded">
-                                Requerido
-                            </span>
-                        )}
-                    </div>
-                    
-                    <div className="flex items-center justify-between gap-1">
-                        <button
-                            type="button"
-                            onClick={() => handleHorasChange(-1)}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-black text-sm flex items-center justify-center active:scale-95 shadow-2xs hover:bg-slate-100 cursor-pointer"
-                        >
-                            -
-                        </button>
-                        
-                        <input
-                            type="number"
-                            min="0"
-                            max="999"
-                            placeholder="0"
-                            value={localHoras}
-                            onChange={e => setLocalHoras(e.target.value)}
-                            onBlur={() => handleLocalSave()}
-                            className="w-14 sm:w-16 text-center text-base sm:text-lg font-black text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg py-1 outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
-                        />
-
-                        <button
-                            type="button"
-                            onClick={() => handleHorasChange(1)}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-black text-sm flex items-center justify-center active:scale-95 shadow-2xs hover:bg-slate-100 cursor-pointer"
-                        >
-                            +
-                        </button>
-                    </div>
-
-                    {/* Presets rápidos de horas */}
-                    <div className="flex items-center justify-center gap-1 mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60">
-                        {[15, 30, 50].map(hrs => (
-                            <button
-                                key={hrs}
-                                type="button"
-                                onClick={() => {
-                                    setLocalHoras(String(hrs));
-                                    setLocalParticipo(true);
-                                    handleLocalSave({ horas: String(hrs), participo: true });
-                                }}
-                                className="px-1.5 py-0.5 text-[9.5px] font-bold rounded bg-slate-200/80 hover:bg-blue-600 hover:text-white text-slate-700 dark:bg-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                            >
-                                {hrs}h
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Control de Cursos Bíblicos */}
-                <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between">
-                    <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                            📖 Cursos Bíblicos
-                        </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-1">
-                        <button
-                            type="button"
-                            onClick={() => handleEstudiosChange(-1)}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-black text-sm flex items-center justify-center active:scale-95 shadow-2xs hover:bg-slate-100 cursor-pointer"
-                        >
-                            -
-                        </button>
-
-                        <input
-                            type="number"
-                            min="0"
-                            max="99"
-                            placeholder="0"
-                            value={localEstudios}
-                            onChange={e => setLocalEstudios(e.target.value)}
-                            onBlur={() => handleLocalSave()}
-                            className="w-14 sm:w-16 text-center text-base sm:text-lg font-black text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg py-1 outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
-                        />
-
-                        <button
-                            type="button"
-                            onClick={() => handleEstudiosChange(1)}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-black text-sm flex items-center justify-center active:scale-95 shadow-2xs hover:bg-slate-100 cursor-pointer"
-                        >
-                            +
-                        </button>
-                    </div>
-
-                    {/* Presets rápidos de cursos */}
-                    <div className="flex items-center justify-center gap-1 mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60">
-                        {[1, 2, 3].map(st => (
-                            <button
-                                key={st}
-                                type="button"
-                                onClick={() => {
-                                    setLocalEstudios(String(st));
-                                    handleLocalSave({ estudios: String(st) });
-                                }}
-                                className="px-2 py-0.5 text-[9.5px] font-bold rounded bg-slate-200/80 hover:bg-indigo-600 hover:text-white text-slate-700 dark:bg-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-                            >
-                                {st} est.
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            </div>
-
-            {/* Toggles de Participación y Precursor Auxiliar */}
-            <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-                {/* Switch Participación */}
-                <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-300">
-                    <input
-                        type="checkbox"
-                        checked={localParticipo}
-                        onChange={e => {
-                            const val = e.target.checked;
-                            setLocalParticipo(val);
-                            handleLocalSave({ participo: val });
-                        }}
-                        className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                    />
-                    <span>Participó</span>
-                </label>
-
-                {/* Switch Precursor Auxiliar */}
-                <label className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border cursor-pointer select-none text-xs font-bold transition-colors ${
-                    localAuxPrecursor 
-                        ? 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-700' 
-                        : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                }`}>
-                    <input
-                        type="checkbox"
-                        checked={localAuxPrecursor}
-                        onChange={e => {
-                            const val = e.target.checked;
-                            setLocalAuxPrecursor(val);
-                            handleLocalSave({ auxPrecursor: val });
-                        }}
-                        className="w-3.5 h-3.5 rounded text-amber-600 cursor-pointer"
-                    />
-                    <span>Precursor Auxiliar</span>
-                </label>
-
-                {/* Botón Notas */}
-                <button
-                    type="button"
-                    onClick={() => setShowNotesField(!showNotesField)}
-                    className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer ml-auto"
-                >
-                    {showNotesField ? 'Ocultar Notas' : (localNotas ? '📝 Ver Notas' : '+ Notas')}
-                </button>
-            </div>
-
-            {/* Campo de Notas Expandible */}
-            {showNotesField && (
-                <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <input
-                        type="text"
-                        value={localNotas}
-                        placeholder="Notas para este mes (opcional)..."
-                        onChange={e => setLocalNotas(e.target.value)}
-                        onBlur={() => handleLocalSave()}
-                        onKeyDown={e => {
-                            if (e.key === 'Enter') {
-                                handleLocalSave();
-                                e.currentTarget.blur();
-                            }
-                        }}
-                        className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                </div>
-            )}
-        </div>
-    );
-};
-
 interface PublisherCardsProps {
     globalMembers: GroupMember[];
     masterPublishers: Publisher[];
-    updatePublisherDetails?: (publisherName: string, direccion: string, contacto_emergencia: string, telefono_personal?: string, genero?: string, fecha_nacimiento?: string, fecha_bautismo?: string, esperanza?: string, inicio_precursor_mes?: string, fecha_nombramiento?: string, nombre_completo?: string, clasificacion_vmt?: string | null) => Promise<void>;
+    updatePublisherDetails?: (publisherName: string, direccion: string, contacto_emergencia: string, telefono_personal?: string, genero?: string, fecha_nacimiento?: string, fecha_bautismo?: string, esperanza?: string, inicio_precursor_mes?: string, fecha_nombramiento?: string, nombre_completo?: string, clasificacion_vmt?: string | null, codigo?: string | null) => Promise<void>;
     updateMemberRole?: (memberId: number, newRole: any) => Promise<void>;
+    transferPublisherToCongregation?: (publisherName: string, targetCongregationId: number, targetCongregationName: string, notes?: string) => Promise<{ success: boolean; message?: string }>;
     groups?: any[];
+    currentMonth?: string;
     onRefresh?: () => void;
     isReadOnly?: boolean;
     onCardOpenChange?: (isOpen: boolean) => void;
 }
 
-const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globalMembers, updatePublisherDetails, updateMemberRole, groups = [], onRefresh, isReadOnly = false, onCardOpenChange }) => {
-    const { currentCongregation } = useCongregation();
+const parsePublisherCodigo = (rawCodigo?: string | null): {
+    transfer: PublisherTransferInfo;
+    attachments: PublisherAttachment[];
+} => {
+    if (!rawCodigo) {
+        return {
+            transfer: { isTransferred: false, congregationName: '', date: '', notes: '' },
+            attachments: []
+        };
+    }
+    try {
+        const parsed = JSON.parse(rawCodigo);
+        if (Array.isArray(parsed)) {
+            return {
+                transfer: { isTransferred: false, congregationName: '', date: '', notes: '' },
+                attachments: parsed
+            };
+        }
+        return {
+            transfer: {
+                isTransferred: !!parsed.transfer?.isTransferred,
+                congregationName: parsed.transfer?.congregationName || '',
+                date: parsed.transfer?.date || '',
+                notes: parsed.transfer?.notes || ''
+            },
+            attachments: Array.isArray(parsed.attachments) ? parsed.attachments : []
+        };
+    } catch {
+        return {
+            transfer: { isTransferred: false, congregationName: '', date: '', notes: '' },
+            attachments: []
+        };
+    }
+};
+
+const serializePublisherCodigo = (
+    transfer: PublisherTransferInfo,
+    attachments: PublisherAttachment[]
+): string | null => {
+    const hasTransferData = transfer.isTransferred || !!transfer.congregationName || !!transfer.date || !!transfer.notes;
+    const hasAttachments = attachments && attachments.length > 0;
+    if (!hasTransferData && !hasAttachments) {
+        return null;
+    }
+    return JSON.stringify({
+        transfer,
+        attachments
+    });
+};
+
+const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globalMembers, updatePublisherDetails, updateMemberRole, groups = [], currentMonth, onRefresh, isReadOnly = false, onCardOpenChange }) => {
+    const { currentCongregation, congregations } = useCongregation();
     const [selectedPublisher, setSelectedPublisher] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [isOpenDropdown, setIsOpenDropdown] = useState<boolean>(false);
     const [selectedGroupId, setSelectedGroupId] = useState<string>('todos');
     
+    // Modal de Transferencia y Documentos Adjuntos (Informativo, sin select/opciones de congregación)
+    const [showTransferModal, setShowTransferModal] = useState<boolean>(false);
+    const [transferIsTransferred, setTransferIsTransferred] = useState<boolean>(false);
+    const [transferCongregationName, setTransferCongregationName] = useState<string>('');
+    const [transferDate, setTransferDate] = useState<string>('');
+    const [transferNotes, setTransferNotes] = useState<string>('');
+    const [transferAttachments, setTransferAttachments] = useState<PublisherAttachment[]>([]);
+    const [isSavingTransfer, setIsSavingTransfer] = useState<boolean>(false);
+    const [isUploadingFile, setIsUploadingFile] = useState<boolean>(false);
+    const [transferError, setTransferError] = useState<string | null>(null);
+    const [confirmRemoveAttachmentId, setConfirmRemoveAttachmentId] = useState<string | null>(null);
+    const transferFileInputRef = useRef<HTMLInputElement>(null);
+
+    const [actionToast, setActionToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+    const [showEditPinModal, setShowEditPinModal] = useState<boolean>(false);
+    const [editPinInput, setEditPinInput] = useState<string>('');
+    const [editPinError, setEditPinError] = useState<string | null>(null);
+    const [showPasarPubModal, setShowPasarPubModal] = useState<boolean>(false);
+
+    const triggerToast = (text: string, type: 'success' | 'error' = 'success') => {
+        setActionToast({ type, text });
+        window.setTimeout(() => {
+            setActionToast(prev => (prev && prev.text === text ? null : prev));
+        }, 3200);
+    };
+
     useEffect(() => {
         setSearchQuery(selectedPublisher);
         onCardOpenChange?.(!!selectedPublisher);
@@ -879,7 +534,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
     }, [selectedGroupId, selectedPublisher, globalMembers]);
 
     const filteredPublishers = masterPublishers
-        .filter(p => p.clasificacion_vmt !== 'estudiante_vmt')
+        .filter(p => p.clasificacion_vmt !== 'estudiante_vmt' && p.clasificacion_vmt !== 'transferido')
         .filter(p => {
             if (selectedGroupId && selectedGroupId !== 'todos') {
                 const memberRow = globalMembers.find(gm => gm.publicador_nombre.trim() === p.nombre.trim());
@@ -925,7 +580,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
             link.click();
         } catch (error) {
             console.error('Error generating image:', error);
-            alert('Hubo un error al generar la imagen.');
+            triggerToast('Hubo un error al generar la imagen PNG.', 'error');
         }
     };
 
@@ -952,7 +607,6 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
 
     const [showParamDrawer, setShowParamDrawer] = useState<boolean>(false);
     const [s21Config, setS21Config] = useState<S21Config>(() => getSavedS21Config(true));
-    const [viewLayout, setViewLayout] = useState<'mobile_form' | 's21'>('mobile_form');
 
     const [previewModalData, setPreviewModalData] = useState<{
         isOpen: boolean;
@@ -1352,9 +1006,14 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
         return low.includes('precursor') || low.includes('misionero');
     };
 
-    const handlePasarAPublicador = async () => {
+    const handlePasarAPublicador = () => {
         if (!globalMemberDetails || !updateMemberRole) return;
-        if (!confirm(`¿Desea cambiar el nombramiento de ${selectedPublisher} a Publicador regular (eliminar condición de precursor)?`)) return;
+        setShowPasarPubModal(true);
+    };
+
+    const confirmPasarAPublicador = async () => {
+        if (!globalMemberDetails || !updateMemberRole) return;
+        setShowPasarPubModal(false);
 
         const currentRol = globalMemberDetails.rol || 'Publicador';
         const parts = currentRol.split(/[,y]/).map(p => p.trim()).filter(p => {
@@ -1371,6 +1030,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                 .update({ precursor_activo: false })
                 .eq('id', pubDetails.id);
         }
+        triggerToast(`${selectedPublisher} cambiado a Publicador regular`);
         if (onRefresh) onRefresh();
     };
 
@@ -1402,7 +1062,8 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
             field === 'inicio_precursor_mes' ? (value || undefined) : pubDetails.inicio_precursor_mes || '',
             field === 'fecha_nombramiento' ? (value || undefined) : pubDetails.fecha_nombramiento || '',
             field === 'nombre_completo' ? (value || undefined) : pubDetails.nombre_completo || '',
-            field === 'clasificacion_vmt' ? value : (pubDetails.clasificacion_vmt ?? null)
+            field === 'clasificacion_vmt' ? value : (pubDetails.clasificacion_vmt ?? null),
+            field === 'codigo' ? value : (pubDetails.codigo ?? null)
         );
     };
 
@@ -1411,12 +1072,194 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
         handleDetailChange(field, value);
     };
 
+    // Helper functions for Attachments and Transfer inside Card
+    const getPublisherAttachments = (): PublisherAttachment[] => {
+        if (!pubDetails?.codigo) return [];
+        try {
+            const parsed = JSON.parse(pubDetails.codigo);
+            if (Array.isArray(parsed)) return parsed;
+            if (parsed && Array.isArray(parsed.attachments)) return parsed.attachments;
+            return [];
+        } catch {
+            return [];
+        }
+    };
+
+    const getPublisherTransferInfo = (): PublisherTransferInfo => {
+        const isTrans = pubDetails?.clasificacion_vmt === 'transferido';
+        if (!pubDetails?.codigo) {
+            return {
+                isTransferred: isTrans,
+                congregationName: '',
+                date: '',
+                notes: ''
+            };
+        }
+        try {
+            const parsed = JSON.parse(pubDetails.codigo);
+            if (parsed && parsed.transfer) {
+                return {
+                    isTransferred: isTrans || !!parsed.transfer.isTransferred,
+                    congregationName: parsed.transfer.congregationName || '',
+                    date: parsed.transfer.date || '',
+                    notes: parsed.transfer.notes || ''
+                };
+            }
+            return {
+                isTransferred: isTrans,
+                congregationName: '',
+                date: '',
+                notes: ''
+            };
+        } catch {
+            return {
+                isTransferred: isTrans,
+                congregationName: '',
+                date: '',
+                notes: ''
+            };
+        }
+    };
+
+    // Open Transfer and Documents Modal
+    const handleOpenTransferModal = () => {
+        setTransferError(null);
+        setConfirmRemoveAttachmentId(null);
+        if (pubDetails) {
+            const parsed = parsePublisherCodigo(pubDetails.codigo);
+            setTransferIsTransferred(pubDetails.clasificacion_vmt === 'transferido' || parsed.transfer.isTransferred);
+            setTransferCongregationName(parsed.transfer.congregationName || '');
+            setTransferDate(parsed.transfer.date || '');
+            setTransferNotes(parsed.transfer.notes || '');
+            setTransferAttachments(parsed.attachments || []);
+        }
+        setShowTransferModal(true);
+    };
+
+    // Keep state synchronized with selected publisher details
+    useEffect(() => {
+        if (pubDetails) {
+            const parsed = parsePublisherCodigo(pubDetails.codigo);
+            setTransferIsTransferred(pubDetails.clasificacion_vmt === 'transferido' || parsed.transfer.isTransferred);
+            setTransferCongregationName(parsed.transfer.congregationName || '');
+            setTransferDate(parsed.transfer.date || '');
+            setTransferNotes(parsed.transfer.notes || '');
+            setTransferAttachments(parsed.attachments || []);
+        }
+    }, [pubDetails, selectedPublisher]);
+
+    // Handle Upload of Documents/Files in Transfer Modal
+    const handleTransferFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0 || !pubDetails) return;
+        setTransferError(null);
+
+        const fileList: File[] = Array.from(files);
+        for (const file of fileList) {
+            if (file.size > 3 * 1024 * 1024) {
+                setTransferError(`El archivo "${file.name}" supera el límite recomendado de 3 MB.`);
+                return;
+            }
+        }
+
+        setIsUploadingFile(true);
+        let completed = 0;
+        const newAttachments: PublisherAttachment[] = [];
+
+        fileList.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                newAttachments.push({
+                    id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                    name: file.name,
+                    size: file.size,
+                    type: file.type || 'application/octet-stream',
+                    date: new Date().toISOString().split('T')[0],
+                    data: reader.result as string
+                });
+                completed++;
+                if (completed === fileList.length) {
+                    setTransferAttachments(prev => [...prev, ...newAttachments]);
+                    setIsUploadingFile(false);
+                    if (transferFileInputRef.current) transferFileInputRef.current.value = '';
+                }
+            };
+            reader.onerror = () => {
+                completed++;
+                if (completed === fileList.length) {
+                    setIsUploadingFile(false);
+                }
+            };
+            reader.readAsDataURL(file);
+        });
+    };
+
+    // Remove single attachment in transfer modal
+    const handleRemoveTransferAttachment = (id: string) => {
+        setTransferAttachments(prev => prev.filter(a => a.id !== id));
+        setConfirmRemoveAttachmentId(null);
+    };
+
+    // Download attachment helper
+    const handleDownloadAttachment = (attachment: { name: string; data: string }) => {
+        const link = document.createElement('a');
+        link.href = attachment.data;
+        link.download = attachment.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
+    // Save Transfer Informative Data & Attached Documents
+    const handleSaveTransferData = async () => {
+        if (!pubDetails || !updatePublisherDetails) return;
+        setIsSavingTransfer(true);
+        setTransferError(null);
+        try {
+            const newClasificacion = transferIsTransferred ? 'transferido' : null;
+            const serialized = serializePublisherCodigo(
+                {
+                    isTransferred: transferIsTransferred,
+                    congregationName: transferCongregationName.trim(),
+                    date: transferDate,
+                    notes: transferNotes.trim()
+                },
+                transferAttachments
+            );
+
+            await updatePublisherDetails(
+                pubDetails.nombre,
+                pubDetails.direccion || '',
+                pubDetails.contacto_emergencia || '',
+                pubDetails.telefono_personal || undefined,
+                pubDetails.genero || undefined,
+                pubDetails.fecha_nacimiento || undefined,
+                pubDetails.fecha_bautismo || undefined,
+                pubDetails.esperanza || undefined,
+                pubDetails.inicio_precursor_mes || undefined,
+                pubDetails.fecha_nombramiento || undefined,
+                pubDetails.nombre_completo || undefined,
+                newClasificacion,
+                serialized
+            );
+            setShowTransferModal(false);
+            triggerToast('Información de transferencia guardada');
+            if (onRefresh) onRefresh();
+        } catch (err: any) {
+            console.error("Error saving transfer details:", err);
+            setTransferError('Error al guardar datos de transferencia: ' + (err.message || 'Error desconocido'));
+        } finally {
+            setIsSavingTransfer(false);
+        }
+    };
+
     if (!selectedPublisher) {
         return (
             <GlobalPublishersList 
                 groups={groups} 
                 globalMembers={globalMembers} 
                 masterPublishers={masterPublishers} 
+                currentMonth={currentMonth}
                 onRefresh={onRefresh || (() => {})} 
                 onSelectPublisher={setSelectedPublisher} 
                 isReadOnly={isReadOnly}
@@ -1557,179 +1400,183 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                 }
             `}</style>
             
-            {/* Control Dashboard Header Panel - Ultra Compact Single Row */}
-            <div className="sticky top-[52px] sm:top-[58px] z-20 mb-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 sm:p-2.5 shadow-sm no-print">
-                <div className="flex items-center justify-between gap-2 flex-wrap w-full">
+            {/* Toast feedback */}
+            {actionToast && (
+                <div className={`no-print mb-3 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border ${
+                    actionToast.type === 'error'
+                        ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                        : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200'
+                }`}>
+                    <span className="flex items-center gap-2">
+                        {actionToast.type === 'error'
+                            ? <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                            : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-600 shrink-0" />
+                        }
+                        <span>{actionToast.text}</span>
+                    </span>
+                    <button type="button" onClick={() => setActionToast(null)} className="opacity-70 hover:opacity-100 cursor-pointer">
+                        <X className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            )}
+
+            {/* Control Dashboard Header Panel - Sober Slate Editorial */}
+            <div className="sticky top-[52px] sm:top-[58px] z-20 mb-3 ds-card p-2 sm:p-3 no-print">
+                <div className="flex items-center justify-between gap-2 w-full min-w-0">
                     {selectedPublisher && pubDetails ? (
-                        <div className="flex items-center gap-1.5 flex-wrap w-full">
+                        <div className="flex items-center justify-between gap-1.5 sm:gap-2 w-full flex-wrap sm:flex-nowrap min-w-0">
                             {/* Volver */}
                             <button
                                 onClick={() => {
                                     setSelectedPublisher('');
                                     setSearchQuery('');
                                 }}
-                                className="flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg font-bold text-xs transition-colors whitespace-nowrap active:scale-95 cursor-pointer shrink-0"
+                                className="ds-btn-secondary h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
                             >
                                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                                 <span>Volver</span>
                             </button>
 
-                            {/* Selector de Vista: Formulario Móvil vs Ficha S-21 */}
-                            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-300 dark:border-slate-700 shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => setViewLayout('mobile_form')}
-                                    className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${
-                                        viewLayout === 'mobile_form'
-                                            ? 'bg-blue-600 text-white shadow-xs'
-                                            : 'text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400'
-                                    }`}
-                                    title="Vista móvil ágil para ingresar horas y ver mes a mes"
-                                >
-                                    <Clock className="w-3.5 h-3.5" />
-                                    <span>Formulario / Horas</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setViewLayout('s21')}
-                                    className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${
-                                        viewLayout === 's21'
-                                            ? 'bg-blue-600 text-white shadow-xs'
-                                            : 'text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400'
-                                    }`}
-                                    title="Vista de formato oficial S-21 para impresión y archivo"
-                                >
-                                    <FileText className="w-3.5 h-3.5" />
-                                    <span>Ficha S-21</span>
-                                </button>
-                            </div>
-
-                            {/* Botón Rápido: Pasar a Publicador si es Precursor */}
-                            {!isReadOnly && isPrecursorStatus(pubStatusRow) && (
-                                <button
-                                    type="button"
-                                    onClick={handlePasarAPublicador}
-                                    className="flex items-center justify-center gap-1 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-bold text-xs rounded-lg border border-amber-600 shadow-xs cursor-pointer active:scale-95 transition-all shrink-0"
-                                    title="Quitar nombramiento de precursor y dejar como publicador regular"
-                                >
-                                    <RefreshCw className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-                                    <span>Pasar a Publicador</span>
-                                </button>
-                            )}
-
-                            {/* Modo Edición / Ver Ficha */}
-                            {!isReadOnly && viewLayout === 's21' && (
-                                <button
-                                    onClick={() => {
-                                        if (isEditMode) {
-                                            setIsEditMode(false);
-                                        } else {
-                                            const code = prompt('Ingrese la contraseña para edición (9803):');
-                                            if (code === '9803') {
-                                                setIsEditMode(true);
-                                            } else if (code !== null) {
-                                                alert('Contraseña incorrecta');
+                            {/* Middle Actions Group: Edición S-21, Pasar a Publicador, Acciones */}
+                            <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap min-w-0">
+                                {/* Modo Edición / Ver Ficha */}
+                                {!isReadOnly && (
+                                    <button
+                                        onClick={() => {
+                                            if (isEditMode) {
+                                                setIsEditMode(false);
+                                            } else {
+                                                setEditPinInput('');
+                                                setEditPinError(null);
+                                                setShowEditPinModal(true);
                                             }
-                                        }
-                                    }}
-                                    className={`flex items-center justify-center gap-1 px-2.5 py-1.5 text-white rounded-lg font-bold text-xs transition-all whitespace-nowrap active:scale-95 cursor-pointer border shrink-0 ${isEditMode ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-700 shadow-xs' : 'bg-slate-700 hover:bg-slate-800 text-white border-slate-700 shadow-xs'}`}
-                                >
-                                    {isEditMode ? (
-                                        <>
-                                            <Check className="w-3.5 h-3.5 shrink-0" />
-                                            <span>Ver Ficha</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                                            <span>Edición S-21</span>
-                                        </>
-                                    )}
-                                </button>
-                            )}
-
-                            {/* Menú de Acciones y Descargas en Lista Desplegable */}
-                            <div className="relative inline-block shrink-0" ref={actionsMenuRef}>
-                                <button
-                                    onClick={() => setShowActionsMenu(!showActionsMenu)}
-                                    className="flex items-center justify-center gap-1 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg font-bold text-xs transition-all whitespace-nowrap cursor-pointer border border-blue-700 shadow-xs active:scale-95 shrink-0"
-                                    title="Exportar, imprimir y opciones de ficha"
-                                >
-                                    <Printer className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Acciones</span>
-                                    <ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-200 ${showActionsMenu ? 'rotate-180' : ''}`} />
-                                </button>
-
-                                {showActionsMenu && (
-                                    <div className="absolute right-0 mt-1.5 w-64 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                                        <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                                            Visualización e Impresión
-                                        </div>
-
-                                        <button
-                                            onClick={() => { setShowActionsMenu(false); handlePreviewCardPdf(); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:text-indigo-600 dark:hover:text-indigo-400 text-xs font-semibold transition-colors text-left cursor-pointer"
-                                        >
-                                            <Eye className="w-4 h-4 text-indigo-500 shrink-0" />
-                                            <span>Previsualizar PDF</span>
-                                        </button>
-
-                                        <button
-                                            onClick={() => { setShowActionsMenu(false); handleDownloadPdf(); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-semibold transition-colors text-left cursor-pointer"
-                                        >
-                                            <FileDown className="w-4 h-4 text-rose-500 shrink-0" />
-                                            <span>Descargar PDF</span>
-                                        </button>
-
-                                        <button
-                                            onClick={() => { setShowActionsMenu(false); handleDownloadPng(); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-semibold transition-colors text-left cursor-pointer"
-                                        >
-                                            <FileDown className="w-4 h-4 text-emerald-500 shrink-0" />
-                                            <span>Descargar PNG</span>
-                                        </button>
-
-                                        <button
-                                            onClick={() => { setShowActionsMenu(false); window.print(); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-600 dark:hover:text-blue-400 text-xs font-semibold transition-colors text-left cursor-pointer"
-                                        >
-                                            <Printer className="w-4 h-4 text-blue-500 shrink-0" />
-                                            <span>Imprimir Ficha Directa</span>
-                                        </button>
-
-                                        <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-
-                                        <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                                            Herramientas y Ajustes
-                                        </div>
-
-                                        <button
-                                            onClick={() => { setShowActionsMenu(false); setShowBulkModal(true); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
-                                        >
-                                            <Users className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />
-                                            <span>Impresión Masiva (2 en 1)</span>
-                                        </button>
-
-                                        <button
-                                            onClick={() => { setShowActionsMenu(false); setShowParamDrawer(true); }}
-                                            className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-amber-950/50 hover:text-amber-600 dark:hover:text-amber-400 text-xs font-semibold transition-colors text-left cursor-pointer"
-                                        >
-                                            <SlidersHorizontal className="w-4 h-4 text-amber-500 shrink-0" />
-                                            <span>Parámetros de Diseño</span>
-                                        </button>
-                                    </div>
+                                        }}
+                                        className={`h-8 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-white rounded-lg font-bold text-xs transition-all whitespace-nowrap cursor-pointer border shadow-sm shrink-0 ${isEditMode ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-700' : 'bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 border-slate-700'}`}
+                                    >
+                                        {isEditMode ? (
+                                            <>
+                                                <Check className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Ver Ficha</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Edición S-21</span>
+                                            </>
+                                        )}
+                                    </button>
                                 )}
+
+                                {/* Botón Rápido: Pasar a Publicador si es Precursor */}
+                                {!isReadOnly && isPrecursorStatus(pubStatusRow) && (
+                                    <button
+                                        type="button"
+                                        onClick={handlePasarAPublicador}
+                                        className="h-8 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-bold text-xs rounded-lg border border-amber-600 shadow-sm cursor-pointer transition-all shrink-0 whitespace-nowrap"
+                                        title="Quitar nombramiento de precursor y dejar como publicador regular"
+                                    >
+                                        <RefreshCw className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                                        <span>A Publicador</span>
+                                    </button>
+                                )}
+
+                                {/* Menú de Acciones y Descargas */}
+                                <div className="relative inline-block shrink-0" ref={actionsMenuRef}>
+                                    <button
+                                        onClick={() => setShowActionsMenu(!showActionsMenu)}
+                                        className="ds-btn-primary h-8 px-2.5 sm:px-3 text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+                                        title="Exportar, imprimir y opciones de ficha"
+                                    >
+                                        <Printer className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Acciones</span>
+                                        <ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-200 ${showActionsMenu ? 'rotate-180' : ''}`} />
+                                    </button>
+
+                                    {showActionsMenu && (
+                                        <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-60 max-w-[calc(100vw-32px)] bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                                            <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                                Visualización e Impresión
+                                            </div>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); handlePreviewCardPdf(); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <Eye className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                                <span>Previsualizar PDF</span>
+                                            </button>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); handleDownloadPdf(); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <FileDown className="w-4 h-4 text-rose-500 shrink-0" />
+                                                <span>Descargar PDF</span>
+                                            </button>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); handleDownloadPng(); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <FileDown className="w-4 h-4 text-emerald-500 shrink-0" />
+                                                <span>Descargar PNG</span>
+                                            </button>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); window.print(); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <Printer className="w-4 h-4 text-blue-500 shrink-0" />
+                                                <span>Imprimir Ficha Directa</span>
+                                            </button>
+
+                                            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+                                            <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                                Gestión de la Tarjeta
+                                            </div>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); handleOpenTransferModal(); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <Send className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                                                <span>Transferencia y Documentos Adjuntos {getPublisherAttachments().length > 0 ? `(${getPublisherAttachments().length})` : ''}</span>
+                                            </button>
+
+                                            <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+                                            <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                                Herramientas y Ajustes
+                                            </div>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); setShowBulkModal(true); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <Users className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />
+                                                <span>Impresión Masiva / ZIP</span>
+                                            </button>
+
+                                            <button
+                                                onClick={() => { setShowActionsMenu(false); setShowParamDrawer(true); }}
+                                                className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition-colors text-left cursor-pointer"
+                                            >
+                                                <SlidersHorizontal className="w-4 h-4 text-amber-500 shrink-0" />
+                                                <span>Parámetros de Diseño</span>
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
                             {/* Año de Servicio Selector Compacto */}
-                            <div className="flex items-center gap-1 shrink-0 ml-auto">
+                            <div className="flex items-center gap-1.5 shrink-0">
                                 <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-tight">Año:</span>
                                 <select 
                                     value={serviceYear} 
                                     onChange={e => setServiceYear(parseInt(e.target.value, 10))}
-                                    className="px-2 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg font-bold text-xs outline-none cursor-pointer shrink-0"
+                                    className="h-8 py-1 px-2.5 w-auto bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums font-bold text-xs outline-none cursor-pointer shrink-0"
                                     title="Año de servicio"
                                 >
                                     {availableYears.map(y => (
@@ -1746,7 +1593,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                             <select 
                                 value={serviceYear} 
                                 onChange={e => setServiceYear(parseInt(e.target.value, 10))}
-                                className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg font-bold text-xs outline-none cursor-pointer shrink-0"
+                                className="h-8 py-1 px-2.5 w-auto bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums font-bold text-xs outline-none cursor-pointer shrink-0"
                             >
                                 {availableYears.map(y => (
                                     <option key={y} value={y}>Año {y}</option>
@@ -1758,261 +1605,129 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
             </div>
 
             {loading && (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', gap: '12px' }}>
-                    <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '3px solid #cbd5e1', borderTopColor: '#2563eb', animation: 'spin 1s linear infinite' }} />
-                    <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-                    <span style={{ fontSize: '0.9rem', fontWeight: '500', color: '#64748b' }}>Cargando datos...</span>
+                <div className="flex flex-col items-center justify-center py-16 gap-3">
+                    <Loader2 className="w-9 h-9 text-blue-600 dark:text-blue-400 animate-spin" />
+                    <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Cargando datos...</span>
                 </div>
             )}
 
             {!loading && !selectedPublisher && (
-                <div style={{ backgroundColor: 'white', border: '2px dashed #cbd5e1', borderRadius: '12px', padding: '64px 24px', textAlign: 'center', color: '#64748b' }}>
-                    <svg style={{ width: '48px', height: '48px', margin: '0 auto 12px auto', color: '#94a3b8' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: '600', color: '#334155', margin: '0 0 4px 0' }}>Publicador no seleccionado</h3>
-                    <p style={{ margin: 0, fontSize: '0.875rem' }}>Seleccione un publicador de la lista superior para ingresar horas o ver su registro.</p>
+                <div className="ds-card border-2 border-dashed border-slate-300 dark:border-slate-700 p-12 text-center text-slate-500 dark:text-slate-400">
+                    <FileText className="w-12 h-12 mx-auto mb-3 text-slate-400 dark:text-slate-500 stroke-[1.5]" />
+                    <h3 className="text-base font-bold text-slate-700 dark:text-slate-200 mb-1">Publicador no seleccionado</h3>
+                    <p className="text-sm">Seleccione un publicador de la lista superior para ingresar horas o ver su registro.</p>
                 </div>
             )}
 
             {!loading && selectedPublisher && fetchedPublisher === selectedPublisher && pubDetails && (
                 <div className="w-full space-y-4">
                     {/* Header Banner del Publicador con Información y Gestión Rápida de Nombramientos */}
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
+                    <div className="ds-card p-3.5 sm:p-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm shrink-0">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-11 h-11 rounded-xl bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center font-extrabold text-base shadow-sm shrink-0">
                                     {selectedPublisher.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}
                                 </div>
-                                <div>
+                                <div className="min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-tight">
+                                        <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight truncate">
                                             {pubDetails.nombre_completo || selectedPublisher}
                                         </h2>
-                                        {/* Status badges */}
-                                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide ${
-                                            isPrecursorStatus(pubStatusRow)
+                                        {/* Single crisp status badge */}
+                                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide shrink-0 ${
+                                            pubDetails.clasificacion_vmt === 'transferido'
+                                                ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
+                                                : isPrecursorStatus(pubStatusRow)
                                                 ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                                                 : pubStatusRow.includes('Anciano')
-                                                ? 'bg-purple-100 text-purple-900 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800'
+                                                ? 'bg-blue-100 text-blue-900 dark:bg-blue-950/70 dark:text-blue-200 border border-blue-300 dark:border-blue-800'
                                                 : pubStatusRow.includes('Siervo')
-                                                ? 'bg-blue-100 text-blue-900 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-300 dark:border-blue-800'
+                                                ? 'bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                                                 : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                                         }`}>
-                                            {pubStatusRow}
+                                            {pubDetails.clasificacion_vmt === 'transferido' ? 'Transferido' : pubStatusRow}
                                         </span>
                                     </div>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
-                                        <span>
-                                            Grupo: <strong>{groups.find(g => String(g.id) === String(globalMemberDetails?.grupo_id))?.nombre || 'Sin Grupo'}</strong>
-                                        </span>
-                                        {pubDetails.genero && (
-                                            <span>• Género: {pubDetails.genero}</span>
-                                        )}
-                                        {pubDetails.esperanza && (
-                                            <span>• Esperanza: {pubDetails.esperanza}</span>
-                                        )}
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                        <span>Grupo: <strong className="text-slate-700 dark:text-slate-200">{groups.find(g => String(g.id) === String(globalMemberDetails?.grupo_id))?.nombre || (pubDetails.clasificacion_vmt === 'sacado' ? 'Sacado de la congregación' : pubDetails.clasificacion_vmt === 'estudiante_vmt' ? 'Escuela VMT' : 'Sin Grupo')}</strong></span>
+                                        {pubDetails.genero && <span> · {pubDetails.genero}</span>}
+                                        {pubDetails.esperanza && <span> · {pubDetails.esperanza}</span>}
                                     </p>
+                                    {(pubDetails.clasificacion_vmt === 'transferido' || getPublisherTransferInfo().isTransferred) && (
+                                        <p className="text-[11px] font-bold text-blue-700 dark:text-blue-300 mt-1 flex items-center gap-1.5 flex-wrap">
+                                            <Info className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Destino: {getPublisherTransferInfo().congregationName || 'No especificado'}</span>
+                                            {getPublisherTransferInfo().date && <span>· {getPublisherTransferInfo().date}</span>}
+                                            {getPublisherAttachments().length > 0 && <span>· {getPublisherAttachments().length} adjunto(s)</span>}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
 
-                            {/* Role management actions bar */}
-                            {!isReadOnly && (
-                                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
-                                    {isPrecursorStatus(pubStatusRow) ? (
-                                        <button
-                                            type="button"
-                                            onClick={handlePasarAPublicador}
-                                            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-bold text-xs rounded-xl shadow-xs border border-amber-600 active:scale-95 transition-all cursor-pointer"
-                                        >
-                                            <RefreshCw className="w-4 h-4 text-slate-950 shrink-0" />
-                                            <span>🔄 Pasar a Publicador</span>
-                                        </button>
-                                    ) : (
-                                        <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                            {/* Actions bar inside publisher header banner */}
+                            <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-800 shrink-0">
+                                {/* Button: Transferencia & Documentos (Informativo) */}
+                                <button
+                                    type="button"
+                                    onClick={handleOpenTransferModal}
+                                    className="ds-btn-secondary h-8 px-3 text-xs font-bold cursor-pointer whitespace-nowrap"
+                                    title="Registro informativo de transferencia y documentos adjuntos"
+                                >
+                                    <Send className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                                    <span>Transferencia {getPublisherAttachments().length > 0 ? `(${getPublisherAttachments().length})` : ''}</span>
+                                </button>
+
+                                {!isReadOnly && (
+                                    <>
+                                        {isPrecursorStatus(pubStatusRow) ? (
+                                            <button
+                                                type="button"
+                                                onClick={handlePasarAPublicador}
+                                                className="h-8 flex items-center justify-center gap-1.5 px-3 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-bold text-xs rounded-lg shadow-sm border border-amber-600 transition-all cursor-pointer whitespace-nowrap"
+                                            >
+                                                <RefreshCw className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                                                <span>Pasar a Publicador</span>
+                                            </button>
+                                        ) : (
                                             <button
                                                 type="button"
                                                 onClick={() => handleRoleToggle('Precursor Regular')}
-                                                className="flex-1 sm:flex-initial flex items-center justify-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-lg text-xs font-bold transition-all cursor-pointer"
+                                                className="h-8 flex items-center justify-center gap-1 px-2.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
                                             >
-                                                <span>⭐ + Precursor Reg.</span>
+                                                <Star className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                                <span>+ Precursor Reg.</span>
                                             </button>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                                        )}
+                                    </>
+                                )}
+                            </div>
                         </div>
                     </div>
 
-                    {/* VISTA 1: FORMULARIO MÓVIL / ENTRADA RÁPIDA DE HORAS MES A MES */}
-                    {viewLayout === 'mobile_form' && (
-                        <div className="space-y-4">
-                            {/* Service Year Totals Dashboard */}
-                            {(() => {
-                                const isRegularPioneer = pubStatusRow?.includes('Precursor Regular');
-                                const isSpecialPioneer = pubStatusRow?.includes('Precursor Especial');
-                                const isMissionary = pubStatusRow?.includes('Misionero');
-                                const isPioneerRole = isRegularPioneer || isSpecialPioneer || isMissionary;
-                                const startPioneerYm = pubDetails?.inicio_precursor_mes ? convertToYm(pubDetails.inicio_precursor_mes) : '';
-
-                                let totalH = 0;
-                                let totalStudies = 0;
-                                let auxCount = 0;
-                                let partCount = 0;
-
-                                months.forEach(m => {
-                                    const targetMonthString = m.key === '09' || m.key === '10' || m.key === '11' || m.key === '12' 
-                                        ? `${serviceYear - 1}-${m.key}` 
-                                        : `${serviceYear}-${m.key}`;
-                                    const r = reports.find(report => {
-                                        if (!report.mes) return false;
-                                        const matchesMonth = report.mes.trim() === targetMonthString;
-                                        const matchesName = report.publicador_nombre 
-                                            ? report.publicador_nombre.trim().toLowerCase() === selectedPublisher.trim().toLowerCase()
-                                            : false;
-                                        return matchesMonth && matchesName;
-                                    });
-
-                                    if (r) {
-                                        let participo = true;
-                                        if (r.participo !== undefined) participo = r.participo;
-                                        else if (r.notas) {
-                                            const matchPart = r.notas.match(/\{\{participo:(true|false)\}\}/);
-                                            if (matchPart) participo = matchPart[1] === 'true';
-                                        }
-                                        if (participo) partCount++;
-
-                                        const isAux = isReportAuxiliar(r);
-                                        if (isAux) auxCount++;
-
-                                        const isPioneerMonth = isPioneerRole && (!startPioneerYm || targetMonthString >= startPioneerYm);
-                                        if (isPioneerMonth || isAux) {
-                                            let he = Number(r.horas_especiales) || 0;
-                                            if (r.notas) {
-                                                const matchHe = r.notas.match(/\{\{horas_especiales:(\d+)\}\}/);
-                                                if (matchHe) he = he || parseInt(matchHe[1], 10);
-                                                const matchHe2 = r.notas.match(/\{\{he:(\d+)\}\}/);
-                                                if (matchHe2) he = he || parseInt(matchHe2[1], 10);
-                                            }
-                                            totalH += (Number(r.horas) || 0) + he;
-                                        }
-
-                                        const s = Number(r.estudios) || 0;
-                                        if (s > 0) totalStudies += s;
-                                    }
-                                });
-
-                                return (
-                                    <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 rounded-2xl p-4 text-white shadow-md">
-                                        <div className="flex items-center justify-between mb-3 border-b border-white/20 pb-2">
-                                            <div className="flex items-center gap-2">
-                                                <Calendar className="w-5 h-5 text-blue-200" />
-                                                <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wide">
-                                                    Resumen Año de Servicio {serviceYear}
-                                                </span>
-                                            </div>
-                                            <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
-                                                Sep {serviceYear - 1} – Ago {serviceYear}
-                                            </span>
-                                        </div>
-                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                            <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5 text-center border border-white/10">
-                                                <span className="text-[10px] uppercase font-bold text-blue-100 block">Horas Totales</span>
-                                                <span className="text-2xl font-black">{totalH}</span>
-                                            </div>
-                                            <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5 text-center border border-white/10">
-                                                <span className="text-[10px] uppercase font-bold text-blue-100 block">Cursos Bíblicos</span>
-                                                <span className="text-2xl font-black">{totalStudies}</span>
-                                            </div>
-                                            <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5 text-center border border-white/10">
-                                                <span className="text-[10px] uppercase font-bold text-blue-100 block">Meses Prec. Aux</span>
-                                                <span className="text-2xl font-black">{auxCount}</span>
-                                            </div>
-                                            <div className="bg-white/10 backdrop-blur-xs rounded-xl p-2.5 text-center border border-white/10">
-                                                <span className="text-[10px] uppercase font-bold text-blue-100 block">Participación</span>
-                                                <span className="text-2xl font-black">{partCount}/12</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                );
-                            })()}
-
-                            {/* 12 Monthly Cards Grid */}
-                            <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                                        <span>📅 Meses del Año de Servicio ({serviceYear})</span>
-                                    </h3>
-                                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                                        Toca para modificar horas o notas
-                                    </span>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                    {months.map(m => {
-                                        const targetMonthString = m.key === '09' || m.key === '10' || m.key === '11' || m.key === '12' 
-                                            ? `${serviceYear - 1}-${m.key}` 
-                                            : `${serviceYear}-${m.key}`;
-
-                                        const isRegularPioneer = pubStatusRow?.includes('Precursor Regular');
-                                        const isSpecialPioneer = pubStatusRow?.includes('Precursor Especial');
-                                        const isMissionary = pubStatusRow?.includes('Misionero');
-                                        const isPioneerRole = isRegularPioneer || isSpecialPioneer || isMissionary;
-                                        const startPioneerYm = pubDetails?.inicio_precursor_mes ? convertToYm(pubDetails.inicio_precursor_mes) : '';
-                                        const isPioneerInThisMonth = isPioneerRole && (!startPioneerYm || targetMonthString >= startPioneerYm);
-
-                                        const r = reports.find(report => {
-                                            if (!report.mes) return false;
-                                            const matchesMonth = report.mes.trim() === targetMonthString;
-                                            const matchesName = report.publicador_nombre 
-                                                ? report.publicador_nombre.trim().toLowerCase() === selectedPublisher.trim().toLowerCase()
-                                                : false;
-                                            return matchesMonth && matchesName;
-                                        });
-
-                                        return (
-                                            <MobileEditableMonthCard
-                                                key={m.key}
-                                                monthName={m.name}
-                                                monthKey={m.key}
-                                                targetMonthString={targetMonthString}
-                                                report={r}
-                                                selectedPublisher={selectedPublisher}
-                                                currentCongregation={currentCongregation}
-                                                onSaveSuccess={(updatedReports) => {
-                                                    setReports(updatedReports);
-                                                }}
-                                                isPioneerInThisMonth={isPioneerInThisMonth}
-                                                isReadOnly={isReadOnly}
-                                            />
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* VISTA 2: FICHA OFICIAL S-21 (PARA IMPRESIÓN Y VISTA DE ARCHIVO) */}
-                    {viewLayout === 's21' && (
-                        <div>
+                    {/* FICHA OFICIAL S-21 (VISTA POR DEFECTO Y DIRECTA) */}
+                    <div>
                             {isEditMode && (
-                                <div className="no-print mb-2.5 p-2 sm:px-3 rounded-lg bg-blue-50/90 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60 text-blue-900 dark:text-blue-200 flex items-center justify-between gap-2 shadow-xs">
+                                <div className="no-print mb-2.5 p-2 sm:px-3 rounded-lg bg-blue-50/90 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/60 text-blue-900 dark:text-blue-200 flex items-center justify-between gap-2 shadow-sm">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-base shrink-0">✍️</span>
+                                        <PenLine className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                                         <span className="text-[11.5px] sm:text-xs">
                                             <strong>Modo Edición S-21:</strong> Modifique números o casillas en la tabla. Se guardan automáticamente.
                                         </span>
                                     </div>
                                     <button
                                         onClick={() => setIsEditMode(false)}
-                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-bold shrink-0 cursor-pointer transition-colors shadow-xs"
+                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[11px] font-bold shrink-0 cursor-pointer transition-colors shadow-sm inline-flex items-center gap-1"
                                     >
-                                        ✓ Ver Ficha
+                                        <Check className="w-3.5 h-3.5" />
+                                        <span>Ver Ficha</span>
                                     </button>
                                 </div>
                             )}
 
                             <div className="w-full max-w-full overflow-x-auto bg-slate-100/90 dark:bg-slate-950/70 p-1.5 sm:p-4 rounded-xl flex flex-col items-center">
                                 <div className="sm:hidden text-center text-[10px] text-slate-500 dark:text-slate-400 mb-1.5 flex items-center justify-center gap-1 no-print">
-                                    <span>📱 Desliza la tabla horizontalmente para ver todas las columnas</span>
+                                    <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Desliza la tabla horizontalmente para ver todas las columnas</span>
                                 </div>
                                 <div 
                                     ref={cardRef} 
@@ -2035,7 +1750,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                             <button
                                                 type="button"
                                                 onClick={() => setShowControlInterno(!showControlInterno)}
-                                                className={`p-1.5 sm:px-2 sm:py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 text-[11px] font-bold shadow-2xs active:scale-95 ${
+                                                className={`p-1.5 sm:px-2 sm:py-1 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 text-[11px] font-bold shadow-sm active:scale-95 ${
                                                     showControlInterno 
                                                         ? 'bg-blue-600 text-white border-blue-600 shadow-sm ring-2 ring-blue-300 dark:ring-blue-800' 
                                                         : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -2080,9 +1795,15 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                     <Users size={11} className="text-blue-500" /> Grupo
                                                 </span>
                                                 <span className="font-bold text-slate-900 dark:text-white text-[11px]">
-                                                    {globalMembers.find(p => p.publicador_nombre.trim() === selectedPublisher.trim()) ? (
-                                                        groups.find(g => g.id === globalMembers.find(p => p.publicador_nombre.trim() === selectedPublisher.trim())?.grupo_id)?.nombre || 'Sin Grupo'
-                                                    ) : 'Sin Grupo'}
+                                                    {(() => {
+                                                        const mem = globalMembers.find(p => p.publicador_nombre.trim() === selectedPublisher.trim());
+                                                        if (mem) {
+                                                            return groups.find(g => g.id === mem.grupo_id)?.nombre || 'Sin Grupo';
+                                                        }
+                                                        if (pubDetails.clasificacion_vmt === 'sacado') return 'Sacado de la congregación';
+                                                        if (pubDetails.clasificacion_vmt === 'estudiante_vmt') return 'Escuela VMT';
+                                                        return 'Sin Grupo';
+                                                    })()}
                                                 </span>
                                             </div>
 
@@ -2156,7 +1877,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                                 onClick={() => handleDetailChange('clasificacion_vmt', null)}
                                                                 className={`text-[10px] px-1.5 py-0.5 rounded font-bold cursor-pointer transition-all ${
                                                                     pubDetails.clasificacion_vmt !== 'no_bautizado'
-                                                                        ? 'bg-blue-600 text-white shadow-2xs'
+                                                                        ? 'bg-blue-600 text-white shadow-sm'
                                                                         : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'
                                                                 }`}
                                                             >
@@ -2167,7 +1888,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                                 onClick={() => handleDetailChange('clasificacion_vmt', 'no_bautizado')}
                                                                 className={`text-[10px] px-1.5 py-0.5 rounded font-bold cursor-pointer transition-all ${
                                                                     pubDetails.clasificacion_vmt === 'no_bautizado'
-                                                                        ? 'bg-teal-600 text-white shadow-2xs'
+                                                                        ? 'bg-teal-600 text-white shadow-sm'
                                                                         : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600'
                                                                 }`}
                                                             >
@@ -2395,12 +2116,23 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                         : `${serviceYear}-${m.key}`;
 
                                                     // Determine if publisher is pioneer for this specific month based on inicio_precursor_mes
-                                                    const isRegularPioneer = pubStatusRow?.includes('Precursor Regular');
-                                                    const isSpecialPioneer = pubStatusRow?.includes('Precursor Especial');
-                                                    const isMissionary = pubStatusRow?.includes('Misionero');
+                                                    const isRegularPioneer = Boolean(
+                                                        pubStatusRow?.toLowerCase().includes('precursor regular') || 
+                                                        pubDetails?.rol?.toLowerCase().includes('precursor regular') || 
+                                                        (pubDetails?.inicio_precursor_mes && !pubStatusRow?.toLowerCase().includes('especial') && !pubStatusRow?.toLowerCase().includes('misionero'))
+                                                    );
+                                                    const isSpecialPioneer = Boolean(
+                                                        pubStatusRow?.toLowerCase().includes('precursor especial') || 
+                                                        pubDetails?.rol?.toLowerCase().includes('precursor especial')
+                                                    );
+                                                    const isMissionary = Boolean(
+                                                        pubStatusRow?.toLowerCase().includes('misionero') || 
+                                                        pubDetails?.rol?.toLowerCase().includes('misionero')
+                                                    );
                                                     const isPioneerRole = isRegularPioneer || isSpecialPioneer || isMissionary;
                                                     const startPioneerYm = pubDetails?.inicio_precursor_mes ? convertToYm(pubDetails.inicio_precursor_mes) : '';
                                                     const isPioneerInThisMonth = isPioneerRole && (!startPioneerYm || targetMonthString >= startPioneerYm);
+                                                    const isStartRegularPioneerMonth = isRegularPioneer && Boolean(startPioneerYm && targetMonthString === startPioneerYm);
 
                                                     // Perform strict name-comparison to isolate this publisher's records perfectly
                                                     const r = reports.find(report => {
@@ -2425,7 +2157,9 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                                 onSaveSuccess={(updatedReports) => {
                                                                     setReports(updatedReports);
                                                                 }}
+                                                                onSaveError={(msg) => triggerToast(msg, 'error')}
                                                                 s21Config={s21Config}
+                                                                isStartRegularPioneerMonth={isStartRegularPioneerMonth}
                                                             />
                                                         );
                                                     }
@@ -2477,6 +2211,15 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                         if (s > 0) studies = String(s);
                                                     }
 
+                                                    // Para precursores regulares, indicar en notas el mes en que inicia su precursorado en ese año
+                                                    if (isStartRegularPioneerMonth) {
+                                                        if (!notes) {
+                                                            notes = 'Inicia precursor regular';
+                                                        } else if (!notes.toLowerCase().includes('inicia precursor') && !notes.toLowerCase().includes('inicia precursorado') && !notes.toLowerCase().includes('inicia precurserado')) {
+                                                            notes = `Inicia precursor regular - ${notes}`;
+                                                        }
+                                                    }
+
                                                     return (
                                                         <tr key={m.key} style={{ height: `${s21Config.rowHeight}px`, maxHeight: `${s21Config.rowHeight}px`, lineHeight: 1 }} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 bg-white dark:bg-slate-900 transition-colors">
                                                             <td style={{ border: '1.5px solid var(--s21-border, #000)', padding: '0px 4px', fontSize: `${s21Config.tableFontSize}pt`, fontWeight: 'bold', textTransform: 'capitalize', height: `${s21Config.rowHeight}px`, verticalAlign: 'middle' }} className="text-black dark:text-slate-100">
@@ -2512,9 +2255,19 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                     </td>
                                                     <td style={{ border: '1.5px solid var(--s21-border, #000)', padding: '0px', textAlign: 'center', fontWeight: 'bold', fontSize: `${s21Config.tableFontSize}pt`, height: `${s21Config.footerHeight}px`, verticalAlign: 'middle' }} className="text-black dark:text-slate-100">
                                                         {(() => {
-                                                            const isRegularPioneer = pubStatusRow?.includes('Precursor Regular');
-                                                            const isSpecialPioneer = pubStatusRow?.includes('Precursor Especial');
-                                                            const isMissionary = pubStatusRow?.includes('Misionero');
+                                                            const isRegularPioneer = Boolean(
+                                                                pubStatusRow?.toLowerCase().includes('precursor regular') || 
+                                                                pubDetails?.rol?.toLowerCase().includes('precursor regular') || 
+                                                                (pubDetails?.inicio_precursor_mes && !pubStatusRow?.toLowerCase().includes('especial') && !pubStatusRow?.toLowerCase().includes('misionero'))
+                                                            );
+                                                            const isSpecialPioneer = Boolean(
+                                                                pubStatusRow?.toLowerCase().includes('precursor especial') || 
+                                                                pubDetails?.rol?.toLowerCase().includes('precursor especial')
+                                                            );
+                                                            const isMissionary = Boolean(
+                                                                pubStatusRow?.toLowerCase().includes('misionero') || 
+                                                                pubDetails?.rol?.toLowerCase().includes('misionero')
+                                                            );
                                                             const isPioneerRole = isRegularPioneer || isSpecialPioneer || isMissionary;
                                                             const startPioneerYm = pubDetails?.inicio_precursor_mes ? convertToYm(pubDetails.inicio_precursor_mes) : '';
 
@@ -2548,7 +2301,7 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                                                             }, 0);
                                                             return tot > 0 ? tot : '';
                                                         })()}
-                                                    </td>
+                                                     </td>
                                                     <td style={{ border: '1.5px solid var(--s21-border, #000)', padding: '0px' }}></td>
                                                 </tr>
                                             </tfoot>
@@ -2562,9 +2315,8 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                         </div>
                     </div>
                 </div>
-            )}
-        </div>
-    )}
+            </div>
+        )}
 
             <BulkCardsModal
                 isOpen={showBulkModal}
@@ -2602,6 +2354,363 @@ const PublisherCards: React.FC<PublisherCardsProps> = ({ masterPublishers, globa
                     setS21Config(defaults);
                 }}
             />
+            {/* MODAL: TRANSFERENCIA DE CONGREGACIÓN Y DOCUMENTOS ADJUNTOS */}
+            {showTransferModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setShowTransferModal(false)}>
+                    <div 
+                        className="ds-modal-card max-w-xl w-full flex flex-col overflow-hidden animate-in zoom-in-95 duration-150 max-h-[90vh]"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        {/* Dark Slate Header */}
+                        <div className="px-5 py-3.5 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0">
+                                    <Send className="w-4 h-4" />
+                                </div>
+                                <div className="min-w-0">
+                                    <h3 className="text-sm sm:text-base font-extrabold text-white leading-tight truncate">
+                                        Transferencia de Congregación
+                                    </h3>
+                                    <p className="text-[11px] text-slate-300 truncate">
+                                        Registro informativo y documentos adjuntos
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowTransferModal(false)}
+                                className="w-8 h-8 rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+                            {transferError && (
+                                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                                    <span>{transferError}</span>
+                                </div>
+                            )}
+
+                            {/* Publicador Info Card */}
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                    <span className="ds-label m-0 text-[10px]">
+                                        Publicador
+                                    </span>
+                                    <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate block">
+                                        {pubDetails?.nombre_completo || selectedPublisher}
+                                    </span>
+                                </div>
+                                <span className={`px-2.5 py-1 text-[11px] font-extrabold rounded-md uppercase border shrink-0 ${
+                                    transferIsTransferred 
+                                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600' 
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
+                                }`}>
+                                    {transferIsTransferred ? 'Transferido' : 'Activo'}
+                                </span>
+                            </div>
+
+                            {/* Informative Form in 2 columns PC / 1 column mobile */}
+                            <div className="ds-form-grid">
+                                {/* Checkbox: Marcar como transferido */}
+                                <label className="ds-form-full flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer hover:border-blue-400 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        checked={transferIsTransferred}
+                                        onChange={e => setTransferIsTransferred(e.target.checked)}
+                                        className="w-4 h-4 rounded accent-blue-600 cursor-pointer shrink-0"
+                                    />
+                                    <div>
+                                        <span className="text-xs font-bold text-slate-900 dark:text-white block">
+                                            Marcar publicador como Transferido
+                                        </span>
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                            Identifica la tarjeta como transferida en informes y listas
+                                        </span>
+                                    </div>
+                                </label>
+
+                                {/* Campo Congregación */}
+                                <div>
+                                    <label className="ds-label">
+                                        Congregación destino / origen
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={transferCongregationName}
+                                        onChange={e => setTransferCongregationName(e.target.value)}
+                                        placeholder="Ej. Congregación Los Olivos"
+                                        className="ds-input text-xs font-semibold"
+                                    />
+                                </div>
+
+                                {/* Campo Fecha */}
+                                <div>
+                                    <label className="ds-label">
+                                        Fecha de transferencia
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={transferDate}
+                                        onChange={e => setTransferDate(e.target.value)}
+                                        className="ds-input text-xs"
+                                    />
+                                </div>
+
+                                {/* Campo Notas */}
+                                <div className="ds-form-full">
+                                    <label className="ds-label">
+                                        Notas u observaciones informativas
+                                    </label>
+                                    <textarea
+                                        value={transferNotes}
+                                        onChange={e => setTransferNotes(e.target.value)}
+                                        placeholder="Ej. Motivo de mudanza, carta de presentación enviada al cuerpo de ancianos..."
+                                        rows={2}
+                                        className="ds-textarea text-xs resize-none"
+                                    />
+                                </div>
+
+                                {/* SECCIÓN ADJUNTAR ARCHIVOS Y DOCUMENTOS */}
+                                <div className="ds-form-full pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5">
+                                            <Paperclip className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                                            <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                                                Archivos y Documentos Adjuntos ({transferAttachments.length})
+                                            </span>
+                                        </div>
+                                        <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                                            PDF, cartas o fotos
+                                        </span>
+                                    </div>
+
+                                    {!isReadOnly && (
+                                        <div className="p-3 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-center">
+                                            <input
+                                                ref={transferFileInputRef}
+                                                type="file"
+                                                onChange={handleTransferFileUpload}
+                                                disabled={isUploadingFile}
+                                                className="hidden"
+                                                id="transfer-doc-file-input"
+                                                multiple
+                                            />
+                                            <label
+                                                htmlFor="transfer-doc-file-input"
+                                                className="ds-btn-primary inline-flex items-center gap-2 px-3.5 py-1.5 text-xs cursor-pointer"
+                                            >
+                                                {isUploadingFile ? (
+                                                    <>
+                                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        <span>Cargando documento...</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Upload className="w-3.5 h-3.5" />
+                                                        <span>Adjuntar Archivo / Documento</span>
+                                                    </>
+                                                )}
+                                            </label>
+                                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">
+                                                Admite PDF, imágenes y documentos (máx 3 MB por archivo).
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                                        {transferAttachments.length === 0 ? (
+                                            <div className="text-center py-4 text-slate-400 dark:text-slate-500">
+                                                <File className="w-6 h-6 mx-auto mb-1 opacity-40" />
+                                                <p className="text-xs font-medium">No hay documentos adjuntos aún</p>
+                                            </div>
+                                        ) : (
+                                            transferAttachments.map(file => (
+                                                <div
+                                                    key={file.id}
+                                                    className="p-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-between gap-2 shadow-sm"
+                                                >
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 shrink-0">
+                                                            <File className="w-3.5 h-3.5" />
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate" title={file.name}>
+                                                                {file.name}
+                                                            </p>
+                                                            <p className="text-[10px] text-slate-400 font-mono tabular-nums">
+                                                                {(file.size / 1024).toFixed(1)} KB • {file.date}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-1 shrink-0">
+                                                        {confirmRemoveAttachmentId === file.id ? (
+                                                            <div className="flex items-center gap-1">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleRemoveTransferAttachment(file.id)}
+                                                                    className="px-2 py-1 text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-md cursor-pointer"
+                                                                >
+                                                                    Quitar
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setConfirmRemoveAttachmentId(null)}
+                                                                    className="px-2 py-1 text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-md cursor-pointer"
+                                                                >
+                                                                    No
+                                                                </button>
+                                                            </div>
+                                                        ) : (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDownloadAttachment(file)}
+                                                                    className="p-1.5 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-lg cursor-pointer"
+                                                                    title="Descargar documento"
+                                                                >
+                                                                    <FileDown className="w-3.5 h-3.5" />
+                                                                </button>
+                                                                {!isReadOnly && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setConfirmRemoveAttachmentId(file.id)}
+                                                                        className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg cursor-pointer"
+                                                                        title="Eliminar documento"
+                                                                    >
+                                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Modal Footer */}
+                        <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setShowTransferModal(false)}
+                                className="ds-btn-secondary text-xs px-3.5 py-2"
+                            >
+                                Cancelar
+                            </button>
+                            {!isReadOnly && (
+                                <button
+                                    type="button"
+                                    onClick={handleSaveTransferData}
+                                    disabled={isSavingTransfer}
+                                    className="ds-btn-primary px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                                >
+                                    {isSavingTransfer ? (
+                                        <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            <span>Guardando...</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Check className="w-3.5 h-3.5" />
+                                            <span>Guardar Información</span>
+                                        </>
+                                    )}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL: DESBLOQUEAR EDICIÓN S-21 */}
+            {showEditPinModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm" onClick={() => setShowEditPinModal(false)}>
+                    <div className="ds-modal-card w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="px-5 py-3.5 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <Lock className="w-4 h-4 text-blue-300" />
+                                <h3 className="text-sm font-bold text-white">Desbloquear Edición S-21</h3>
+                            </div>
+                            <button type="button" onClick={() => setShowEditPinModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <form
+                            onSubmit={e => {
+                                e.preventDefault();
+                                if (editPinInput.trim() === '9803') {
+                                    setIsEditMode(true);
+                                    setShowEditPinModal(false);
+                                    setEditPinInput('');
+                                    setEditPinError(null);
+                                    triggerToast('Edición S-21 habilitada');
+                                } else {
+                                    setEditPinError('Contraseña incorrecta');
+                                }
+                            }}
+                            className="p-5 space-y-3"
+                        >
+                            <div>
+                                <label className="ds-label">Clave de Edición</label>
+                                <input
+                                    type="password"
+                                    inputMode="numeric"
+                                    autoFocus
+                                    value={editPinInput}
+                                    onChange={e => { setEditPinInput(e.target.value); setEditPinError(null); }}
+                                    placeholder="Ingrese clave..."
+                                    className="ds-input font-mono"
+                                />
+                                {editPinError && <p className="text-xs text-rose-600 dark:text-rose-400 mt-1.5 font-medium">{editPinError}</p>}
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button type="button" onClick={() => setShowEditPinModal(false)} className="ds-btn-secondary text-xs px-3.5 py-2">
+                                    Cancelar
+                                </button>
+                                <button type="submit" className="ds-btn-primary text-xs px-4 py-2">
+                                    Confirmar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* MODAL: PASAR A PUBLICADOR */}
+            {showPasarPubModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm" onClick={() => setShowPasarPubModal(false)}>
+                    <div className="ds-modal-card w-full max-w-sm overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <div className="px-5 py-3.5 bg-slate-900 dark:bg-slate-950 text-white border-b border-slate-800 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <RefreshCw className="w-4 h-4 text-amber-400" />
+                                <h3 className="text-sm font-bold text-white">Cambiar a Publicador</h3>
+                            </div>
+                            <button type="button" onClick={() => setShowPasarPubModal(false)} className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="p-5 space-y-4">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                ¿Desea cambiar el nombramiento de <strong>{selectedPublisher}</strong> a Publicador regular (eliminar condición de precursor)?
+                            </p>
+                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                <button type="button" onClick={() => setShowPasarPubModal(false)} className="ds-btn-secondary text-xs px-3.5 py-2">
+                                    Cancelar
+                                </button>
+                                <button type="button" onClick={confirmPasarAPublicador} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-amber-500 hover:bg-amber-600 cursor-pointer transition-colors">
+                                    Confirmar cambio
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

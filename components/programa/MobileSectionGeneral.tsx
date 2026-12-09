@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { UserCheck, HeartHandshake } from 'lucide-react';
 import { AssignmentSelect, MobileAssignmentRow, MobilePartContainer } from './ProgramShared';
 import { ParticipantLists, AssignmentHistory } from '../../lib/types';
 import { useCongregation } from '../../lib/CongregationContext';
@@ -21,10 +22,12 @@ const MobileSectionGeneral: React.FC<{
         return <AssignmentSelect path={path} listKey={listKey} value={value} onChange={val => handleDataChange(selectedWeek, path, val)} lists={lists} history={history} isReadOnly={isReadOnly} />;
     };
 
+    const hasMultipleRooms = settings.aux2 || settings.aux3;
+
     return (
         <div className="mobile-section-container">
-            <MobilePartContainer title="Presidencia" iconClass="fas fa-user-tie">
-                <div style={{ display: 'grid', gridTemplateColumns: (settings.aux2 || settings.aux3) ? 'repeat(auto-fit, minmax(135px, 1fr))' : '1fr', gap: '8px' }}>
+            <MobilePartContainer title="Presidencia" icon={<UserCheck className="w-3.5 h-3.5" />}>
+                <div className={`grid gap-2 ${hasMultipleRooms ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                     {settings.main && (
                         <MobileAssignmentRow label="Principal">
                             <RenderField path="presidentes.principal" listKey="presidentes" />
@@ -43,8 +46,8 @@ const MobileSectionGeneral: React.FC<{
                 </div>
             </MobilePartContainer>
 
-            <MobilePartContainer title="Oraciones" iconClass="fas fa-praying-hands">
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <MobilePartContainer title="Oraciones" icon={<HeartHandshake className="w-3.5 h-3.5" />}>
+                <div className="grid grid-cols-2 gap-2">
                     <MobileAssignmentRow label="Inicio">
                         <RenderField path="oracion.inicio" listKey="oradores" />
                     </MobileAssignmentRow>

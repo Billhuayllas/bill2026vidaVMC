@@ -83,75 +83,70 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
                 onClick={e => e.stopPropagation()}
             >
                 {/* MODAL HEADER */}
-                <div className="relative bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-800 text-white p-5 sm:p-6 flex items-start justify-between">
-                    <div className="flex items-center gap-3 sm:gap-4">
-                        <VMCLogo size={52} rounded="2xl" showBorder={true} className="shrink-0 shadow-lg" />
+                <div className="relative bg-slate-900 text-white p-5 sm:p-6 flex items-start justify-between border-b border-slate-800">
+                    <div className="flex items-center gap-3.5">
+                        <VMCLogo size={48} rounded="xl" showBorder={true} className="shrink-0 shadow-md" />
                         <div>
-                            <div className="flex items-center gap-2">
-                                <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] sm:text-xs font-bold tracking-wider uppercase text-blue-100">
-                                    App Web Progresiva
-                                </span>
+                            <div className="flex items-center gap-2 text-xs text-blue-300 font-semibold">
+                                <span>Aplicación Móvil</span>
                                 {isInstalled && (
-                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/80 text-[10px] sm:text-xs font-bold text-white flex items-center gap-1">
-                                        <Check className="w-3 h-3" /> Instalada
-                                    </span>
+                                    <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="text-emerald-400 inline-flex items-center gap-1">
+                                            <Check className="w-3.5 h-3.5" /> Instalada
+                                        </span>
+                                    </>
                                 )}
                             </div>
-                            <h2 className="text-lg sm:text-xl font-black text-white mt-1 leading-tight">
+                            <h2 className="text-lg sm:text-xl font-extrabold text-white mt-0.5 leading-tight m-0">
                                 Instalar en tu Celular
                             </h2>
-                            <p className="text-xs text-blue-100/90 font-medium">
-                                Descarga la app en Android y iPhone en segundos
+                            <p className="text-xs text-slate-300 m-0 mt-0.5">
+                                Guía rápida para Android y iPhone
                             </p>
                         </div>
                     </div>
 
                     <button 
                         onClick={onClose}
-                        className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
-                        title="Cerrar"
+                        className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        aria-label="Cerrar"
                     >
                         <X className="w-4 h-4" />
                     </button>
                 </div>
 
                 {/* PLATFORM SELECTOR TABS */}
-                <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-1.5 gap-1.5 text-xs sm:text-sm font-bold">
+                <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-1.5 gap-1.5 text-xs sm:text-sm font-semibold">
                     <button
                         onClick={() => setSelectedTab('android')}
-                        className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                             selectedTab === 'android' 
-                                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200/80 dark:border-slate-700' 
+                                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-700 font-bold' 
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                     >
                         <Smartphone className="w-4 h-4 text-emerald-500" />
                         <span>Android</span>
-                        {isAndroid && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        )}
                     </button>
 
                     <button
                         onClick={() => setSelectedTab('ios')}
-                        className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                             selectedTab === 'ios' 
-                                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200/80 dark:border-slate-700' 
+                                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-700 font-bold' 
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                     >
-                        <Apple className="w-4 h-4 text-slate-800 dark:text-slate-200" />
+                        <Apple className="w-4 h-4 text-slate-700 dark:text-slate-200" />
                         <span>iPhone / iOS</span>
-                        {isIOS && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                        )}
                     </button>
 
                     <button
                         onClick={() => setSelectedTab('share')}
-                        className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                             selectedTab === 'share' 
-                                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200/80 dark:border-slate-700' 
+                                ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-700 font-bold' 
                                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                     >
@@ -185,21 +180,20 @@ export const InstallAppModal: React.FC<InstallAppModalProps> = ({ isOpen, onClos
                         <div className="space-y-4">
                             {/* Direct Prompt Button if supported by Chrome */}
                             {isInstallable && (
-                                <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border-2 border-blue-500/30 text-center space-y-3">
-                                    <div className="text-xs font-bold text-blue-800 dark:text-blue-300 flex items-center justify-center gap-1.5">
-                                        <Sparkles className="w-4 h-4 text-amber-500" />
-                                        <span>Instalación Automática Detectada</span>
+                                <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 text-center space-y-3">
+                                    <div className="text-xs font-bold text-blue-800 dark:text-blue-300">
+                                        Instalación directa disponible
                                     </div>
                                     <button
                                         onClick={handleDirectInstall}
                                         disabled={isInstalling || installSuccess}
-                                        className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-98 text-white font-black text-sm sm:text-base shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2.5 transition-all cursor-pointer"
+                                        className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                                     >
-                                        <Download className="w-5 h-5 animate-bounce" />
-                                        <span>{isInstalling ? 'Instalando...' : installSuccess ? '¡Instalado con éxito!' : 'Instalar en Android Ahora (1 Toque)'}</span>
+                                        <Download className="w-4 h-4" />
+                                        <span>{isInstalling ? 'Instalando...' : installSuccess ? '¡Instalado con éxito!' : 'Instalar en Android ahora'}</span>
                                     </button>
-                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                        Se creará un acceso directo directo en tu pantalla con icono oficial.
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">
+                                        Se creará un acceso directo en tu pantalla principal.
                                     </p>
                                 </div>
                             )}
