@@ -1,10 +1,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Group, GroupMember, Publisher, MinistryReport, VisitData, ReportsMap, VisitsMap, PublisherRole, AggregatedGroupStats, RoleStats, MonthlyChange, PioneerWithoutHours, InactiveCandidate, InactiveMonthDetail, PublisherWithoutStudies } from './types';
+import { Group, GroupMember, Publisher, MinistryReport, VisitData, ReportsMap, VisitsMap, PublisherRole, AggregatedGroupStats, RoleStats, MonthlyChange, PioneerWithoutHours, InactiveCandidate, PublisherWithoutStudies } from './types';
 import { useCongregation } from '../../lib/CongregationContext';
 import { saveCompleteBackupToSupabase } from '../../lib/backupUtils';
 import { isPioneerRole, getPioneerMissingHoursStatus, isReportAuxiliar } from './utils';
+import { computeInactiveCandidates } from './inactivityUtils';
 
 export const useGroupManager = () => {
     const { currentCongregation } = useCongregation();
@@ -462,10 +463,29 @@ export const useGroupManager = () => {
                 resolvedNamesSet.add(m.publicador_nombre.trim().toLowerCase());
             });
 
-            // Fetch clasificacion_vmt map to avoid resurrecting sacado/estudiante_vmt/transferido publishers from old report tags
-            const { data: pubClassRows } = await supabase.from('publicadores')
-                .select('nombre, clasificacion_vmt')
+            // Fetch clasificacion_vmt, nombre_completo & created_at map to avoid resurrecting excluded publishers and detect new entries
+            let pubClassRows: any[] = [];
+            const { data: pubClassFull, error: pubClassErr } = await supabase
+                .from('publicadores')
+                .select('nombre, nombre_completo, clasificacion_vmt, created_at')
                 .eq('congregation_id', currentCongregation.id);
+            if (!pubClassErr && pubClassFull) {
+                pubClassRows = pubClassFull;
+            } else {
+                const { data: pubClassMid, error: pubClassMidErr } = await supabase
+                    .from('publicadores')
+                    .select('nombre, nombre_completo, clasificacion_vmt')
+                    .eq('congregation_id', currentCongregation.id);
+                if (!pubClassMidErr && pubClassMid) {
+                    pubClassRows = pubClassMid;
+                } else {
+                    const { data: pubClassBasic } = await supabase
+                        .from('publicadores')
+                        .select('nombre, clasificacion_vmt')
+                        .eq('congregation_id', currentCongregation.id);
+                    pubClassRows = pubClassBasic || [];
+                }
+            }
             const excludedFromGroupMap = new Set<string>();
             (pubClassRows || []).forEach((p: any) => {
                 if (p.nombre && (p.clasificacion_vmt === 'sacado' || p.clasificacion_vmt === 'estudiante_vmt' || p.clasificacion_vmt === 'transferido')) {
@@ -641,109 +661,13 @@ export const useGroupManager = () => {
 
             // 3d. Detect publishers who haven't participated for 6 consecutive months (Inactive Candidates)
             try {
-                const [currY, currM] = currentMonth.split('-').map(Number);
-                const last6Months: string[] = [];
-                for (let i = 5; i >= 0; i--) {
-                    const d = new Date(currY, currM - 1 - i, 1);
-                    last6Months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-                }
-
-                const { data: histReports } = await supabase.from('informes_ministerio')
-                    .select('id, mes, publicador_nombre, horas, horas_especiales, estudios, notas')
-                    .eq('congregation_id', currentCongregation.id)
-                    .in('mes', last6Months)
-                    .limit(3000);
-
-                const checkParticipation = (rep: any) => {
-                    if (!rep) return false;
-                    const notes = rep.notas || '';
-                    if (notes.includes('{{participo:false}}')) return false;
-                    const h = Number(rep.horas || 0);
-                    let he = Number(rep.horas_especiales || 0);
-                    if ((rep.horas_especiales === null || rep.horas_especiales === undefined) && notes) {
-                        const matchHe = notes.match(/\{\{he:(\d+(\.\d+)?)\}\}/);
-                        if (matchHe) he = parseFloat(matchHe[1]);
-                    }
-                    const est = Number(rep.estudios || 0);
-                    if (notes.includes('{{participo:true}}') || (h + he) > 0 || est > 0) return true;
-                    return false;
-                };
-
-                const histMap = new Map<string, any>();
-                (histReports || []).forEach((r: any) => {
-                    if (r.publicador_nombre && r.mes) {
-                        histMap.set(`${r.publicador_nombre.trim().toLowerCase()}_${r.mes}`, r);
-                    }
+                const inactivesList = await computeInactiveCandidates({
+                    congregationId: currentCongregation.id,
+                    targetMonth: currentMonth,
+                    groups: allGroups || [],
+                    members: resolvedMembers,
+                    masterPublishers: pubClassRows || [],
                 });
-
-                const inactivesList: InactiveCandidate[] = [];
-
-                resolvedMembers.forEach((m: any) => {
-                    const nameKey = m.publicador_nombre.trim().toLowerCase();
-                    const grp = allGroups.find((g: any) => g.id === m.grupo_id);
-                    if (grp && /sacad/i.test(grp.nombre)) return; // Completely exclude removed publishers
-                    const groupName = grp ? grp.nombre : `Grupo ${m.grupo_id}`;
-                    const isAlreadyInInactiveGroup = /inactiv|sacad/i.test(groupName) || (m.rol || '').toLowerCase().includes('inactivo');
-
-                    // Build the 6-month history for this member
-                    const history: InactiveMonthDetail[] = [];
-                    let consecutiveCount = 0;
-
-                    for (let i = 0; i < last6Months.length; i++) {
-                        const ym = last6Months[i];
-                        const rep = histMap.get(`${nameKey}_${ym}`);
-                        const didPart = checkParticipation(rep);
-
-                        let reason = 'Sin informe';
-                        let h = 0;
-                        let est = 0;
-                        if (rep) {
-                            h = Number(rep.horas || 0) + Number(rep.horas_especiales || 0);
-                            est = Number(rep.estudios || 0);
-                            if (rep.notas?.includes('{{participo:false}}')) {
-                                const clean = rep.notas.replace(/\{\{.*?\}\}/g, '').trim();
-                                reason = clean ? `No participó (${clean})` : 'No participó';
-                            } else if (didPart) {
-                                reason = h > 0 ? `${h}h` : 'Participó';
-                            } else {
-                                reason = '0h';
-                            }
-                        }
-
-                        history.push({
-                            month: ym,
-                            participated: didPart,
-                            reason,
-                            hours: h,
-                            studies: est,
-                            hasReport: !!rep
-                        });
-                    }
-
-                    // Count consecutive non-participating months backwards from currentMonth (last item in history)
-                    for (let i = history.length - 1; i >= 0; i--) {
-                        if (!history[i].participated) {
-                            consecutiveCount++;
-                        } else {
-                            break;
-                        }
-                    }
-
-                    if (consecutiveCount >= 6) {
-                        inactivesList.push({
-                            publisherName: m.publicador_nombre,
-                            fullName: masterMap.get(nameKey) || m.publicador_nombre,
-                            memberId: m.id,
-                            groupId: m.grupo_id,
-                            groupName,
-                            role: m.rol || 'Publicador',
-                            consecutiveMonths: consecutiveCount,
-                            history,
-                            isAlreadyInInactiveGroup
-                        });
-                    }
-                });
-
                 setInactiveCandidates(inactivesList);
             } catch (candErr) {
                 console.error("Error detecting inactive candidates:", candErr);
@@ -1473,6 +1397,7 @@ export const useGroupManager = () => {
 
             setStatusMessage({ text: 'Guardado correctamente', type: 'success' });
             setTimeout(() => setStatusMessage(null), 2000);
+            fetchGlobalCongregationData();
         } catch (error: any) {
             console.error("Save Error Details:", error);
             setStatusMessage({ text: `Error al guardar: ${error.message}`, type: 'error' });

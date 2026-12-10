@@ -260,6 +260,7 @@ const GrupoCongregacion: React.FC<GrupoCongregacionProps> = ({
 
   useEffect(() => {
     if (
+      !restrictedGroupId ||
       viewMode === 'global' ||
       viewMode === 'directory' ||
       viewMode === 'publishers' ||
@@ -270,7 +271,7 @@ const GrupoCongregacion: React.FC<GrupoCongregacionProps> = ({
     if (viewMode !== 'cards') {
       setIsCardViewOpen(false);
     }
-  }, [viewMode, currentMonth, fetchGlobalCongregationData]);
+  }, [viewMode, currentMonth, restrictedGroupId, fetchGlobalCongregationData]);
 
   useEffect(() => {
     if (activeTab === '↳ Mi Grupo') setViewMode('single');

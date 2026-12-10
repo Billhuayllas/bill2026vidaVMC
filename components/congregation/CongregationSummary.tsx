@@ -206,9 +206,10 @@ const CongregationSummary: React.FC<CongregationSummaryProps> = ({
         (p.publisherName && p.publisherName.toLowerCase().includes(q)) ||
         (p.fullName && p.fullName.toLowerCase().includes(q)) ||
         (p.groupName && p.groupName.toLowerCase().includes(q));
-      return matchesSearch;
+      const matchesGroup = modalGroupFilter === 'all' || p.groupId === modalGroupFilter;
+      return matchesSearch && matchesGroup;
     });
-  }, [pendingInactives, modalSearchQuery]);
+  }, [pendingInactives, modalSearchQuery, modalGroupFilter]);
 
   const grandTotal = useMemo(() => {
     const total = {
@@ -1264,7 +1265,7 @@ const CongregationSummary: React.FC<CongregationSummaryProps> = ({
                       <div className="flex items-center gap-2">
                         <Ban className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                         <span>
-                          Llevan <strong>6 meses sin participar</strong>. Al moverlos a Inactivos,
+                          Llevan <strong>6 meses sin participar</strong> hasta <strong>{month}</strong>. Al moverlos a Inactivos,
                           ya no informarán.
                         </span>
                       </div>
@@ -1317,10 +1318,45 @@ const CongregationSummary: React.FC<CongregationSummaryProps> = ({
                     )}
                   </div>
 
+                  {pendingInactives.length > 2 && (
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={modalSearchQuery}
+                          onChange={(e) => setModalSearchQuery(e.target.value)}
+                          placeholder="Buscar por nombre o grupo..."
+                          className="ds-input min-h-8 py-1.5 pl-8 pr-2.5 text-xs"
+                        />
+                      </div>
+                      <select
+                        value={modalGroupFilter}
+                        onChange={(e) =>
+                          setModalGroupFilter(
+                            e.target.value === 'all' ? 'all' : Number(e.target.value)
+                          )
+                        }
+                        className="ds-select w-auto min-h-8 py-1.5 text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        <option value="all">Todos ({activeGroups.length})</option>
+                        {activeGroups.map((g) => (
+                          <option key={g.groupId} value={g.groupId}>
+                            {g.groupName || `G${g.groupId}`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   {pendingInactives.length === 0 ? (
                     <div className="text-center py-6 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-dashed border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs flex flex-col items-center gap-1.5">
                       <CheckCircle2 className="w-5 h-5" />
                       <strong>Sin publicadores pendientes de pasar a Inactivos.</strong>
+                    </div>
+                  ) : filteredModalInactives.length === 0 ? (
+                    <div className="text-center py-5 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-slate-500 text-xs">
+                      No se encontraron resultados para los filtros.
                     </div>
                   ) : (
                     <div className="space-y-1.5 max-h-[52vh] overflow-y-auto pr-0.5">
@@ -1347,16 +1383,32 @@ const CongregationSummary: React.FC<CongregationSummaryProps> = ({
                                 </div>
                               </div>
 
-                              {onMoveToInactiveGroup && !isConfirming && (
-                                <button
-                                  type="button"
-                                  disabled={isMovingThis || isMovingAll}
-                                  onClick={() => setConfirmMovePublisher(cand.publisherName)}
-                                  className="shrink-0 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer transition-colors"
-                                >
-                                  {isMovingThis ? 'Moviendo...' : 'Mover'}
-                                </button>
-                              )}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {onSelectGroup && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onSelectGroup(cand.groupId);
+                                      setShowChangesModal(false);
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900 border border-blue-200 dark:border-blue-800 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                    title="Ir al grupo para revisar o registrar informe"
+                                  >
+                                    <span>Ir</span>
+                                    <ArrowRight className="w-3 h-3" />
+                                  </button>
+                                )}
+                                {onMoveToInactiveGroup && !isConfirming && (
+                                  <button
+                                    type="button"
+                                    disabled={isMovingThis || isMovingAll}
+                                    onClick={() => setConfirmMovePublisher(cand.publisherName)}
+                                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer transition-colors"
+                                  >
+                                    {isMovingThis ? 'Moviendo...' : 'Mover'}
+                                  </button>
+                                )}
+                              </div>
                             </div>
 
                             {isConfirming && onMoveToInactiveGroup && (
@@ -1400,7 +1452,7 @@ const CongregationSummary: React.FC<CongregationSummaryProps> = ({
                             <div className="flex items-center gap-1 flex-wrap pt-0.5">
                               {cand.history.map((h, hIdx) => {
                                 const shortMonth =
-                                  h.month.length === 7 ? h.month.substring(5) : h.month;
+                                  h.month.length === 7 ? `${h.month.substring(2, 4)}-${h.month.substring(5)}` : h.month;
                                 return (
                                   <span
                                     key={hIdx}
