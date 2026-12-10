@@ -34,7 +34,9 @@ import {
     ListOrdered,
     ArrowUpDown,
     Users,
-    Ban
+    Ban,
+    Award,
+    Calendar
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import html2pdf from 'html2pdf.js';
@@ -47,6 +49,7 @@ import {
     normalizeString,
     cleanRole,
     displayRole,
+    expandRoleToSystem,
     computeRolToMiGrupoDiff,
     applyRolToMiGrupoChanges,
     RolToMiGrupoDiff,
@@ -430,6 +433,30 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
     const [addrZona, setAddrZona] = useState("");
     const [addrUcv, setAddrUcv] = useState("");
     const [addrLote, setAddrLote] = useState("");
+
+    // Direct role + effective date editor state (connects directly with Mi Grupo / publicadores / miembros_grupo)
+    const [roleEditTarget, setRoleEditTarget] = useState<{
+        nombre: string;
+        pubId?: number;
+        memberId?: number;
+        grupoId?: number;
+        genero?: string;
+        originalSystemRole: string;
+        originalAppointment: 'None' | 'Anciano' | 'Siervo ministerial';
+        originalService: 'Publicador' | 'Precursor Auxiliar' | 'Precursor Regular' | 'Precursor Especial';
+        existingInicioPrecursorMes: string;
+        existingFechaNombramiento: string;
+    } | null>(null);
+    const [roleLoading, setRoleLoading] = useState(false);
+    const [roleSaving, setRoleSaving] = useState(false);
+    const [roleNotFound, setRoleNotFound] = useState(false);
+    const [roleService, setRoleService] = useState<'Publicador' | 'Precursor Auxiliar' | 'Precursor Regular' | 'Precursor Especial'>('Publicador');
+    const [roleAppointment, setRoleAppointment] = useState<'None' | 'Anciano' | 'Siervo ministerial'>('None');
+    const [roleMisionero, setRoleMisionero] = useState(false);
+    const [roleCustomConcepts, setRoleCustomConcepts] = useState<string[]>([]);
+    const [roleEffectiveDate, setRoleEffectiveDate] = useState(() => new Date().toISOString().slice(0, 10));
+    const [roleInicioPrecursorMes, setRoleInicioPrecursorMes] = useState("");
+    const [roleFechaNombramiento, setRoleFechaNombramiento] = useState("");
 
     const filteredSuggestions = useMemo(() => {
         const query = searchQuery ? normalizeString(searchQuery).trim() : '';
@@ -2442,6 +2469,366 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
         }
     };
 
+    const parseFullRoleComponents = (rawRoleStr: string) => {
+        const expanded = expandRoleToSystem(rawRoleStr || 'Publicador');
+        let service: 'Publicador' | 'Precursor Auxiliar' | 'Precursor Regular' | 'Precursor Especial' = 'Publicador';
+        if (expanded.includes('Precursor Especial')) service = 'Precursor Especial';
+        else if (expanded.includes('Precursor Regular')) service = 'Precursor Regular';
+        else if (expanded.includes('Precursor Auxiliar')) service = 'Precursor Auxiliar';
+
+        let appointment: 'None' | 'Anciano' | 'Siervo ministerial' = 'None';
+        if (expanded.includes('Anciano')) appointment = 'Anciano';
+        else if (expanded.includes('Siervo ministerial')) appointment = 'Siervo ministerial';
+
+        const misionero = expanded.includes('Misionero');
+
+        const standardParts = new Set([
+            'Anciano',
+            'Siervo ministerial',
+            'Precursor Especial',
+            'Precursor Regular',
+            'Precursor Auxiliar',
+            'Misionero',
+            'Publicador',
+            'Ninguno',
+        ]);
+        const customConcepts = expanded
+            .split(',')
+            .map(p => p.trim())
+            .filter(p => p && !standardParts.has(p));
+
+        return { expanded, service, appointment, misionero, customConcepts };
+    };
+
+    const buildCanonicalSystemRole = (
+        service: 'Publicador' | 'Precursor Auxiliar' | 'Precursor Regular' | 'Precursor Especial',
+        appointment: 'None' | 'Anciano' | 'Siervo ministerial',
+        misionero: boolean,
+        customConcepts: string[]
+    ): string => {
+        const parts: string[] = [];
+        if (appointment !== 'None') parts.push(appointment);
+        if (service !== 'Publicador') parts.push(service);
+        if (misionero) parts.push('Misionero');
+        customConcepts.forEach(c => {
+            if (c && !parts.includes(c)) parts.push(c);
+        });
+        return parts.join(', ') || 'Publicador';
+    };
+
+    const buildShortRolCode = (
+        service: 'Publicador' | 'Precursor Auxiliar' | 'Precursor Regular' | 'Precursor Especial',
+        appointment: 'None' | 'Anciano' | 'Siervo ministerial',
+        misionero: boolean
+    ): string => {
+        const appCode = appointment === 'Anciano' ? 'ANC' : appointment === 'Siervo ministerial' ? 'SM' : '';
+        const svcCode =
+            service === 'Precursor Especial'
+                ? 'PE'
+                : service === 'Precursor Regular'
+                ? 'PR'
+                : service === 'Precursor Auxiliar'
+                ? 'PA'
+                : '';
+
+        const main = appCode && svcCode ? `${appCode}/${svcCode}` : appCode || svcCode || '';
+        if (main) return misionero ? `${main}, Misionero` : main;
+        if (misionero) return 'Misionero';
+        return 'PUB';
+    };
+
+    const openDirectRoleEditor = async (nombre: string, fallbackCargo = "") => {
+        if (isEffectiveReadOnly || !congregationId) return;
+        const cleanName = nombre.trim();
+        if (!cleanName) return;
+
+        const normTarget = normalizeString(cleanName);
+        const cached = autocompleteList.find(a => normalizeString(a.nombre) === normTarget);
+        const initialParsed = parseFullRoleComponents(fallbackCargo || cached?.cargo || 'PUB');
+        const todayYmd = new Date().toISOString().slice(0, 10);
+
+        setRoleEditTarget({
+            nombre: cached?.nombre || cleanName,
+            pubId: cached?.pubId,
+            originalSystemRole: initialParsed.expanded,
+            originalAppointment: initialParsed.appointment,
+            originalService: initialParsed.service,
+            existingInicioPrecursorMes: '',
+            existingFechaNombramiento: '',
+        });
+        setRoleService(initialParsed.service);
+        setRoleAppointment(initialParsed.appointment);
+        setRoleMisionero(initialParsed.misionero);
+        setRoleCustomConcepts(initialParsed.customConcepts);
+        setRoleEffectiveDate(todayYmd);
+        setRoleInicioPrecursorMes(
+            initialParsed.service === 'Precursor Regular' || initialParsed.service === 'Precursor Especial'
+                ? todayYmd.slice(0, 7)
+                : ''
+        );
+        setRoleFechaNombramiento(initialParsed.appointment !== 'None' ? todayYmd : '');
+        setRoleNotFound(false);
+        setRoleLoading(true);
+
+        try {
+            let pubRows: any[] = [];
+            const { data: fullPubs, error: fullErr } = await supabase
+                .from('publicadores')
+                .select('id, nombre, rol, genero, inicio_precursor_mes, fecha_nombramiento')
+                .eq('congregation_id', congregationId);
+
+            if (!fullErr && fullPubs) {
+                pubRows = fullPubs;
+            } else {
+                const { data: basicPubs, error: basicErr } = await supabase
+                    .from('publicadores')
+                    .select('id, nombre, rol, genero')
+                    .eq('congregation_id', congregationId);
+                if (basicErr) throw basicErr;
+                pubRows = basicPubs || [];
+            }
+
+            const pubMatch = pubRows.find(
+                (p: any) =>
+                    (cached?.pubId && Number(p.id) === cached.pubId) ||
+                    normalizeString(p.nombre || '') === normTarget
+            );
+
+            const { data: dbGroups } = await supabase
+                .from('grupos')
+                .select('id')
+                .eq('congregation_id', congregationId);
+            const groupIds = (dbGroups || []).map((g: any) => Number(g.id)).filter(Boolean);
+
+            let memberMatch: any = null;
+            if (groupIds.length > 0) {
+                const { data: memRows } = await supabase
+                    .from('miembros_grupo')
+                    .select('id, grupo_id, publicador_nombre, rol')
+                    .in('grupo_id', groupIds);
+                memberMatch = (memRows || []).find(
+                    (m: any) => normalizeString(m.publicador_nombre || '') === normTarget
+                ) || null;
+            }
+
+            if (!pubMatch && !memberMatch) {
+                setRoleNotFound(true);
+            } else {
+                const resolvedName = pubMatch?.nombre || memberMatch?.publicador_nombre || cleanName;
+                const liveRoleStr = memberMatch?.rol || pubMatch?.rol || initialParsed.expanded;
+                const liveParsed = parseFullRoleComponents(liveRoleStr);
+                const existingInicio = pubMatch?.inicio_precursor_mes ? String(pubMatch.inicio_precursor_mes).slice(0, 7) : '';
+                const existingNombr = pubMatch?.fecha_nombramiento ? String(pubMatch.fecha_nombramiento).slice(0, 10) : '';
+
+                setRoleEditTarget({
+                    nombre: resolvedName,
+                    pubId: pubMatch?.id ? Number(pubMatch.id) : undefined,
+                    memberId: memberMatch?.id ? Number(memberMatch.id) : undefined,
+                    grupoId: memberMatch?.grupo_id ? Number(memberMatch.grupo_id) : undefined,
+                    genero: pubMatch?.genero || undefined,
+                    originalSystemRole: liveParsed.expanded,
+                    originalAppointment: liveParsed.appointment,
+                    originalService: liveParsed.service,
+                    existingInicioPrecursorMes: existingInicio,
+                    existingFechaNombramiento: existingNombr,
+                });
+                setRoleService(liveParsed.service);
+                setRoleAppointment(liveParsed.appointment);
+                setRoleMisionero(liveParsed.misionero);
+                setRoleCustomConcepts(liveParsed.customConcepts);
+                setRoleInicioPrecursorMes(existingInicio);
+                setRoleFechaNombramiento(existingNombr);
+                setRoleNotFound(false);
+            }
+        } catch (err) {
+            console.error("Error fetching live publisher role:", err);
+        } finally {
+            setRoleLoading(false);
+        }
+    };
+
+    const handleSaveDirectRole = async () => {
+        if (!congregationId || !roleEditTarget || roleSaving) return;
+        if (!roleEditTarget.pubId && !roleEditTarget.memberId) return;
+
+        setRoleSaving(true);
+        try {
+            const effectiveDate = roleEffectiveDate || new Date().toISOString().slice(0, 10);
+            const effectiveYm = effectiveDate.slice(0, 7);
+            const canonicalRole = buildCanonicalSystemRole(
+                roleService,
+                roleAppointment,
+                roleMisionero,
+                roleCustomConcepts
+            );
+            const shortCargo = buildShortRolCode(roleService, roleAppointment, roleMisionero);
+
+            const isPioneerService = roleService === 'Precursor Regular' || roleService === 'Precursor Especial';
+            const nextInicioPrecursorMes = isPioneerService
+                ? (roleInicioPrecursorMes || effectiveYm).slice(0, 7)
+                : null;
+            const nextFechaNombramiento = roleAppointment !== 'None'
+                ? (roleFechaNombramiento || effectiveDate).slice(0, 10)
+                : null;
+
+            // 1. Update publicadores table (gracefully handling optional date columns)
+            if (roleEditTarget.pubId) {
+                const fullPayload: Record<string, any> = {
+                    rol: canonicalRole,
+                    inicio_precursor_mes: nextInicioPrecursorMes,
+                    fecha_nombramiento: nextFechaNombramiento,
+                };
+                const { error: pubFullErr } = await supabase
+                    .from('publicadores')
+                    .update(fullPayload)
+                    .eq('id', roleEditTarget.pubId);
+
+                if (pubFullErr) {
+                    const msg = pubFullErr.message || '';
+                    if (msg.includes('inicio_precursor_mes') || msg.includes('fecha_nombramiento') || pubFullErr.code === 'PGRST204') {
+                        const fallbackPayload: Record<string, any> = { rol: canonicalRole };
+                        if (!msg.includes('inicio_precursor_mes')) fallbackPayload.inicio_precursor_mes = nextInicioPrecursorMes;
+                        if (!msg.includes('fecha_nombramiento')) fallbackPayload.fecha_nombramiento = nextFechaNombramiento;
+                        const { error: retryErr } = await supabase
+                            .from('publicadores')
+                            .update(fallbackPayload)
+                            .eq('id', roleEditTarget.pubId);
+                        if (retryErr && !retryErr.message?.includes('rol')) throw retryErr;
+                    } else if (!msg.includes('rol')) {
+                        throw pubFullErr;
+                    }
+                }
+            }
+
+            // 2. Update miembros_grupo table
+            if (roleEditTarget.memberId) {
+                const { error: memErr } = await supabase
+                    .from('miembros_grupo')
+                    .update({ rol: canonicalRole })
+                    .eq('id', roleEditTarget.memberId);
+                if (memErr && !memErr.message?.includes('rol') && memErr.code !== 'PGRST204') {
+                    throw memErr;
+                }
+            }
+
+            // 3. Preserve historical role before effectiveYm & update reports from effectiveYm onward
+            const { data: pubReports } = await supabase
+                .from('informes_ministerio')
+                .select('id, mes, notas')
+                .eq('congregation_id', congregationId)
+                .ilike('publicador_nombre', roleEditTarget.nombre);
+
+            const isAux = roleService === 'Precursor Auxiliar';
+            const roleChanged = canonicalRole !== roleEditTarget.originalSystemRole;
+            let hasEffectiveMonthReport = false;
+
+            for (const rep of pubReports || []) {
+                const repMes = (rep.mes || '').trim();
+                if (!repMes) continue;
+                let notas = rep.notas || '';
+
+                if (repMes < effectiveYm) {
+                    if (roleChanged && !/\{\{rol:.*?\}\}/.test(notas)) {
+                        const prevNotas = `${notas} {{rol:${roleEditTarget.originalSystemRole}}}`.trim();
+                        await supabase.from('informes_ministerio').update({ notas: prevNotas }).eq('id', rep.id);
+                    }
+                    continue;
+                }
+
+                if (repMes === effectiveYm) {
+                    hasEffectiveMonthReport = true;
+                }
+
+                let nextNotas = notas
+                    .replace(/\{\{rol:.*?\}\}/g, '')
+                    .replace(/\{\{precursor_auxiliar:(true|false)\}\}/g, '')
+                    .trim();
+                nextNotas = `${nextNotas} {{rol:${canonicalRole}}}`.trim();
+                if (isAux && repMes === effectiveYm) {
+                    nextNotas = `${nextNotas} {{precursor_auxiliar:true}}`.trim();
+                }
+
+                await supabase
+                    .from('informes_ministerio')
+                    .update({
+                        notas: nextNotas,
+                        ...(isAux && repMes === effectiveYm ? { participo: true } : {}),
+                    })
+                    .eq('id', rep.id);
+            }
+
+            if (isAux && !hasEffectiveMonthReport) {
+                const auxNotas = `${roleEditTarget.grupoId ? `{{grupo_id:${roleEditTarget.grupoId}}} ` : ''}{{rol:${canonicalRole}}} {{precursor_auxiliar:true}}`.trim();
+                await supabase.from('informes_ministerio').insert([
+                    {
+                        publicador_nombre: roleEditTarget.nombre,
+                        mes: effectiveYm,
+                        horas: 0,
+                        horas_especiales: 0,
+                        estudios: 0,
+                        participo: true,
+                        notas: auxNotas,
+                        congregation_id: congregationId,
+                    },
+                ]);
+            }
+
+            // 4. Sync Rol de Grupos local state & draft (autocompleteList, grupos, sinGrupoExtras, manualCargo)
+            const normTarget = normalizeString(roleEditTarget.nombre);
+            const cleanedShort = cleanRole(shortCargo);
+
+            setAutocompleteList(prev =>
+                prev.map(item =>
+                    normalizeString(item.nombre) === normTarget
+                        ? { ...item, cargo: cleanedShort, pubId: roleEditTarget.pubId ?? item.pubId }
+                        : item
+                )
+            );
+
+            let draftChanged = false;
+            const nextGrupos = grupos.map(grp => ({
+                ...grp,
+                filas: grp.filas.map(row => {
+                    if (row.nombre && normalizeString(row.nombre.trim()) === normTarget && cleanRole(row.cargo || 'PUB') !== cleanedShort) {
+                        draftChanged = true;
+                        return { ...row, cargo: cleanedShort };
+                    }
+                    return row;
+                }),
+            }));
+
+            const nextExtras = { ...sinGrupoExtras };
+            if (nextExtras[normTarget] && cleanRole(nextExtras[normTarget].cargo || 'PUB') !== cleanedShort) {
+                nextExtras[normTarget] = { ...nextExtras[normTarget], cargo: cleanedShort };
+                draftChanged = true;
+            }
+
+            if (manualName && normalizeString(manualName.trim()) === normTarget) {
+                setManualCargo(cleanedShort);
+            }
+
+            if (draftChanged) {
+                setGrupos(nextGrupos);
+                setSinGrupoExtras(nextExtras);
+                saveToLocalStorage(
+                    titulo, subtitulo, fontSize, nextGrupos,
+                    pageMargin, rowPadding, groupGap, titleFontSize, subtitleFontSize, groupFontSizes, false, nextExtras
+                );
+            }
+
+            showToast(
+                `Cargo de ${roleEditTarget.nombre} guardado (${cleanedShort} · desde ${effectiveDate}).`,
+                'success'
+            );
+            setRoleEditTarget(null);
+        } catch (err: any) {
+            console.error("Error saving publisher role to Mi Grupo:", err);
+            showToast(`No se pudo guardar el cargo: ${err?.message || 'Error desconocido'}`, 'error');
+        } finally {
+            setRoleSaving(false);
+        }
+    };
+
     const applyPickerAssignment = (
         pub: { nombre: string; z: string; cargo: string },
         mode: 'assign' | 'move' | 'swap',
@@ -4100,7 +4487,8 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                     <div
                         className="fixed inset-0 z-[10020] print-hidden flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-2 sm:p-3"
                         onClick={() => {
-                            setAddrEditTarget(null);
+                            if (!addrSaving) setAddrEditTarget(null);
+                            if (!roleSaving) setRoleEditTarget(null);
                             setPickerTarget(null);
                         }}
                     >
@@ -4146,7 +4534,11 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                     )}
                                     <button
                                         type="button"
-                                        onClick={() => setPickerTarget(null)}
+                                        onClick={() => {
+                                            if (!addrSaving) setAddrEditTarget(null);
+                                            if (!roleSaving) setRoleEditTarget(null);
+                                            setPickerTarget(null);
+                                        }}
                                         className="w-7 h-7 p-0 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer border border-slate-700 ml-0.5"
                                         title="Cerrar"
                                     >
@@ -4193,14 +4585,24 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                             </span>
                                             <div className="flex flex-wrap items-center gap-1">
                                                 {manualName.trim() && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openDirectAddressEditor(manualName.trim(), manualZ)}
-                                                        className="h-6 px-1.5 rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
-                                                        title="Editar dirección directo en Mi Grupo (solo dirección)"
-                                                    >
-                                                        <MapPin className="w-2.5 h-2.5 shrink-0" /> Dirección
-                                                    </button>
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDirectAddressEditor(manualName.trim(), manualZ)}
+                                                            className="h-6 px-1.5 rounded border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                                                            title="Editar dirección directo en Mi Grupo (solo dirección)"
+                                                        >
+                                                            <MapPin className="w-2.5 h-2.5 shrink-0" /> Dirección
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDirectRoleEditor(manualName.trim(), manualCargo)}
+                                                            className="h-6 px-1.5 rounded border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-[10px] font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                                                            title="Editar cargo y fecha en que aplica directo en Mi Grupo"
+                                                        >
+                                                            <Award className="w-2.5 h-2.5 shrink-0" /> Cargo
+                                                        </button>
+                                                    </>
                                                 )}
                                                 <button
                                                     type="button"
@@ -4474,6 +4876,14 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                                             >
                                                                 <MapPin className="w-3 h-3 shrink-0" />
                                                             </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openDirectRoleEditor(pub.nombre, pub.cargo)}
+                                                                className="h-6 w-6 p-0 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 hover:border-indigo-300 text-indigo-700 dark:text-indigo-400 inline-flex items-center justify-center cursor-pointer"
+                                                                title={`Editar cargo y fecha de ${pub.nombre} en Mi Grupo`}
+                                                            >
+                                                                <Award className="w-3 h-3 shrink-0" />
+                                                            </button>
                                                             {otherAssignment ? (
                                                                 <>
                                                                     <button
@@ -4540,15 +4950,26 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                                     </button>
                                                 )}
                                                 {singleBatchSelected && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openDirectAddressEditor(singleBatchSelected.nombre, singleBatchSelected.z)}
-                                                        className="h-6 px-2 rounded border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                                                        title={`Editar dirección de ${singleBatchSelected.nombre} directo en Mi Grupo`}
-                                                    >
-                                                        <MapPin className="w-3 h-3 shrink-0" />
-                                                        <span>Editar dirección</span>
-                                                    </button>
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDirectAddressEditor(singleBatchSelected.nombre, singleBatchSelected.z)}
+                                                            className="h-6 px-2 rounded border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                            title={`Editar dirección de ${singleBatchSelected.nombre} directo en Mi Grupo`}
+                                                        >
+                                                            <MapPin className="w-3 h-3 shrink-0" />
+                                                            <span>Editar dirección</span>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openDirectRoleEditor(singleBatchSelected.nombre, singleBatchSelected.cargo)}
+                                                            className="h-6 px-2 rounded border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                            title={`Editar cargo y fecha en que aplica de ${singleBatchSelected.nombre} en Mi Grupo`}
+                                                        >
+                                                            <Award className="w-3 h-3 shrink-0" />
+                                                            <span>Editar cargo</span>
+                                                        </button>
+                                                    </>
                                                 )}
                                             </div>
                                             <span className="text-[10.5px] font-mono tabular-nums font-bold text-blue-700 dark:text-blue-400">
@@ -4705,17 +5126,34 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                                             >
                                                                 <MapPin className="w-2.5 h-2.5 shrink-0" />
                                                             </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    openDirectRoleEditor(item.nombre, item.cargo);
+                                                                }}
+                                                                className="h-5 w-5 p-0 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 hover:border-indigo-300 text-indigo-700 dark:text-indigo-400 inline-flex items-center justify-center cursor-pointer"
+                                                                title={`Editar cargo y fecha de ${item.nombre} en Mi Grupo`}
+                                                            >
+                                                                <Award className="w-2.5 h-2.5 shrink-0" />
+                                                            </button>
                                                             {item.z && (
                                                                 <span className="px-1 py-0 rounded bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[9.5px] font-bold">
                                                                     {item.z}
                                                                 </span>
                                                             )}
-                                                            <span
-                                                                className="px-1 py-0 rounded border border-slate-200 text-[9.5px] font-bold"
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    openDirectRoleEditor(item.nombre, item.cargo);
+                                                                }}
+                                                                className="px-1 py-0 rounded border border-slate-200 text-[9.5px] font-bold cursor-pointer hover:ring-1 hover:ring-indigo-400"
                                                                 style={roleBadgeStyle}
+                                                                title={`Editar cargo y fecha de ${item.nombre}`}
                                                             >
                                                                 {item.cargo}
-                                                            </span>
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 );
@@ -4926,6 +5364,309 @@ const RolGrupos: React.FC<RolGruposProps> = ({ isReadOnly = false }) => {
                                                 >
                                                     <Check className="w-3.5 h-3.5 shrink-0" />
                                                     <span>{addrSaving ? 'Guardando...' : 'Guardar en Mi Grupo'}</span>
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Inline Direct Role & Effective Date Editor Overlay (syncs cargo + dates with Mi Grupo) */}
+                            {roleEditTarget && (
+                                <div
+                                    className="absolute inset-0 z-30 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-3"
+                                    onClick={() => !roleSaving && setRoleEditTarget(null)}
+                                >
+                                    <div
+                                        className="w-full max-w-md rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        <div className="px-3.5 py-2.5 bg-indigo-700 text-white flex items-center justify-between gap-2 shrink-0">
+                                            <div className="min-w-0">
+                                                <h4 className="m-0 text-xs sm:text-sm font-bold flex items-center gap-1.5 truncate">
+                                                    <Award className="w-3.5 h-3.5 shrink-0" />
+                                                    <span className="truncate">Cargo: {roleEditTarget.nombre}</span>
+                                                </h4>
+                                                <p className="m-0 text-[10px] text-indigo-100 truncate">
+                                                    Conectado directo con Mi Grupo (cargo y fecha en que aplica)
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={roleSaving}
+                                                onClick={() => setRoleEditTarget(null)}
+                                                className="w-6 h-6 p-0 rounded bg-indigo-800/70 hover:bg-indigo-800 text-white border-0 flex items-center justify-center cursor-pointer"
+                                                title="Cerrar"
+                                            >
+                                                <X className="w-3.5 h-3.5 shrink-0" />
+                                            </button>
+                                        </div>
+
+                                        <div className="p-3.5 space-y-3 overflow-y-auto">
+                                            {roleLoading ? (
+                                                <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                                                    Cargando cargo y fechas actuales de Mi Grupo...
+                                                </div>
+                                            ) : roleNotFound ? (
+                                                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs">
+                                                    Este nombre todavía no existe en el catálogo oficial de publicadores de Mi Grupo.
+                                                </div>
+                                            ) : (
+                                                <>
+                                                    {/* Servicio / Precursorado */}
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                                                            Servicio / Precursorado
+                                                        </label>
+                                                        <select
+                                                            value={roleService}
+                                                            onChange={(e) => {
+                                                                const nextSvc = e.target.value as 'Publicador' | 'Precursor Auxiliar' | 'Precursor Regular' | 'Precursor Especial';
+                                                                setRoleService(nextSvc);
+                                                                if (nextSvc === 'Precursor Regular' || nextSvc === 'Precursor Especial') {
+                                                                    if (nextSvc !== roleEditTarget.originalService || !roleEditTarget.existingInicioPrecursorMes) {
+                                                                        setRoleInicioPrecursorMes((roleEffectiveDate || new Date().toISOString().slice(0, 10)).slice(0, 7));
+                                                                    } else {
+                                                                        setRoleInicioPrecursorMes(roleEditTarget.existingInicioPrecursorMes);
+                                                                    }
+                                                                }
+                                                            }}
+                                                            className={`${compactFieldCls} font-bold cursor-pointer`}
+                                                        >
+                                                            <option value="Publicador">Publicador</option>
+                                                            <option value="Precursor Auxiliar">Precursor Auxiliar</option>
+                                                            <option value="Precursor Regular">Precursor Regular</option>
+                                                            <option value="Precursor Especial">Precursor Especial</option>
+                                                        </select>
+                                                    </div>
+
+                                                    {/* Nombramiento & Misionero */}
+                                                    <div>
+                                                        <label className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">
+                                                            Nombramiento y privilegio
+                                                        </label>
+                                                        <div className="grid grid-cols-12 gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                disabled={roleEditTarget.genero === 'Mujer'}
+                                                                onClick={() => {
+                                                                    const nextApp = roleAppointment === 'Anciano' ? 'None' : 'Anciano';
+                                                                    setRoleAppointment(nextApp);
+                                                                    if (nextApp !== 'None') {
+                                                                        setRoleFechaNombramiento(
+                                                                            nextApp !== roleEditTarget.originalAppointment || !roleEditTarget.existingFechaNombramiento
+                                                                                ? (roleEffectiveDate || new Date().toISOString().slice(0, 10))
+                                                                                : roleEditTarget.existingFechaNombramiento
+                                                                        );
+                                                                    }
+                                                                }}
+                                                                title={roleEditTarget.genero === 'Mujer' ? 'Solo para varones' : 'Anciano'}
+                                                                className={`col-span-4 h-7 px-2 rounded-md border text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default ${
+                                                                    roleAppointment === 'Anciano'
+                                                                        ? 'bg-indigo-600 border-indigo-600 text-white'
+                                                                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                                                                }`}
+                                                            >
+                                                                Anciano
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={roleEditTarget.genero === 'Mujer'}
+                                                                onClick={() => {
+                                                                    const nextApp = roleAppointment === 'Siervo ministerial' ? 'None' : 'Siervo ministerial';
+                                                                    setRoleAppointment(nextApp);
+                                                                    if (nextApp !== 'None') {
+                                                                        setRoleFechaNombramiento(
+                                                                            nextApp !== roleEditTarget.originalAppointment || !roleEditTarget.existingFechaNombramiento
+                                                                                ? (roleEffectiveDate || new Date().toISOString().slice(0, 10))
+                                                                                : roleEditTarget.existingFechaNombramiento
+                                                                        );
+                                                                    }
+                                                                }}
+                                                                title={roleEditTarget.genero === 'Mujer' ? 'Solo para varones' : 'Siervo ministerial'}
+                                                                className={`col-span-4 h-7 px-2 rounded-md border text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-default ${
+                                                                    roleAppointment === 'Siervo ministerial'
+                                                                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                                                                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-400'
+                                                                }`}
+                                                            >
+                                                                Siervo min.
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setRoleMisionero(prev => !prev)}
+                                                                className={`col-span-4 h-7 px-2 rounded-md border text-[11px] font-bold cursor-pointer ${
+                                                                    roleMisionero
+                                                                        ? 'bg-purple-600 border-purple-600 text-white'
+                                                                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-purple-400'
+                                                                }`}
+                                                            >
+                                                                Misionero
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Fecha en que aplica */}
+                                                    <div className="p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 space-y-2">
+                                                        <div>
+                                                            <div className="flex items-center justify-between gap-2 mb-1">
+                                                                <label className="text-[10px] font-bold uppercase text-indigo-800 dark:text-indigo-300 flex items-center gap-1">
+                                                                    <Calendar className="w-3 h-3 shrink-0" />
+                                                                    <span>Fecha en que aplica</span>
+                                                                </label>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        const today = new Date().toISOString().slice(0, 10);
+                                                                        setRoleEffectiveDate(today);
+                                                                        if (roleAppointment !== 'None' && (roleAppointment !== roleEditTarget.originalAppointment || !roleEditTarget.existingFechaNombramiento)) {
+                                                                            setRoleFechaNombramiento(today);
+                                                                        }
+                                                                        if ((roleService === 'Precursor Regular' || roleService === 'Precursor Especial') && (roleService !== roleEditTarget.originalService || !roleEditTarget.existingInicioPrecursorMes)) {
+                                                                            setRoleInicioPrecursorMes(today.slice(0, 7));
+                                                                        }
+                                                                    }}
+                                                                    className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                                                                >
+                                                                    Hoy
+                                                                </button>
+                                                            </div>
+                                                            <input
+                                                                type="date"
+                                                                value={roleEffectiveDate}
+                                                                onChange={(e) => {
+                                                                    const nextDate = e.target.value;
+                                                                    setRoleEffectiveDate(nextDate);
+                                                                    if (nextDate) {
+                                                                        if (roleAppointment !== 'None' && (roleAppointment !== roleEditTarget.originalAppointment || !roleEditTarget.existingFechaNombramiento)) {
+                                                                            setRoleFechaNombramiento(nextDate);
+                                                                        }
+                                                                        if ((roleService === 'Precursor Regular' || roleService === 'Precursor Especial') && (roleService !== roleEditTarget.originalService || !roleEditTarget.existingInicioPrecursorMes)) {
+                                                                            setRoleInicioPrecursorMes(nextDate.slice(0, 7));
+                                                                        }
+                                                                    }
+                                                                }}
+                                                                className={`${compactFieldCls} font-mono font-semibold`}
+                                                            />
+                                                            <p className="m-0 mt-1 text-[10px] text-indigo-900/80 dark:text-indigo-200/80">
+                                                                Aplica el cambio desde el mes{' '}
+                                                                <strong className="font-mono">
+                                                                    {(roleEffectiveDate || new Date().toISOString().slice(0, 10)).slice(0, 7)}
+                                                                </strong>{' '}
+                                                                conservando los meses anteriores.
+                                                            </p>
+                                                        </div>
+
+                                                        {roleAppointment !== 'None' && (
+                                                            <div className="pt-1.5 border-t border-indigo-200/70 dark:border-indigo-800/50">
+                                                                <div className="flex items-center justify-between gap-2 mb-1">
+                                                                    <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                                                                        Fecha de nombramiento ({roleAppointment === 'Anciano' ? 'Anciano' : 'Siervo min.'})
+                                                                    </label>
+                                                                    {roleFechaNombramiento !== roleEffectiveDate && roleEffectiveDate && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setRoleFechaNombramiento(roleEffectiveDate)}
+                                                                            className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                                                                        >
+                                                                            Usar fecha
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                                <input
+                                                                    type="date"
+                                                                    value={roleFechaNombramiento}
+                                                                    onChange={(e) => setRoleFechaNombramiento(e.target.value)}
+                                                                    className={`${compactFieldCls} font-mono font-semibold`}
+                                                                />
+                                                            </div>
+                                                        )}
+
+                                                        {(roleService === 'Precursor Regular' || roleService === 'Precursor Especial') && (
+                                                            <div className="pt-1.5 border-t border-indigo-200/70 dark:border-indigo-800/50">
+                                                                <div className="flex items-center justify-between gap-2 mb-1">
+                                                                    <label className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                                                                        Inicio precursor (mes S-21)
+                                                                    </label>
+                                                                    {roleEffectiveDate && roleInicioPrecursorMes !== roleEffectiveDate.slice(0, 7) && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => setRoleInicioPrecursorMes(roleEffectiveDate.slice(0, 7))}
+                                                                            className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                                                                        >
+                                                                            Usar mes
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                                <input
+                                                                    type="month"
+                                                                    value={roleInicioPrecursorMes}
+                                                                    onChange={(e) => setRoleInicioPrecursorMes(e.target.value)}
+                                                                    className={`${compactFieldCls} font-mono font-semibold`}
+                                                                />
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Preserved extra concepts if any */}
+                                                    {roleCustomConcepts.length > 0 && (
+                                                        <div className="flex flex-wrap items-center gap-1">
+                                                            <span className="text-[9.5px] font-bold uppercase text-slate-500 dark:text-slate-400 mr-1">
+                                                                Etiquetas:
+                                                            </span>
+                                                            {roleCustomConcepts.map(c => (
+                                                                <span
+                                                                    key={c}
+                                                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200"
+                                                                >
+                                                                    <span>{c}</span>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setRoleCustomConcepts(prev => prev.filter(x => x !== c))}
+                                                                        className="text-slate-400 hover:text-rose-600 bg-transparent border-0 p-0 cursor-pointer flex items-center"
+                                                                        title="Quitar etiqueta"
+                                                                    >
+                                                                        <X className="w-2.5 h-2.5" />
+                                                                    </button>
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Resulting Preview */}
+                                                    <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-[11px]">
+                                                        <span className="text-slate-500 dark:text-slate-400 font-semibold">
+                                                            Resultado:
+                                                        </span>
+                                                        <span className="font-bold text-slate-900 dark:text-white truncate">
+                                                            {buildCanonicalSystemRole(roleService, roleAppointment, roleMisionero, roleCustomConcepts)}{' '}
+                                                            <span className="font-mono text-indigo-700 dark:text-indigo-300">
+                                                                ({buildShortRolCode(roleService, roleAppointment, roleMisionero)})
+                                                            </span>
+                                                        </span>
+                                                    </div>
+                                                </>
+                                            )}
+                                        </div>
+
+                                        <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-2 shrink-0">
+                                            <button
+                                                type="button"
+                                                disabled={roleSaving}
+                                                onClick={() => setRoleEditTarget(null)}
+                                                className="h-7 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                                            >
+                                                Cancelar
+                                            </button>
+                                            {!roleLoading && !roleNotFound && (
+                                                <button
+                                                    type="button"
+                                                    disabled={roleSaving || (!roleEditTarget.pubId && !roleEditTarget.memberId)}
+                                                    onClick={handleSaveDirectRole}
+                                                    className="h-7 px-3 rounded-md bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <Check className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>{roleSaving ? 'Guardando...' : 'Guardar en Mi Grupo'}</span>
                                                 </button>
                                             )}
                                         </div>
